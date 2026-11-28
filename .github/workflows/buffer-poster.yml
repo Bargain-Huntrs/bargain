@@ -1,11 +1,11 @@
 name: Buffer Auto-Poster
 
 on:
-  schedule:
-    # 9:00 AM, 1:00 PM, 5:00 PM ET (13:00, 17:00, 21:00 UTC during EDT)
-    # GitHub Actions cron runs in UTC. ET is UTC-4 (EDT, Mar-Nov) or UTC-5 (EST, Nov-Mar).
-    # These times are approximate but close enough — the key is regular posting.
-    - cron: '0 13,17,21 * * *'
+  # PAUSED 2026-11-29 (owner directive: stop text/image-only posting portfolio-wide —
+  # video-first pipeline; see Favestate tools/video-pipeline/README.md).
+  # Re-enable: restore the schedule block below.
+  # schedule:
+  #   - cron: '0 13,17,21 * * *'
   workflow_dispatch:
 
 # Never run two posting cycles at once — delayed scheduled runs

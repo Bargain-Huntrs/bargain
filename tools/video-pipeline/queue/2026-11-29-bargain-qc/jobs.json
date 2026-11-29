@@ -1,0 +1,41 @@
+[
+  {
+    "id": "4763a90a-7fd1-4adc-adfc-aedbdf273c10",
+    "project": "bargain",
+    "template": "deal-of-the-day",
+    "status": "pending_approval",
+    "batch": "2026-11-29-bargain-qc",
+    "created_at": "2026-11-29T10:59:33.095Z",
+    "params": {
+      "tier": "clearance",
+      "title": "Blink Outdoor 4 – Wireless smart security camera, two-year battery life, 1080p HD day and infrared night live view",
+      "buyUrl": "https://www.amazon.com/dp/B0DHLTCYWH?tag=bargain0ae-20",
+      "ctaSub": "Check the live price",
+      "dealUrl": "https://bargainhuntrs.com/deals/fed72a1a-072c-4acc-b168-292b0ab863f7",
+      "hashtags": [
+        "#deals",
+        "#pricedrop",
+        "#clearance",
+        "#bargainhunter",
+        "#bargainhuntrs"
+      ],
+      "retailer": "amazon",
+      "wasPrice": 299.99,
+      "ctaSpoken": "See today's deal at bargain hunters dot com.",
+      "dealPrice": 104.99,
+      "disclosure": "Deals may earn us a commission",
+      "shortTitle": "Blink Outdoor 4",
+      "detectedLabel": "today",
+      "savingsAmount": 195,
+      "discountPercent": 65,
+      "productImageUrl": "https://m.media-amazon.com/images/I/21Y2h45oJJL._AC_SR240,220_.jpg"
+    },
+    "voice": null,
+    "artifact_path": "2026-11-29-bargain-qc/4763a90a-7fd1-4adc-adfc-aedbdf273c10.mp4",
+    "thumb_path": "2026-11-29-bargain-qc/4763a90a-7fd1-4adc-adfc-aedbdf273c10-thumb.png",
+    "error": null,
+    "updated_at": "2026-11-29T11:00:22.427Z",
+    "artifact_url": "https://ulzdaghzpuenqrorxfse.supabase.co/storage/v1/object/public/video-drafts/2026-11-29-bargain-qc/4763a90a-7fd1-4adc-adfc-aedbdf273c10.mp4",
+    "thumb_url": "https://ulzdaghzpuenqrorxfse.supabase.co/storage/v1/object/public/video-drafts/2026-11-29-bargain-qc/4763a90a-7fd1-4adc-adfc-aedbdf273c10-thumb.png"
+  }
+]

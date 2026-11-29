@@ -1,0 +1,34 @@
+{
+  "brand": {
+    "name": "BargainHuntrs",
+    "url": "bargainhuntrs.com",
+    "accent": "#34d399",
+    "accentDeep": "#047857",
+    "bgTop": "#0a0e0c",
+    "bgBottom": "#050706"
+  },
+  "dealsApi": {
+    "publicDealsUrl": "https://api.bargainhuntrs.com/api/v1/arbitrage/deals/public?limit=120",
+    "siteDealBase": "https://bargainhuntrs.com/deals"
+  },
+  "video": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "maxSeconds": 40,
+    "minSeconds": 20
+  },
+  "tts": {
+    "engine": "edge-tts",
+    "voice": "en-US-ChristopherNeural",
+    "rate": "+6%"
+  },
+  "publishing": {
+    "ENABLED": false,
+    "_note": "HARD GATE: nothing ever posts automatically. Every platform below is disabled until (a) credentials exist and (b) the owner marks items APPROVED in the batch manifest. See README.md.",
+    "youtube":  { "enabled": false, "credVaultKey": "youtube-bargain",  "TODO": "create Google Cloud project + OAuth client before any posting is possible" },
+    "tiktok":   { "enabled": false, "credVaultKey": "tiktok-bargain",   "TODO": "developer app needs TikTok approval for Content Posting API before any posting is possible" },
+    "meta":     { "enabled": false, "credVaultKey": "meta-bargain",     "TODO": "create Meta app + connect FB Page + IG business account before any posting is possible" },
+    "linkedin": { "enabled": false, "credVaultKey": "linkedin-bargain", "TODO": "create LinkedIn app w/ w_member_social before any posting is possible" }
+  }
+}

@@ -22,14 +22,15 @@ const n = (v) => Number.isFinite(Number(v)) ? Number(v) : 0;
 const hoursOld = (iso) => Math.max(0, (Date.now() - new Date(iso).getTime()) / 36e5);
 
 export function cleanTitle(t) {
-  return String(t || '')
+  const out = String(t || '')
     .replace(/^(sold? ?out quickly!|will sell out!|selling fast!|hurry!)\s*/i, '')
     .replace(/\s*\(newest model\)/ig, '')
     .replace(/&quot;/g, '"')
     .replace(/&amp;/g, '&')
     .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 120);
+    .trim();
+  if (out.length <= 120) return out.replace(/[\s,;:\-–—|]+$/, '');
+  return out.slice(0, 117).replace(/\s+\S{0,12}$/, '').replace(/[\s,;:\-–—|]+$/, '') || out.slice(0, 117);
 }
 
 export function discountPct(d) {

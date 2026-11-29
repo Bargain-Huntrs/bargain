@@ -53,6 +53,22 @@ async function api(p, method = 'GET', body) {
   return j;
 }
 
+
+function money(v) {
+  const n = Number(v) || 0;
+  return `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+function captionDraftFor(j) {
+  if (j.captionDraft) return j.captionDraft;
+  const p = j.params || {};
+  if (!p.title || !p.wasPrice || !p.dealPrice) return '(available in the engine job pack)';
+  const short = p.shortTitle || String(p.title).slice(0, 58);
+  const retailer = String(p.retailer || 'online retailer').replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+  const disclosure = p.disclosure || 'Deals may earn us a commission';
+  return `${p.discountPercent}% off: ${short} — was ${money(p.wasPrice)}, now ${money(p.dealPrice)} at ${retailer}. Check the live price at bargainhuntrs.com. ${disclosure}.`;
+}
+
 function artifactBase() {
   return 'https://ulzdaghzpuenqrorxfse.supabase.co/storage/v1/object/public/video-drafts';
 }
@@ -76,8 +92,8 @@ manual run of the distribute module (currently all platforms disabled, hard gate
 - status: ${j.status}
 - video: ${video}
 - thumbnail: ${thumb}
-${j.error ? `- error: ${j.error}\n` : ''}- caption draft: ${j.captionDraft || '(available in the engine job pack)'}
-- hashtags: ${(j.hashtags || []).join(' ')}
+${j.error ? `- error: ${j.error}\n` : ''}- caption draft: ${captionDraftFor(j)}
+- hashtags: ${(j.hashtags || j.params?.hashtags || []).join(' ')}
 
 - [ ] APPROVED
 - [ ] REJECTED

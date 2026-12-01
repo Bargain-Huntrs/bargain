@@ -159,6 +159,60 @@ async def get_buffer_queue_counts_per_channel(
     return counts
 
 
+async def get_disconnected_channel_ids(api_key: str, org_id: str, channel_ids: list[str]) -> set[str]:
+    """Ask Buffer which channels are ACTUALLY disconnected.
+
+    Buffer exposes `isDisconnected` on the channels query — this is the
+    authoritative signal. (The old heuristic — "3+ posts still scheduled
+    after 24h" — false-positives whenever the posting schedule drains
+    slower than the queue fills, which is the normal steady state here:
+    every queued post is >24h old before its slot arrives, so all channels
+    looked 'disconnected' while posts were publishing fine.)
+    Fails OPEN (empty set) if the query errors — a genuinely disconnected
+    channel will error at createPost time anyway, and Buffer's error
+    message is more accurate than a guess.
+    """
+    if not org_id or not channel_ids:
+        return set()
+
+    query = """
+    query ChannelStatus($input: ChannelsInput!) {
+      channels(input: $input) {
+        id
+        isDisconnected
+      }
+    }
+    """
+    try:
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            resp = await client.post(
+                BUFFER_API_URL,
+                json={"query": query, "variables": {"input": {"organizationId": org_id}}},
+                headers={
+                    "Authorization": f"Bearer {api_key}",
+                    "Content-Type": "application/json",
+                },
+            )
+            if resp.status_code != 200:
+                logger.warning(f"Buffer channels query HTTP {resp.status_code} — assuming connected")
+                return set()
+            data = resp.json()
+            if data.get("errors"):
+                logger.warning(f"Buffer channels query error: {data['errors'][0].get('message')} — assuming connected")
+                return set()
+            status_map = {
+                ch.get("id"): bool(ch.get("isDisconnected"))
+                for ch in data.get("data", {}).get("channels", []) or []
+            }
+            disconnected = {cid for cid in channel_ids if status_map.get(cid) is True}
+            if disconnected:
+                logger.warning(f"Buffer reports disconnected channels: {disconnected}")
+            return disconnected
+    except Exception as e:
+        logger.warning(f"Failed to query channel disconnected status: {e} — assuming connected")
+        return set()
+
+
 async def get_stuck_channel_ids(api_key: str, org_id: str, channel_ids: list[str]) -> set[str]:
     """Detect channels with stuck posts (created >24h ago, still scheduled).
 
@@ -643,19 +697,28 @@ async def post_to_buffer(tweet_text: str, image_url: Optional[str] = None) -> di
     max_queue = getattr(settings, "BUFFER_MAX_QUEUE", 10)
     channel_ids = [cid for cid, _ in channels]
 
-    # Detect disconnected channels (3+ posts stuck for >24h)
+    # Skip channels Buffer itself reports as disconnected (authoritative).
+    # The old stuck-post heuristic (3+ posts scheduled >24h) is kept as an
+    # informational log only — it fires whenever the queue drains slower
+    # than it fills, which is normal and NOT a disconnection.
     stuck_channels = await get_stuck_channel_ids(api_key, org_id, channel_ids)
     if stuck_channels:
+        logger.info(
+            f"Buffer channels with deep queues (posts waiting >24h for a "
+            f"schedule slot — informational only): {stuck_channels}"
+        )
+    disconnected_channels = await get_disconnected_channel_ids(api_key, org_id, channel_ids)
+    if disconnected_channels:
         logger.warning(
-            f"Skipping disconnected Buffer channels: {stuck_channels}. "
+            f"Skipping Buffer-disconnected channels: {disconnected_channels}. "
             f"Re-authenticate them in Buffer dashboard."
         )
-        channels = [(cid, svc) for cid, svc in channels if cid not in stuck_channels]
+        channels = [(cid, svc) for cid, svc in channels if cid not in disconnected_channels]
         if not channels:
             return {
                 "status": "error",
                 "error": "All Buffer channels are disconnected. Re-authenticate in Buffer dashboard.",
-                "skipped_channels": list(stuck_channels),
+                "skipped_channels": list(disconnected_channels),
             }
 
     # Check queue limit per-channel (not total) so one stuck channel
@@ -702,14 +765,14 @@ async def post_to_buffer(tweet_text: str, image_url: Optional[str] = None) -> di
             "post_id": successes[0].get("post_id"),
             "channels_posted": len(successes),
             "channels_failed": len(failures),
-            "skipped_channels": list(stuck_channels | at_limit_channels),
+            "skipped_channels": list(disconnected_channels | at_limit_channels),
             "results": results,
         }
     else:
         return {
             "status": "error",
             "error": "; ".join(f.get("error", "?") for f in failures) or "All channels failed",
-            "skipped_channels": list(stuck_channels | at_limit_channels),
+            "skipped_channels": list(disconnected_channels | at_limit_channels),
             "results": results,
         }
 

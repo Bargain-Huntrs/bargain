@@ -1,3 +1,4 @@
+import asyncio
 from decimal import Decimal
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
@@ -17,6 +18,21 @@ class WatchlistCreate(BaseModel):
     item_name: str
     retailer_url: str
     target_price: float | None = None
+
+
+async def _fetch_price_bounded(url: str) -> tuple[Decimal | None, str | None]:
+    """Scrape a watchlist price with a hard user-facing latency budget.
+
+    Retailer pages can hang or trigger the scraping client's retry/backoff
+    chain. Without a cap, add/refresh calls were measured at 14–18s in prod —
+    right at the mobile client's network timeout. A missing first price is a
+    recoverable state (the row renders "no price yet" and can be refreshed);
+    a timed-out mutation looks like data loss, so the mutation must win.
+    """
+    try:
+        return await asyncio.wait_for(fetch_price(url), timeout=8.0)
+    except asyncio.TimeoutError:
+        return None, None
 
 
 @router.get("", response_model=List[dict])
@@ -87,7 +103,7 @@ async def add_watchlist_item(
                 detail="Free plan limited to 10 watchlist items. Upgrade to Hunter for unlimited.",
             )
 
-    price, _ = await fetch_price(body.retailer_url)
+    price, _ = await _fetch_price_bounded(body.retailer_url)
 
     item = WatchlistItem(
         user_id=current_user.id,
@@ -135,7 +151,7 @@ async def refresh_watchlist_item(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No retailer URL")
 
     url = retailers[0].get("url")
-    price, _ = await fetch_price(url)
+    price, _ = await _fetch_price_bounded(url)
     if price is not None:
         item.current_price = price
         retailers[0]["price"] = float(price)

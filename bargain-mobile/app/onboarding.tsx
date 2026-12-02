@@ -25,7 +25,7 @@ const SLIDES: { icon: keyof typeof Ionicons.glyphMap; title: string; body: strin
   {
     icon: 'bookmark-outline',
     title: 'Track any price',
-    body: 'Watch any product link, set your target price, and compare current vs. target at a glance. Free accounts track up to 10 items — Hunter unlocks unlimited.',
+    body: 'Watch any product link, set your target price, and compare current vs. target at a glance. Track up to 10 items in this app.',
   },
 ];
 

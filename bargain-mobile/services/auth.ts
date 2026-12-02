@@ -81,17 +81,39 @@ async function secureDel(key: string): Promise<void> {
 
 // ---- jwt ------------------------------------------------------------------
 
+/**
+ * Decode a base64url JWT segment without relying on `atob`.
+ *
+ * Hermes has not historically guaranteed browser base64 globals; when `atob`
+ * is absent the previous implementation threw inside `isJwtExpired`, marked
+ * every access/refresh token expired, and made restored sessions unusable.
+ * Keeping the tiny decoder here avoids a dependency for one JWT claim.
+ */
+function decodeBase64Url(segment: string): string {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  const normalized = segment.replace(/-/g, '+').replace(/_/g, '/').replace(/=+$/, '');
+  let buffer = 0;
+  let bits = 0;
+  const bytes: number[] = [];
+  for (const ch of normalized) {
+    const value = alphabet.indexOf(ch);
+    if (value < 0) throw new Error('invalid base64');
+    buffer = (buffer << 6) | value;
+    bits += 6;
+    if (bits >= 8) {
+      bits -= 8;
+      bytes.push((buffer >> bits) & 0xff);
+    }
+  }
+  return decodeURIComponent(
+    bytes.map((b) => '%' + b.toString(16).padStart(2, '0')).join(''),
+  );
+}
+
 /** Decode the exp claim — tokens are self-issued {sub,exp,type?} JWTs. */
 export function isJwtExpired(token: string, skewMs = 30000): boolean {
   try {
-    const payload = JSON.parse(
-      decodeURIComponent(
-        atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))
-          .split('')
-          .map((c) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
-          .join(''),
-      ),
-    );
+    const payload = JSON.parse(decodeBase64Url(token.split('.')[1] || ''));
     return !payload.exp || payload.exp * 1000 < Date.now() + skewMs;
   } catch {
     return true;

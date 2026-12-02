@@ -1,7 +1,7 @@
 import random
 import string
 from datetime import datetime, timedelta, timezone
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 import bcrypt
 from jose import JWTError, jwt
@@ -177,7 +177,12 @@ def get_current_user(
 
 
 @router.post("/register")
-async def register(request: Request, body: RegisterRequest, db: Session = Depends(get_db)):
+async def register(
+    request: Request,
+    body: RegisterRequest,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+):
     rate_limit_or_429("auth-register", request_ip(request))
     existing = db.query(User).filter(User.email == body.email).first()
     if existing:
@@ -256,9 +261,19 @@ async def register(request: Request, body: RegisterRequest, db: Session = Depend
     user.refresh_token = refresh_token
     db.commit()
 
-    # Send welcome + verification emails (non-blocking, fail silently)
-    send_welcome_email(user.email, user.first_name)
-    send_verification_email(user.email, _make_email_verify_token(user.id), user.first_name)
+    # Send welcome + verification emails after the response. These are sync
+    # Resend API calls and were measured at 40s+ end-to-end on production —
+    # long enough for the mobile client's timeout to fire even though the
+    # account had already been created. BackgroundTasks runs sync callables
+    # in Starlette's threadpool, so auth latency is no longer coupled to the
+    # email provider.
+    background_tasks.add_task(send_welcome_email, user.email, user.first_name)
+    background_tasks.add_task(
+        send_verification_email,
+        user.email,
+        _make_email_verify_token(user.id),
+        user.first_name,
+    )
 
     return {
         "accessToken": access_token,

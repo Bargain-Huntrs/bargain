@@ -1,1 +1,2 @@
 - [ ] owner-directive: BargainHuntrs iOS 1.0 stuck at Prepare for Submission — build + submit to review
+- [ ] owner-directive: BargainHuntrs iOS 1.0 stuck at Prepare for Submission — build + submit to review

@@ -39,7 +39,7 @@ from app.core.config import settings
 from app.db.models import User, WebAuthnCredential, WebAuthnChallenge
 from app.db.session import engine
 from datetime import datetime, timedelta
-from app.routers.auth import create_access_token, create_refresh_token
+from app.routers.auth import create_access_token, create_refresh_token, ACCESS_TOKEN_EXPIRE_SECONDS
 
 logger = logging.getLogger(__name__)
 
@@ -48,7 +48,11 @@ logger = logging.getLogger(__name__)
 _registration_challenges: dict[str, bytes] = {}
 _authentication_challenges: dict[str, bytes] = {}
 
-ACCESS_TOKEN_EXPIRE_SECONDS = 30 * 24 * 60 * 60  # 30 days
+# ACCESS_TOKEN_EXPIRE_SECONDS is imported from app.routers.auth — the TTL
+# create_access_token actually signs. A stale local copy (30 days, matching
+# the pre-tightening auth TTL) made passkey logins report expiresIn=30d while
+# the token died in 1h — clients never refreshed in time and users were
+# silently logged out.
 
 
 def _rp_id() -> str:

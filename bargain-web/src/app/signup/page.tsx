@@ -8,6 +8,7 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import PasskeyButton from "@/components/PasskeyButton";
 import PhoneVerify from "@/components/PhoneVerify";
+import PasswordInput from "@/components/auth/PasswordInput";
 import { trackSignUp } from "@/lib/ads";
 
 export default function SignupPage() {
@@ -200,9 +201,8 @@ export default function SignupPage() {
                 >
                   Password
                 </label>
-                <input
+                <PasswordInput
                   id="password"
-                  type="password"
                   required
                   minLength={8}
                   autoComplete="new-password"

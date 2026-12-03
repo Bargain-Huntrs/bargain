@@ -6,6 +6,7 @@ import Link from "next/link";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { resetPassword } from "@/lib/api";
+import PasswordInput from "@/components/auth/PasswordInput";
 
 function ResetPasswordContent() {
   const searchParams = useSearchParams();
@@ -74,8 +75,7 @@ function ResetPasswordContent() {
             )}
             <div>
               <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">New Password</label>
-              <input
-                type="password"
+              <PasswordInput
                 required
                 minLength={8}
                 value={password}
@@ -85,8 +85,7 @@ function ResetPasswordContent() {
             </div>
             <div>
               <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">Confirm Password</label>
-              <input
-                type="password"
+              <PasswordInput
                 required
                 value={confirm}
                 onChange={(e) => setConfirm(e.target.value)}

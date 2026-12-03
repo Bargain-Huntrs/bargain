@@ -7,6 +7,7 @@ import { authService } from "@/lib/authService";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import PasskeyButton from "@/components/PasskeyButton";
+import PasswordInput from "@/components/auth/PasswordInput";
 import { trackLogin } from "@/lib/ads";
 
 export default function LoginPage() {
@@ -104,9 +105,8 @@ export default function LoginPage() {
                     Forgot password?
                   </a>
                 </div>
-                <input
+                <PasswordInput
                   id="password"
-                  type="password"
                   required
                   autoComplete="current-password"
                   value={password}

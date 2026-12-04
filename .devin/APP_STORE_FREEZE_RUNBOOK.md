@@ -16,9 +16,9 @@ few steps Apple makes impossible to automate (they are website-only and need you
 - Screenshots: 5 complete sets on both required iPhone display sizes (6.5" + 6.7"/6.9").
 - All 175 territories configured for availability. Age rating set. `usesIdfa` = false.
 - Review notes include the 3.1.1-compliant explanation (no external purchase flow in the iOS app).
-- Binary: build **2** (or newer) contains the reviewer-safe copy fixes. It is attached to the
-  version once Apple's processing finishes (agents verify this — if you see a build number
-  selected in the version page, it's done).
+- Binary: build **2** uploaded to App Store Connect 2026-12-04 09:51 PT (delivery
+  `759ad8d6-2c4c-4cbb-afb9-957782c028b3`), validated by Apple within minutes, and
+  **already attached** to version 1.0.0. It contains the reviewer-safe copy fixes.
 
 ---
 
@@ -72,11 +72,12 @@ offer regulated/generative-AI services in China):
    **Availability** → edit territories → untick **China mainland** → Save. Both are acceptable;
    answering "No" keeps the market open.
 
-## STEP 3 — Submit for review (2 minutes)
+## STEP 3 — Submit for review (usually NOTHING to do)
 
-> Agents will attempt this via API the moment STEP 1's questionnaire is published. If you see
-> the version already in **"Waiting for Review"** or **"In Review"**, skip this step entirely —
-> you're done.
+> **Automation handles this**: a watcher on the build Mac re-checks every 20 minutes for
+> 10 days. The moment your Step-1 privacy publish lands, it attaches the review item and
+> submits 1.0.0 for review by itself. If you see the version in **"Waiting for Review"** or
+> **"In Review"**, it already happened — you're done. Manual fallback only if needed:
 
 1. **Apps → BargainHuntrs → 1.0.0** (left sidebar, under iOS App).
 2. Scroll to **Build** — confirm a build is selected (should be build 2+). If empty: click

@@ -11,7 +11,7 @@
 // /refresh means the session was rotated/revoked; the app signs out.
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { api, fetchMe, type MeProfile } from './api';
+import { api, fetchMe, setTokenRefresher, type MeProfile } from './api';
 import { cacheClear } from './cache';
 
 const TOKEN_KEY = 'bargain.token';
@@ -174,6 +174,10 @@ async function refreshAccess(): Promise<string | null> {
     throw e; // network — caller decides
   }
 }
+
+// Wire the API layer's 401 retry: an authed call that gets rejected triggers
+// one refresh + retry before the error reaches the screen (see services/api.ts).
+setTokenRefresher(refreshAccess);
 
 /**
  * A usable access token: returns the stored one when fresh, otherwise tries

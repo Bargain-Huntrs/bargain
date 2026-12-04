@@ -17,6 +17,18 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Registered by services/auth.ts — mints a fresh access token after the API
+ * rejects the current one (rotated/revoked between the client's expiry
+ * checks). Kept as a callback so this module stays free of auth imports:
+ * auth.ts already depends on api.ts and a cycle would break boot.
+ */
+let tokenRefresher: (() => Promise<string | null>) | null = null;
+
+export function setTokenRefresher(fn: () => Promise<string | null>): void {
+  tokenRefresher = fn;
+}
+
 async function parse(res: Response): Promise<any> {
   const text = await res.text();
   try {
@@ -45,6 +57,7 @@ async function timedFetch(url: string, init: RequestInit): Promise<Response> {
 export async function api<T = any>(
   path: string,
   opts: { method?: string; body?: unknown; token?: string | null } = {},
+  retried = false,
 ): Promise<T> {
   const res = await timedFetch(`${API_BASE}${path}`, {
     method: opts.method || (opts.body !== undefined ? 'POST' : 'GET'),
@@ -56,6 +69,17 @@ export async function api<T = any>(
   });
   const data = await parse(res);
   if (!res.ok) {
+    // One silent refresh-and-retry on 401 — the access token can be rejected
+    // before its clock expiry (server-side rotation/revoke, device skew), and
+    // a dead token shouldn't surface as a user-visible failure while the
+    // refresh token is still good. A throw from the refresher (network) or a
+    // null (revoked refresh) falls through to the original 401.
+    if (res.status === 401 && opts.token && tokenRefresher && !retried) {
+      const fresh = await tokenRefresher().catch(() => null);
+      if (fresh && fresh !== opts.token) {
+        return api<T>(path, { ...opts, token: fresh }, true);
+      }
+    }
     // FastAPI detail can be a string or a list of {msg} validation objects.
     const detail = data?.detail;
     const msg =

@@ -7,6 +7,7 @@ import { StatusBar } from 'expo-status-bar';
 import { NavigationBar } from 'expo-navigation-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { AuthProvider, useAuth } from '../contexts/AuthContext';
+import { ErrorBoundary } from '../components/ErrorBoundary';
 import { wireNotificationHandlers } from '../services/push';
 import { colors } from '../theme/colors';
 
@@ -21,6 +22,16 @@ function RootStack() {
       SplashScreen.hideAsync().catch(() => {});
     }
   }, [status]);
+
+  // Absolute splash bound — the auth watchdog (contexts/AuthContext.tsx)
+  // flips status within ~12s, but even if both fail the splash must not
+  // hold the app hostage: the boot screen renders the brand mark behind it.
+  useEffect(() => {
+    const t = setTimeout(() => {
+      SplashScreen.hideAsync().catch(() => {});
+    }, 15000);
+    return () => clearTimeout(t);
+  }, []);
 
   // Foreground banners + notification-tap → deal deep link. No-op without
   // the native module (older OTA'd binaries).
@@ -44,8 +55,10 @@ function RootStack() {
 
 export default function RootLayout() {
   return (
-    <AuthProvider>
-      <RootStack />
-    </AuthProvider>
+    <ErrorBoundary>
+      <AuthProvider>
+        <RootStack />
+      </AuthProvider>
+    </ErrorBoundary>
   );
 }

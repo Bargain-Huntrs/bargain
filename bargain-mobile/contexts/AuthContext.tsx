@@ -49,7 +49,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
-    restore()
+    // Boot watchdog — the native splash stays up until status leaves
+    // 'restoring', so a wedged keychain read or a restore that never settles
+    // must not be able to hang the app on the splash forever. Timing out
+    // falls back to guest; stored tokens are left untouched so the next
+    // cold start retries the restore.
+    const watchdog = new Promise<null>((resolve) => {
+      setTimeout(() => resolve(null), 12000);
+    });
+    Promise.race([restore().catch(() => null), watchdog])
       .then(async (s) => {
         if (cancelled) return;
         if (!s) {

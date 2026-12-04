@@ -22,15 +22,29 @@ export default function Boot() {
   useEffect(() => {
     if (status === 'restoring' || bioLocked) return;
     let cancelled = false;
+    let routed = false;
+    const go = (path: '/onboarding' | '/(tabs)' | '/login') => {
+      if (!cancelled && !routed) {
+        routed = true;
+        router.replace(path);
+      }
+    };
+    // Watchdog — if the onboarding-flag read never settles (wedged
+    // AsyncStorage), force a route rather than sitting on the brand mark.
+    // Onboarding is the safe default for guests (Skip → login in one tap).
+    const timer = setTimeout(() => {
+      go(status === 'authed' ? '/(tabs)' : '/onboarding');
+    }, 4000);
     (async () => {
       const seen = await AsyncStorage.getItem(ONBOARD_KEY).catch(() => null);
-      if (cancelled) return;
-      if (!seen) router.replace('/onboarding');
-      else if (status === 'authed') router.replace('/(tabs)');
-      else router.replace('/login');
+      clearTimeout(timer);
+      if (!seen) go('/onboarding');
+      else if (status === 'authed') go('/(tabs)');
+      else go('/login');
     })();
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
   }, [status, bioLocked, router]);
 

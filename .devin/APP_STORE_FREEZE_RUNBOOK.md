@@ -4,7 +4,7 @@
 Everything agent-doable has been pre-staged. This file is the owner's click-by-click for the
 few steps Apple makes impossible to automate (they are website-only and need your login + 2SV).
 
-**Time needed: ~10 minutes** in one sitting at a Mac/browser.
+**Time needed: ~10 minutes — and both Step 1 AND Step 2 are verified hard blockers (API-probed); nothing can submit until both are done** in one sitting at a Mac/browser.
 
 ---
 
@@ -54,10 +54,12 @@ Apple does not expose this in any API. It must be answered once, in the browser:
 9. Confirm the privacy policy URL is `https://bargainhuntrs.com/privacy` (it is pre-filled).
 10. Click **Publish** (top right). Done with the hard part.
 
-## STEP 2 — China mainland compliance declarations (2 minutes)
+## STEP 2 — China mainland compliance declarations (2 minutes) — VERIFIED HARD BLOCKER
 
-The China territory shows a content status warning because Apple now requires two declarations
-for any app available in mainland China. Easiest correct path for BargainHuntrs (which does not
+**Probe-verified 2026-12-04**: Apple's API returns `SECURITYASF395E` +
+`AIGENERATEFD1DE` `NEW_APP_SUBMISSION_BLOCK` errors for this app — submission is
+impossible until these two declarations are answered (or China is removed). This is
+not optional. Easiest correct path for BargainHuntrs (which does not
 offer regulated/generative-AI services in China):
 
 1. Same app page → left sidebar **App Information** (under General).

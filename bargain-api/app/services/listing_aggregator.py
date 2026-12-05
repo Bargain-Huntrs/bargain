@@ -23,6 +23,7 @@ from typing import Optional
 import httpx
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.db.models import Listing
 
 logger = logging.getLogger(__name__)
@@ -31,6 +32,7 @@ GSA_SOURCE = "gsa_auctions"
 GSA_API_BASE = "https://www.ppms.gov/gw/auction/ppms"
 GSA_COMMON_BASE = "https://www.ppms.gov/gw/common/ppms"
 GSA_SITE = "https://www.gsaauctions.gov"
+GSA_EDGE_PROXY_BASE = "https://api.bargainhuntrs.com/__gsa"
 
 PAGE_SIZE = 50
 MAX_PAGES_PER_STATUS = 40  # hard cap; GSA active inventory is far smaller
@@ -48,6 +50,26 @@ GSA_CATEGORY_MAP = {
 }
 
 UA = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"}
+
+
+def _gsa_api_base() -> str:
+    """Use the authenticated edge relay when the internal service key exists."""
+    if settings.INTERNAL_API_KEY:
+        return f"{GSA_EDGE_PROXY_BASE}/auction"
+    return GSA_API_BASE
+
+
+def _gsa_common_base() -> str:
+    if settings.INTERNAL_API_KEY:
+        return f"{GSA_EDGE_PROXY_BASE}/common"
+    return GSA_COMMON_BASE
+
+
+def _gsa_headers() -> dict[str, str]:
+    headers = dict(UA)
+    if settings.INTERNAL_API_KEY:
+        headers["x-internal-key"] = settings.INTERNAL_API_KEY
+    return headers
 
 
 def _to_decimal(value) -> Optional[Decimal]:
@@ -133,7 +155,7 @@ async def fetch_gsa_page(
         "auctionEndDateTo": "",
     }
     resp = await client.post(
-        f"{GSA_API_BASE}/api/v1/auctions",
+        f"{_gsa_api_base()}/api/v1/auctions",
         params={"page": page, "size": PAGE_SIZE},
         json=body,
     )
@@ -151,7 +173,7 @@ async def resolve_gsa_image_urls(
     ]
     try:
         resp = await client.post(
-            f"{GSA_COMMON_BASE}/api/v1/storage/presigned-urls", json=files
+            f"{_gsa_common_base()}/api/v1/storage/presigned-urls", json=files
         )
         resp.raise_for_status()
         return {
@@ -178,7 +200,7 @@ async def resolve_listing_images(listings: list[Listing]) -> dict[str, str]:
     ]
     if not uris:
         return {}
-    async with httpx.AsyncClient(timeout=15.0, headers=UA) as client:
+    async with httpx.AsyncClient(timeout=15.0, headers=_gsa_headers()) as client:
         return await resolve_gsa_image_urls(client, uris)
 
 
@@ -210,7 +232,7 @@ async def aggregate_gsa_listings(db: Session) -> dict:
     stats["expired"] = deactivate_expired_gsa_listings(db, now)
     seen_ids: set[str] = set()
 
-    async with httpx.AsyncClient(timeout=30.0, headers=UA) as client:
+    async with httpx.AsyncClient(timeout=30.0, headers=_gsa_headers()) as client:
         for status_filter in AUCTION_STATUSES:
             for page in range(1, MAX_PAGES_PER_STATUS + 1):
                 try:

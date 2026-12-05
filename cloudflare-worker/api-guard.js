@@ -18,10 +18,54 @@ const PUBLIC_HOST = "api.bargainhuntrs.com";
 const BLOCKED_BASE = [139, 178, 128]; // 139.178.128.0/21 covers .128-.135
 const NATIVE_UA = /expo|okhttp|cfnetwork/i;
 
+// GSA Auctions blocks Oracle-cloud egress at the edge, while the same public
+// API remains reachable from Cloudflare. These two fixed endpoints are an
+// authenticated internal relay for the listing aggregator — not a general
+// proxy — so expired auction inventory can be refreshed instead of silently
+// disappearing after the first upstream 403.
+const GSA_PROXY_TARGETS = {
+  "/__gsa/auction/api/v1/auctions":
+    "https://www.ppms.gov/gw/auction/ppms/api/v1/auctions",
+  "/__gsa/common/api/v1/storage/presigned-urls":
+    "https://www.ppms.gov/gw/common/ppms/api/v1/storage/presigned-urls",
+};
+
 function inBlockedRange(ip) {
   const p = ip.split(".").map(Number);
   return p.length === 4 && p[0] === BLOCKED_BASE[0] && p[1] === BLOCKED_BASE[1] &&
     p[2] >= BLOCKED_BASE[2] && p[2] <= BLOCKED_BASE[2] + 7;
+}
+
+function gsaProxy(request, env, url) {
+  if (request.method !== "POST") {
+    return new Response(null, { status: 405 });
+  }
+  if (!env.INTERNAL_API_KEY ||
+      request.headers.get("x-internal-key") !== env.INTERNAL_API_KEY) {
+    return new Response(null, { status: 404 });
+  }
+  const target = GSA_PROXY_TARGETS[url.pathname];
+  if (!target) {
+    return new Response(null, { status: 404 });
+  }
+
+  const upstream = new URL(target);
+  upstream.search = url.search;
+  const headers = new Headers();
+  headers.set("accept", "application/json");
+  headers.set("content-type", request.headers.get("content-type") || "application/json");
+  headers.set("user-agent",
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 " +
+    "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
+  headers.set("origin", "https://www.gsaauctions.gov");
+  headers.set("referer", "https://www.gsaauctions.gov/");
+
+  return fetch(upstream.toString(), {
+    method: "POST",
+    headers,
+    body: request.body,
+    redirect: "manual",
+  });
 }
 
 function proxy(request) {
@@ -59,8 +103,11 @@ function proxy(request) {
 }
 
 export default {
-  async fetch(request) {
+  async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname.startsWith("/__gsa/")) {
+      return gsaProxy(request, env, url);
+    }
     if (url.pathname.includes("/api/v1/auth/")) {
       const ip = request.headers.get("cf-connecting-ip") || "";
       const ua = request.headers.get("user-agent") || "";

@@ -29,6 +29,7 @@ from app.core.config import settings
 from app.services.http_client import ScrapingClient
 from app.services.affiliate_service import add_affiliate_tag
 from app.services.scraper import _parse_price
+from app.services.price_integrity import is_implausible_price_outlier
 
 logger = logging.getLogger(__name__)
 
@@ -639,6 +640,7 @@ def save_deals_to_database(deals: list[AmazonDeal], db_session) -> int:
     from app.services.deal_scorer import calculate_deal_score
 
     saved = 0
+    skipped_implausible = 0
     for deal in deals:
         try:
             existing = (
@@ -649,6 +651,16 @@ def save_deals_to_database(deals: list[AmazonDeal], db_session) -> int:
                 )
                 .first()
             )
+            if is_implausible_price_outlier(deal.deal_price, deal.original_price):
+                skipped_implausible += 1
+                logger.warning(
+                    "Skipping implausible Amazon price outlier for %s: price=%s original=%s",
+                    deal.asin, deal.deal_price, deal.original_price,
+                )
+                if existing:
+                    existing.status = "expired"
+                    db_session.commit()
+                continue
             if existing:
                 existing.buy_price = deal.deal_price
                 existing.sell_price = deal.original_price or deal.deal_price
@@ -718,6 +730,8 @@ def save_deals_to_database(deals: list[AmazonDeal], db_session) -> int:
             logger.warning(f"Failed to save deal for ASIN {deal.asin}: {e}")
             db_session.rollback()
 
+    if skipped_implausible:
+        logger.info(f"Skipped {skipped_implausible} implausible Amazon price outliers")
     logger.info(f"Saved {saved} deals to database")
     return saved
 

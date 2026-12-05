@@ -22,7 +22,7 @@ from app.services.affiliate_service import add_amazon_affiliate
 from app.services.utm_service import add_utm_parameters
 from app.services.amazon_deals_scraper import _deal_tier_for, AmazonDeal
 from app.services.resale_pricing import compute_suggested_price
-from app.db.models import ResaleListing, Listing
+from app.db.models import ResaleListing, Listing, ArbitrageDeal
 
 
 # ════════════════════════════════════════════════════════════════════════
@@ -586,4 +586,93 @@ class TestListingFreshness:
         assert expired.is_active is False
         assert future.is_active is True
         assert ongoing.is_active is True
+        db.close()
+
+
+class TestPriceIntegrity:
+    """Extreme wrong-item price parses are hidden and not re-ingested."""
+
+    def test_implausible_price_outlier_boundaries(self):
+        from app.services.price_integrity import is_implausible_price_outlier
+
+        assert is_implausible_price_outlier(1, 50)
+        assert is_implausible_price_outlier(5, 100)
+        assert is_implausible_price_outlier(10, 500)
+        assert not is_implausible_price_outlier(1.01, 50)
+        assert not is_implausible_price_outlier(5.01, 100)
+        assert not is_implausible_price_outlier(10.01, 500)
+        assert not is_implausible_price_outlier(5, 99.99)
+        assert not is_implausible_price_outlier(0, 1000)
+        assert not is_implausible_price_outlier(10, None)
+
+    def _session_with_deals(self):
+        from sqlalchemy import create_engine
+        from sqlalchemy.orm import sessionmaker
+
+        engine = create_engine("sqlite:///:memory:")
+        ArbitrageDeal.__table__.create(engine)
+        return sessionmaker(bind=engine)()
+
+    def _deal_row(self, asin, buy_price, reference_price, status="active"):
+        return ArbitrageDeal(
+            asin=asin,
+            title=f"Deal {asin}",
+            buy_price=buy_price,
+            sell_price=reference_price,
+            historical_avg=reference_price,
+            is_profitable=True,
+            status=status,
+        )
+
+    def test_sql_visibility_filter_hides_only_implausible_rows(self):
+        from app.routers.arbitrage import _exclude_implausible_price_outliers
+
+        db = self._session_with_deals()
+        db.add_all([
+            self._deal_row("bad1", 1, 1998),
+            self._deal_row("bad2", 2, 770),
+            self._deal_row("good1", 5.01, 100),
+            self._deal_row("good2", 1499, 1999),
+        ])
+        db.commit()
+
+        visible = _exclude_implausible_price_outliers(db.query(ArbitrageDeal)).all()
+        assert {d.asin for d in visible} == {"good1", "good2"}
+        db.close()
+
+    def test_amazon_save_expires_implausible_existing_row(self):
+        from app.services.amazon_deals_scraper import save_deals_to_database
+
+        db = self._session_with_deals()
+        existing = self._deal_row("bad-asin", 1, 1998)
+        db.add(existing)
+        db.commit()
+
+        scraped = AmazonDeal(
+            asin="bad-asin",
+            title="Sony 77 inch OLED",
+            deal_price=Decimal("1.00"),
+            original_price=Decimal("1998.00"),
+            url="https://www.amazon.com/dp/bad-asin",
+        )
+        assert save_deals_to_database([scraped], db) == 0
+        db.refresh(existing)
+        assert existing.status == "expired"
+        assert db.query(ArbitrageDeal).filter(ArbitrageDeal.status == "active").count() == 0
+        db.close()
+
+    def test_amazon_save_accepts_plausible_deep_discount(self):
+        from app.services.amazon_deals_scraper import save_deals_to_database
+
+        db = self._session_with_deals()
+        scraped = AmazonDeal(
+            asin="good-asin",
+            title="Plausible deep discount",
+            deal_price=Decimal("20.00"),
+            original_price=Decimal("100.00"),
+            url="https://www.amazon.com/dp/good-asin",
+        )
+        assert save_deals_to_database([scraped], db) == 1
+        row = db.query(ArbitrageDeal).filter(ArbitrageDeal.asin == "good-asin").one()
+        assert row.status == "active"
         db.close()

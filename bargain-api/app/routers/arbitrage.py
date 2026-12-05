@@ -14,7 +14,7 @@ import urllib.parse
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, status, Header
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
-from sqlalchemy import func, cast, Date, text
+from sqlalchemy import and_, func, cast, Date, or_, text
 from sqlalchemy.orm import Session
 from typing import List, Optional
 from uuid import UUID
@@ -26,6 +26,7 @@ from app.core.config import settings
 from app.core.rate_limit import rate_limit_or_429, request_ip
 from app.routers.auth import get_current_user
 from app.services.affiliate_service import add_affiliate_tag, detect_retailer
+from app.services.price_integrity import is_implausible_price_outlier, reference_price_for_deal
 
 
 def _verify_cron_secret(x_cron_secret: Optional[str] = Header(None)):
@@ -76,6 +77,24 @@ def _is_fresh_glitch(deal: ArbitrageDeal) -> bool:
     if (deal.deal_tier or "").lower() != "glitch" or not deal.detected_at:
         return False
     return deal.detected_at > datetime.utcnow() - timedelta(hours=GLITCH_EARLY_ACCESS_HOURS)
+
+
+def _exclude_implausible_price_outliers(query):
+    """Hide extreme rows that are almost certainly wrong-item price parses."""
+    reference_price = func.coalesce(ArbitrageDeal.historical_avg, ArbitrageDeal.sell_price)
+    return query.filter(
+        ~or_(
+            and_(ArbitrageDeal.buy_price <= 1, reference_price >= 50),
+            and_(ArbitrageDeal.buy_price <= 5, reference_price >= 100),
+            and_(ArbitrageDeal.buy_price <= 10, reference_price >= 500),
+        )
+    )
+
+
+def _is_implausible_deal(deal: ArbitrageDeal) -> bool:
+    return is_implausible_price_outlier(
+        deal.buy_price, reference_price_for_deal(deal)
+    )
 
 
 class ScanRequest(BaseModel):
@@ -139,6 +158,7 @@ async def list_public_deals(
         ArbitrageDeal.buy_price <= ArbitrageDeal.historical_avg * Decimal("0.8"),
     )
     query = _exclude_fresh_glitches(query)
+    query = _exclude_implausible_price_outliers(query)
 
     if tier:
         query = query.filter(ArbitrageDeal.deal_tier == tier)
@@ -230,7 +250,7 @@ async def list_public_deal_retailers(db: Session = Depends(get_db)):
         ArbitrageDeal.retailer != "unknown",
     )
     rows = (
-        _exclude_fresh_glitches(query)
+        _exclude_implausible_price_outliers(_exclude_fresh_glitches(query))
         .group_by(ArbitrageDeal.retailer)
         .order_by(func.count().desc())
         .all()
@@ -253,7 +273,7 @@ async def get_public_deal(
     ).filter(
         ArbitrageDeal.historical_avg > ArbitrageDeal.buy_price
     ).first()
-    if not deal or _is_fresh_glitch(deal):
+    if not deal or _is_fresh_glitch(deal) or _is_implausible_deal(deal):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Deal not found")
     return _deal_to_response(deal, db)
 
@@ -270,7 +290,7 @@ async def get_public_deal_price_history(
     empty and the client should say so rather than fabricate a trend.
     """
     deal = db.query(ArbitrageDeal).filter(ArbitrageDeal.id == deal_id).first()
-    if not deal or _is_fresh_glitch(deal):
+    if not deal or _is_fresh_glitch(deal) or _is_implausible_deal(deal):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Deal not found")
 
     item_id = deal.asin or str(deal.id)
@@ -1869,7 +1889,11 @@ async def list_deals(
     Free users see glitch deals with a 1-hour delay (early access for Hunter).
     Hunter users see all deals immediately, including priority glitch deals.
     """
-    query = db.query(ArbitrageDeal).filter(ArbitrageDeal.is_profitable == True)
+    query = db.query(ArbitrageDeal).filter(
+        ArbitrageDeal.is_profitable == True,
+        ArbitrageDeal.status == "active",
+    )
+    query = _exclude_implausible_price_outliers(query)
 
     if tier:
         query = query.filter(ArbitrageDeal.deal_tier == tier)
@@ -1917,7 +1941,11 @@ async def get_deal(
     """Get a specific deal by ID."""
     deal = db.query(ArbitrageDeal).filter(ArbitrageDeal.id == deal_id).first()
     tier = (getattr(current_user, "subscription_tier", "free") or "free").lower()
-    if not deal or (_is_fresh_glitch(deal) and not _is_paid_tier(tier)):
+    if (
+        not deal
+        or (_is_fresh_glitch(deal) and not _is_paid_tier(tier))
+        or _is_implausible_deal(deal)
+    ):
         raise HTTPException(status_code=404, detail="Deal not found")
     return _deal_to_response(deal, db)
 

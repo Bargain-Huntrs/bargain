@@ -45,7 +45,7 @@ export default function AboutPage() {
               surface genuine discounts, price errors, and arbitrage
               opportunities — then add the analysis that makes them actionable:
               margin estimates, resale demand signals, price-history context,
-              and community verification. Subscribers get real-time alerts so
+              and community verification. Subscribers get early glitch access and priority alerts so
               they can act before deals expire or go out of stock.
             </p>
           </div>

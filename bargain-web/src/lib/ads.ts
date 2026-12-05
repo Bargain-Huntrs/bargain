@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * Ad-platform conversion events — Google Ads / GA4 (gtag.js or GTM
  * dataLayer) + Microsoft Ads (UET). Everything no-ops until the tag IDs

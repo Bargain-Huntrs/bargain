@@ -153,6 +153,7 @@ export interface Niche {
 
 export async function fetchDeals(
   opts: { retailer?: string; source?: string; niche?: string; limit?: number; offset?: number } = {},
+  token?: string | null,
 ): Promise<Deal[]> {
   const qs = new URLSearchParams();
   if (opts.retailer) qs.set('retailer', opts.retailer);
@@ -160,15 +161,19 @@ export async function fetchDeals(
   if (opts.niche) qs.set('niche', opts.niche);
   qs.set('limit', String(opts.limit ?? 40));
   if (opts.offset) qs.set('offset', String(opts.offset));
-  return api<Deal[]>(`/api/v1/arbitrage/deals/public?${qs.toString()}`, { method: 'GET' });
+  const path = token
+    ? `/api/v1/arbitrage/deals?${qs.toString()}`
+    : `/api/v1/arbitrage/deals/public?${qs.toString()}`;
+  return api<Deal[]>(path, { method: 'GET', token: token ?? undefined });
 }
 
 export async function fetchRetailers(): Promise<RetailerCount[]> {
   return api<RetailerCount[]>('/api/v1/arbitrage/deals/public-retailers', { method: 'GET' });
 }
 
-export async function fetchDeal(id: string): Promise<Deal> {
-  return api<Deal>(`/api/v1/arbitrage/deals/public/${id}`, { method: 'GET' });
+export async function fetchDeal(id: string, token?: string | null): Promise<Deal> {
+  const path = token ? `/api/v1/arbitrage/deals/${id}` : `/api/v1/arbitrage/deals/public/${id}`;
+  return api<Deal>(path, { method: 'GET', token: token ?? undefined });
 }
 
 /**

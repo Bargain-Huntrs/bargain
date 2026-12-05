@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
 import { authService } from "@/lib/authService";
-import { isPaidTier } from "@/lib/plans";
 import {
   getCurrentUser,
   getWatchlist,
@@ -14,7 +13,6 @@ import {
   deleteWatchlistItem,
   getMyNiches,
   updateMyNiches,
-  updateMyPhone,
   getReferralStats,
   getMyDeals,
   getHaul,
@@ -363,9 +361,6 @@ export default function DashboardPage() {
   const [availableNiches, setAvailableNiches] = useState<Niche[]>([]);
   const [subscribedNiches, setSubscribedNiches] = useState<string[]>([]);
   const [savingNiches, setSavingNiches] = useState(false);
-  const [phoneNumber, setPhoneNumber] = useState("");
-  const [savingPhone, setSavingPhone] = useState(false);
-  const [phoneSaved, setPhoneSaved] = useState(false);
   const [referralCount, setReferralCount] = useState<number | null>(null);
   const [referralAura, setReferralAura] = useState<number | null>(null);
   const [myDeals, setMyDeals] = useState<MyDeal[]>([]);
@@ -395,7 +390,6 @@ export default function DashboardPage() {
     if (idToken) {
       getCurrentUser(idToken).then((data) => {
         setUserData(data);
-        setPhoneNumber(data.phoneNumber || "");
         setVerifyPhone(data.phoneNumber || "");
         setProfileForm({ firstName: data.firstName || "", lastName: data.lastName || "" });
       }).catch((err) => setError(err.message));
@@ -569,21 +563,6 @@ export default function DashboardPage() {
     }
   }
 
-  async function savePhone() {
-    if (!idToken) return;
-    setSavingPhone(true);
-    setPhoneSaved(false);
-    try {
-      await updateMyPhone(idToken, phoneNumber);
-      setPhoneSaved(true);
-      setTimeout(() => setPhoneSaved(false), 3000);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save phone number");
-    } finally {
-      setSavingPhone(false);
-    }
-  }
-
   async function handleAdd(e: React.FormEvent) {
     e.preventDefault();
     if (!idToken) return;
@@ -690,7 +669,7 @@ export default function DashboardPage() {
                   Finish securing your account
                 </h2>
                 <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">
-                  Verified accounts get trusted deal alerts and SMS notifications.
+                  Verified accounts get trusted deal alerts and account-security notifications.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-3">
@@ -1304,40 +1283,6 @@ export default function DashboardPage() {
               })}
             </div>
           )}
-        </div>
-
-        {/* Phone number for SMS alerts (paid tiers — hunter|pro|agency) */}
-        <div className="mt-8 rounded-2xl border border-zinc-200 bg-white p-8 dark:border-zinc-800 dark:bg-zinc-900">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">SMS Alerts</h2>
-            {!isPaidTier(userData?.subscription_tier) && (
-              <Link href="/pricing" className="text-sm font-medium text-blue-600 hover:text-blue-700">
-                Upgrade →
-              </Link>
-            )}
-          </div>
-          <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-            {isPaidTier(userData?.subscription_tier)
-              ? "Enter your phone number to receive instant SMS deal alerts."
-              : "SMS alerts are a paid plan feature. Upgrade to get instant deal notifications via text."}
-          </p>
-          <div className="mt-5 flex gap-3">
-            <input
-              type="tel"
-              placeholder="+1234567890"
-              value={phoneNumber}
-              onChange={(e) => setPhoneNumber(e.target.value)}
-              disabled={!isPaidTier(userData?.subscription_tier)}
-              className="flex-1 rounded-lg border border-zinc-300 px-3 py-2 text-zinc-900 focus:border-zinc-900 focus:outline-none focus:ring-1 focus:ring-zinc-900 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50"
-            />
-            <button
-              onClick={savePhone}
-              disabled={savingPhone || !isPaidTier(userData?.subscription_tier)}
-              className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-zinc-800 disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-200"
-            >
-              {savingPhone ? "Saving..." : phoneSaved ? "Saved!" : "Save number"}
-            </button>
-          </div>
         </div>
 
         {/* Notification settings link */}

@@ -53,7 +53,7 @@ const FAQS = [
   {
     question: "Do I need to pay to see today's deals?",
     answer:
-      "No. Browsing today's deals is completely free. You can view deal titles, retailers, and savings percentages without an account. Sign up for a free account to unlock full pricing details and instant alerts.",
+      "No. Browsing today's deals is completely free. You can view deal titles, retailers, and savings percentages without an account. Sign up for a free account to save deals, build a watchlist, and enable deal alerts.",
   },
   {
     question: "Which retailers are included in today's deals?",

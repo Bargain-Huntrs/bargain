@@ -5,7 +5,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "Sign Up Free — Deal Alerts & Arbitrage Tools",
   description:
-    "Create a free BargainHuntrs account — live deal feed, price alerts, watchlists, and arbitrage tools. Upgrade anytime for full prices and instant alerts.",
+    "Create a free BargainHuntrs account — live deal feed, price alerts, watchlists, and arbitrage tools. Upgrade anytime for early glitch access and prediction analysis.",
   alternates: { canonical: "/signup" },
   openGraph: {
     type: "website",

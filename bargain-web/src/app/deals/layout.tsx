@@ -6,7 +6,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "Live Deal Feed — Arbitrage Deals Updated Continuously",
   description:
-    "Browse live arbitrage deals, price glitches, and clearance finds scraped from 500+ retailers. Sorted by profit — sign up free to unlock full prices and instant alerts.",
+    "Browse live arbitrage deals, price glitches, and clearance finds scraped from 500+ retailers. Sorted by profit — sign up free to save deals, build a watchlist, and enable deal alerts.",
   alternates: { canonical: "/deals" },
   openGraph: {
     type: "website",

@@ -107,8 +107,8 @@ export default function AppPrivacyPage() {
               <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">5. Sharing</h2>
               <p>
                 We share app data only as needed to provide the service: affiliate networks (click
-                attribution), Stripe (payments and authorization holds), Firebase/Google (sign-in
-                and push delivery), Telnyx (transactional SMS), email delivery providers, and
+                attribution), Stripe (payments and authorization holds), Firebase/Google (sign-in, phone verification,
+                and push delivery), email delivery providers, and
                 hosting/analytics infrastructure — plus law enforcement or regulators where
                 required by law. We do <strong>not</strong> sell your personal information.
               </p>

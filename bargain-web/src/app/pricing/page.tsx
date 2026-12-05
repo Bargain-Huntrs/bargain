@@ -18,12 +18,10 @@ const comparisonRows = [
   { feature: "Browse all deals", free: true, hunter: true },
   { feature: "Coupon codes", free: true, hunter: true },
   { feature: "Email alerts", free: true, hunter: true },
-  { feature: "Instant alerts (real-time)", free: false, hunter: true },
-  { feature: "SMS alerts", free: false, hunter: true },
-  { feature: "Watchlist items", free: "10", hunter: "Unlimited" },
-  { feature: "Price history", free: "30 days", hunter: "Full" },
-  { feature: "Priority deals feed", free: false, hunter: true },
   { feature: "Early access to glitches", free: false, hunter: true },
+  { feature: "Watchlist items", free: "10", hunter: "Unlimited" },
+  { feature: "Price history", free: true, hunter: true },
+  { feature: "Full prediction analysis", free: false, hunter: true },
   { feature: "Support", free: "Community", hunter: "Email" },
 ];
 
@@ -34,7 +32,7 @@ const faqs = [
   },
   {
     q: "What do I get with Hunter?",
-    a: "Instant real-time alerts via email and SMS, unlimited watchlist items, full price history, priority access to the best deals, and early alerts when we spot price glitches — all before free users see them.",
+    a: "Unlimited watchlist items, full prediction analysis, and early access when we spot price glitches — all before free users see them.",
   },
   {
     q: "Can I cancel anytime?",

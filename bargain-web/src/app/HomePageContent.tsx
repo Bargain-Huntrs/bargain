@@ -535,8 +535,8 @@ export default function HomePageContent() {
                 },
                 {
                   icon: "🔔",
-                  title: "Instant alerts",
-                  desc: "Free members get daily digests. Hunter members get real-time alerts via email, SMS, Discord, and Telegram — filtered to the niches you follow.",
+                  title: "Early glitch access",
+                  desc: "Free members get email digests. Hunter members get early glitch access and priority deal alerts filtered to the niches you follow.",
                   href: "/settings/notifications",
                 },
                 {
@@ -643,9 +643,9 @@ export default function HomePageContent() {
                 </div>
                 <ul className="mt-4 space-y-2.5 text-sm text-zinc-600 dark:text-zinc-400">
                   <li className="flex gap-2"><span className="text-emerald-500">✓</span> Everything in Free</li>
-                  <li className="flex gap-2"><span className="text-emerald-500">✓</span> <strong className="text-zinc-900 dark:text-zinc-50">Instant alerts</strong>&nbsp;— SMS, Discord &amp; Telegram</li>
-                  <li className="flex gap-2"><span className="text-emerald-500">✓</span> <strong className="text-zinc-900 dark:text-zinc-50">Price errors unlocked</strong>&nbsp;— glitches gated for members</li>
-                  <li className="flex gap-2"><span className="text-emerald-500">✓</span> Priority niche filters &amp; early access to hot deals</li>
+                  <li className="flex gap-2"><span className="text-emerald-500">✓</span> <strong className="text-zinc-900 dark:text-zinc-50">Early access</strong>&nbsp;— glitch deals before free members</li>
+                  <li className="flex gap-2"><span className="text-emerald-500">✓</span> <strong className="text-zinc-900 dark:text-zinc-50">Price errors first</strong>&nbsp;— glitches one hour before free members</li>
+                  <li className="flex gap-2"><span className="text-emerald-500">✓</span> Niche filters &amp; early access to hot deals</li>
                 </ul>
                 <Link
                   href="/pricing"
@@ -718,7 +718,7 @@ export default function HomePageContent() {
                 },
                 {
                   q: "How do alerts reach me?",
-                  a: "Free members get a daily email digest. Hunter members get real-time alerts through email, SMS, Discord, and Telegram — filtered to only the niches and categories you subscribe to.",
+                  a: "Free members get email digests. Hunter members get early glitch access and priority deal alerts filtered to the niches and categories you subscribe to.",
                 },
                 {
                   q: "Do I need experience to flip deals?",
@@ -824,7 +824,7 @@ export default function HomePageContent() {
             </h2>
             <p className="mt-3 text-sm text-zinc-600 dark:text-zinc-400 max-w-lg mx-auto">
               Free forever. Browse every deal, get daily alerts, and save money from day one.
-              Upgrade to Hunter for instant alerts for just $9.99/mo.
+              Upgrade to Hunter for early glitch access for just $9.99/mo.
             </p>
             <div className="mt-6 flex flex-wrap justify-center gap-4">
               <Link

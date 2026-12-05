@@ -19,6 +19,7 @@ import { useRouter } from 'expo-router';
 import { fetchDeals, fetchRetailers, type Deal } from '../../services/api';
 import { cacheRead, cacheWrite, staleLabel } from '../../services/cache';
 import { hapticTap } from '../../services/haptics';
+import { useAuth } from '../../contexts/AuthContext';
 import { DealCard } from '../../components/DealCard';
 import { Btn, Empty, Screen } from '../../components/ui';
 import { retailerLabel } from '../../lib/format';
@@ -33,6 +34,7 @@ const SOURCES = [
 
 export default function Feed() {
   const router = useRouter();
+  const { status, freshToken } = useAuth();
   const [retailer, setRetailer] = useState('');
   const [source, setSource] = useState('');
   const [retailers, setRetailers] = useState<{ retailer: string; deals: number }[]>([]);
@@ -49,11 +51,12 @@ export default function Feed() {
       setError('');
       const key = `deals.${retailer || 'all'}.${source || 'all'}`;
       try {
+        const token = status === 'authed' ? await freshToken() : null;
         const deals = await fetchDeals({
           retailer: retailer || undefined,
           source: source || undefined,
           limit: 40,
-        });
+        }, token);
         setRows(deals);
         setStaleAt(null);
         cacheWrite(key, deals);
@@ -72,7 +75,7 @@ export default function Feed() {
         setRefreshing(false);
       }
     },
-    [retailer, source],
+    [retailer, source, status, freshToken],
   );
 
   useEffect(() => {

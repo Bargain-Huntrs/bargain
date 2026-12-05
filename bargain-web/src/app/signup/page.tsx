@@ -146,7 +146,7 @@ export default function SignupPage() {
                   htmlFor="phone"
                   className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5"
                 >
-                  Mobile number <span className="text-zinc-400">(for SMS deal alerts)</span>
+                  Mobile number <span className="text-zinc-400">(verified for account security)</span>
                 </label>
                 <input
                   id="phone"
@@ -172,7 +172,7 @@ export default function SignupPage() {
                   )
                 )}
                 <p className="mt-1.5 text-xs text-zinc-500 dark:text-zinc-600">
-                  Include country code — e.g. +1 for US. Verify via SMS for instant glitch alerts.
+                  Include country code — e.g. +1 for US. Verification uses a one-time SMS code.
                 </p>
               </div>
 

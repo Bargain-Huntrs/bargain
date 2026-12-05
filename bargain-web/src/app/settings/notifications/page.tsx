@@ -69,12 +69,6 @@ const PREFERENCE_ITEMS: {
     description: "Get notified when new arbitrage deals match your niches.",
   },
   {
-    key: "sms_deal_alerts",
-    label: "SMS deal alerts",
-    description: "Instant text notifications for high-priority deals.",
-    paidOnly: true,
-  },
-  {
     key: "discord_alerts",
     label: "Discord alerts",
     description: "Receive deal pings in your linked Discord channel.",

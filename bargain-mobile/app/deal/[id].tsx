@@ -37,13 +37,14 @@ export default function DealDetail() {
     setLoading(true);
     setError('');
     try {
-      setDeal(await fetchDeal(String(id)));
+      const t = token ? await freshToken() : null;
+      setDeal(await fetchDeal(String(id), t));
     } catch (e: any) {
       setError(e?.message || 'Could not load this deal.');
     } finally {
       setLoading(false);
     }
-  }, [id]);
+  }, [id, token, freshToken]);
 
   useEffect(() => {
     load();

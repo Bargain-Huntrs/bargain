@@ -19,10 +19,10 @@ Monorepo: `bargain-web` (Next.js, **pnpm only**), `bargain-api` (**Python FastAP
 
 ## API — Oracle box, with a proxy hop that matters
 
-- Production API = pm2 `bargain-api` (uvicorn, **port 4035**) on `ssh oracle`, `~/apps/Bargain/bargain-api`, env in `.env` there.
+- Production API = pm2 `bargain-api` (uvicorn, **port 4035**) on `ssh oracle-arm-opc`, `~/apps/Bargain/bargain-api`, env in `.env` there.
 - `api.bargainhuntrs.com` is served by the **`bargain-api-guard` Cloudflare Worker** (route `api.bargainhuntrs.com/*`) which proxies to `https://bargain-api.settleinpeace.com` — a hostname on cloudflared tunnel `e0a01d10` → oracle `:4035`. The tunnel lives in **settle's CF account**, so api.* can't CNAME directly (error 1033) — the Worker hop is the fix.
 - api-guard source: `cloudflare-worker/api-guard.js`; deploy via `wrangler deploy -c cloudflare-worker/api-guard-wrangler.toml` with the token from `bargain-web/.env.cloudflare`.
-- **Render `bargain-api` is LEGACY** — auto-deploys from main but stale env, serves nothing real; suspend at dashboard.render.com. `render.yaml`/`Dockerfile` are reference only.
+- **Render `bargain-api` is LEGACY/SUSPENDED** — stale env, serves nothing real; do not redeploy it. `render.yaml`/`Dockerfile` are reference only.
 - Database: **Supabase** PostgreSQL (shared prod DB).
 
 ## AI/SI env (required or every `/api/v1/ai/*` 503s)

@@ -13,7 +13,7 @@ Frontend: Cloudflare Workers (OpenNext)
   - NOTE: the old Render bargain-web service is SUSPENDED — do not redeploy
 
 Backend: Oracle Cloud VM (production, since 2026-11)
-  - pm2 `bargain-api` (uvicorn, port 4035) on the oracle box
+  - pm2 `bargain-api` (uvicorn, port 4035) on the Oracle ARM box
   - Database: Supabase PostgreSQL (shared prod DB)
   - api.bargainhuntrs.com is served by the `bargain-api-guard`
     Cloudflare Worker (route api.bargainhuntrs.com/*), which proxies every
@@ -23,16 +23,16 @@ Backend: Oracle Cloud VM (production, since 2026-11)
     (proxied) as an unreachable fallback — the Worker intercepts all
     traffic before the origin is contacted. A cfargotunnel CNAME can't
     be used because the tunnel lives in a different CF account (1033).
-  - Render `bargain-api` service still auto-deploys from main but is
-    LEGACY (stale env — missing AI/INTERNAL_API_KEY/etc.) — suspend it
-    at dashboard.render.com. render.yaml kept as fallback reference.
+  - Render `bargain-api` service is suspended legacy infrastructure with a
+    stale env (missing AI/INTERNAL_API_KEY/etc.). Do not redeploy it;
+    render.yaml is kept as fallback reference only.
   - Source: cloudflare-worker/api-guard.js + api-guard-wrangler.toml
 ```
 
 ## Backend Deployment (Oracle — current production)
 
 ### Status: Live
-The backend runs on the oracle box (`ssh oracle`): pm2 `bargain-api`,
+The backend runs on the Oracle ARM box (`ssh oracle-arm-opc`): pm2 `bargain-api`,
 uvicorn on `localhost:4035`, working dir `~/apps/Bargain/bargain-api`,
 env in `~/apps/Bargain/bargain-api/.env`, Supabase prod DB.
 `api.bargainhuntrs.com` reaches it via the `bargain-api-guard` Worker →

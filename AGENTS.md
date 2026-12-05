@@ -33,13 +33,13 @@
 
 ### Backend: Oracle Cloud VM (production since 2026-11)
 
-- Production API = pm2 `bargain-api` (uvicorn, **port 4035**) on the oracle box (`ssh oracle`, `~/apps/Bargain/bargain-api`, env in `.env` there)
+- Production API = pm2 `bargain-api` (uvicorn, **port 4035**) on the Oracle ARM box (`ssh oracle-arm-opc`, `~/apps/Bargain/bargain-api`, env in `.env` there)
 - Database: **Supabase** PostgreSQL (shared prod DB)
 - `api.bargainhuntrs.com` is served by the **`bargain-api-guard` Cloudflare Worker** (route `api.bargainhuntrs.com/*`), which proxies every request to `https://bargain-api.settleinpeace.com` — a public hostname on cloudflared tunnel `e0a01d10` → oracle `:4035`. The tunnel lives in settle's CF account, so api.* can't CNAME to it directly (error 1033) — the Worker hop is the fix. Source: `cloudflare-worker/api-guard.js`; deploy via `wrangler deploy -c cloudflare-worker/api-guard-wrangler.toml` with the token in `bargain-web/.env.cloudflare`
 - The api.* DNS CNAME still points at `bargain-api-1o0n.onrender.com` (proxied) as an unreachable fallback
-- **Render `bargain-api` is LEGACY** — it auto-deploys from `main` but has a stale env and serves nothing real; suspend at dashboard.render.com. `render.yaml`/`Dockerfile` kept as reference
+- **Render `bargain-api` is LEGACY/SUSPENDED** — it has a stale env and serves nothing real; do not redeploy it. `render.yaml`/`Dockerfile` kept as reference
 - Backend URL: `https://api.bargainhuntrs.com` · Frontend URL: `https://bargainhuntrs.com`
-- **AI/SI endpoints need env on the box:** `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL=si` in `~/apps/Bargain/bargain-api/.env` — without `AI_API_KEY` every `/api/v1/ai/*` returns 503 (check via `/api/v1/ai/status` → `configured:true` = oracle, `false` = stale Render)
+- **AI/SI endpoints need env on the box:** `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL=si` in `~/apps/Bargain/bargain-api/.env` — without `AI_API_KEY` every `/api/v1/ai/*` returns 503 (check via `/api/v1/ai/status` → `configured:true` = Oracle ARM production, `false` = stale/misconfigured deployment)
 
 ## SQL Logging
 

@@ -105,7 +105,7 @@ pnpm run format
 
 ### Phase 1 (Weeks 1-2) - MVP
 - ✅ Price error / glitch alerts
-- ✅ Email/SMS notifications
+- ✅ Email/push notifications
 - ✅ Stripe subscription paywall
 - ✅ Landing page + waitlist
 - ✅ JWT authentication (email/password)
@@ -133,9 +133,7 @@ pnpm run format
 | Tier | Price | Features |
 |------|-------|----------|
 | Free | $0 | 5 alerts/day, 24hr delay |
-| Hustler | $29/mo | 50 alerts, same-day, basic analytics |
-| Pro | $79/mo | Unlimited, instant alerts, profit calculator |
-| Agency | $199/mo | Multi-user, API access, white label |
+| Hunter | $9.99/mo | Early glitch access, unlimited watchlist, prediction analysis |
 
 ## 🔧 Tech Stack Details
 

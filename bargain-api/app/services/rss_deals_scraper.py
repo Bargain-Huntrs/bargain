@@ -329,6 +329,7 @@ def save_rss_deals_to_database(deals: list[RSSDeal], db_session) -> int:
     from app.db.models import ArbitrageDeal
     from app.services.affiliate_service import add_affiliate_tag
     from app.services.deal_scorer import calculate_deal_score
+    from app.services.price_history import record_price_snapshot
     from decimal import Decimal as D
 
     saved = 0
@@ -351,6 +352,7 @@ def save_rss_deals_to_database(deals: list[RSSDeal], db_session) -> int:
                 .first()
             )
             if existing:
+                record_price_snapshot(db_session, deal_id, deal.retailer, deal.deal_price)
                 continue
 
             # Build buy URL — apply affiliate tags for all retailers
@@ -394,6 +396,7 @@ def save_rss_deals_to_database(deals: list[RSSDeal], db_session) -> int:
             db_session.add(new_deal)
             new_deal.score = calculate_deal_score(new_deal)
             db_session.commit()
+            record_price_snapshot(db_session, deal_id, deal.retailer, deal.deal_price)
             saved += 1
 
         except Exception as e:

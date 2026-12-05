@@ -30,6 +30,7 @@ from app.services.http_client import ScrapingClient
 from app.services.affiliate_service import add_affiliate_tag
 from app.services.scraper import _parse_price
 from app.services.price_integrity import is_implausible_price_outlier
+from app.services.price_history import record_price_snapshot
 
 logger = logging.getLogger(__name__)
 
@@ -686,6 +687,7 @@ def save_deals_to_database(deals: list[AmazonDeal], db_session) -> int:
                 )
                 existing.score = calculate_deal_score(existing)
                 db_session.commit()
+                record_price_snapshot(db_session, deal.asin, "amazon", deal.deal_price)
                 saved += 1
                 continue
 
@@ -724,6 +726,7 @@ def save_deals_to_database(deals: list[AmazonDeal], db_session) -> int:
             db_session.add(new_deal)
             new_deal.score = calculate_deal_score(new_deal)
             db_session.commit()
+            record_price_snapshot(db_session, deal.asin, "amazon", deal.deal_price)
             saved += 1
 
         except Exception as e:

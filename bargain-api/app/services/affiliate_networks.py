@@ -808,6 +808,7 @@ def save_affiliate_deals_to_database(deals: list[AffiliateDeal], db_session) -> 
     skipped, same as Impact.com deals.
     """
     from app.db.models import ArbitrageDeal
+    from app.services.price_history import record_price_snapshot
     from datetime import datetime
 
     saved = 0
@@ -856,6 +857,7 @@ def save_affiliate_deals_to_database(deals: list[AffiliateDeal], db_session) -> 
                     existing.net_profit = sell_price - buy_price
                     existing.roi = float((sell_price - buy_price) / sell_price) if sell_price > 0 else 0
                 db_session.commit()
+                record_price_snapshot(db_session, deal_id, deal.retailer, buy_price)
                 saved += 1
                 continue
 
@@ -884,6 +886,7 @@ def save_affiliate_deals_to_database(deals: list[AffiliateDeal], db_session) -> 
             )
             db_session.add(new_deal)
             db_session.commit()
+            record_price_snapshot(db_session, deal_id, deal.retailer, buy_price)
             saved += 1
 
         except Exception as e:

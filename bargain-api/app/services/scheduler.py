@@ -340,6 +340,7 @@ class ScanScheduler:
         from app.services.rss_deals_scraper import scrape_all_rss_feeds, save_rss_deals_to_database
         from app.services.impact_api import fetch_all_impact_deals, _is_configured as impact_configured
         from app.services.x_poster import post_deal_to_x, is_configured as x_configured
+        from app.services.price_history import record_price_snapshot
 
         db = SessionLocal()
         try:
@@ -414,6 +415,9 @@ class ScanScheduler:
                                 existing.roi = float((orig - buy) / orig) if orig and orig > 0 else 0
                                 existing.detected_at = datetime.utcnow()
                                 db.commit()
+                                record_price_snapshot(
+                                    db, deal_id, deal.get("retailer", "unknown"), buy
+                                )
                                 impact_saved += 1
                                 continue
 
@@ -452,6 +456,9 @@ class ScanScheduler:
                             db.add(new_deal)
                             new_deal.score = calculate_deal_score(new_deal)
                             db.commit()
+                            record_price_snapshot(
+                                db, deal_id, deal.get("retailer", "unknown"), buy
+                            )
                             impact_saved += 1
                         except Exception:
                             db.rollback()

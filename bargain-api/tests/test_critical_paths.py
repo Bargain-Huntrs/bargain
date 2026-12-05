@@ -11,6 +11,7 @@ Database-dependent operations are mocked via the ``db_mock`` / ``client``
 fixtures defined in ``conftest.py``.
 """
 import uuid
+from datetime import datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -22,7 +23,7 @@ from app.services.affiliate_service import add_amazon_affiliate
 from app.services.utm_service import add_utm_parameters
 from app.services.amazon_deals_scraper import _deal_tier_for, AmazonDeal
 from app.services.resale_pricing import compute_suggested_price
-from app.db.models import ResaleListing, Listing, ArbitrageDeal
+from app.db.models import ResaleListing, Listing, ArbitrageDeal, PriceSnapshot
 
 
 # ════════════════════════════════════════════════════════════════════════
@@ -611,6 +612,7 @@ class TestPriceIntegrity:
 
         engine = create_engine("sqlite:///:memory:")
         ArbitrageDeal.__table__.create(engine)
+        PriceSnapshot.__table__.create(engine)
         return sessionmaker(bind=engine)()
 
     def _deal_row(self, asin, buy_price, reference_price, status="active"):
@@ -675,4 +677,26 @@ class TestPriceIntegrity:
         assert save_deals_to_database([scraped], db) == 1
         row = db.query(ArbitrageDeal).filter(ArbitrageDeal.asin == "good-asin").one()
         assert row.status == "active"
+        snapshot = db.query(PriceSnapshot).filter(
+            PriceSnapshot.item_id == "good-asin",
+            PriceSnapshot.retailer == "amazon",
+        ).one()
+        assert snapshot.price == Decimal("20.00")
         db.close()
+
+
+def test_price_snapshots_dedupe_within_six_hours():
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from app.services.price_history import record_price_snapshot
+
+    engine = create_engine("sqlite:///:memory:")
+    PriceSnapshot.__table__.create(engine)
+    db = sessionmaker(bind=engine)()
+    now = datetime.utcnow()
+
+    assert record_price_snapshot(db, "item-1", "Amazon", Decimal("10.00"), now=now)
+    assert not record_price_snapshot(db, "item-1", "amazon", Decimal("10.00"), now=now + timedelta(hours=1))
+    assert record_price_snapshot(db, "item-1", "amazon", Decimal("9.00"), now=now + timedelta(hours=7))
+    assert db.query(PriceSnapshot).count() == 2
+    db.close()

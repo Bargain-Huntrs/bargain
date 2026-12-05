@@ -22,7 +22,7 @@ from app.services.affiliate_service import add_amazon_affiliate
 from app.services.utm_service import add_utm_parameters
 from app.services.amazon_deals_scraper import _deal_tier_for, AmazonDeal
 from app.services.resale_pricing import compute_suggested_price
-from app.db.models import ResaleListing
+from app.db.models import ResaleListing, Listing
 
 
 # ════════════════════════════════════════════════════════════════════════
@@ -528,3 +528,62 @@ class TestAffiliateClickTracking:
         )
         assert resp.status_code == 200, resp.text
         assert resp.json()["tracked"] is True
+
+
+class TestListingFreshness:
+    """Expired auction rows must not remain visible as biddable inventory."""
+
+    def _session_with_listings(self):
+        from sqlalchemy import create_engine
+        from sqlalchemy.orm import sessionmaker
+
+        engine = create_engine("sqlite:///:memory:")
+        Listing.__table__.create(engine)
+        return sessionmaker(bind=engine)()
+
+    def _listing(self, source_id, end_date, is_active=True):
+        return Listing(
+            source="gsa_auctions",
+            source_id=source_id,
+            category="surplus",
+            title=f"Listing {source_id}",
+            detail_url="https://www.gsaauctions.gov/auctions/preview/1",
+            end_date=end_date,
+            is_active=is_active,
+        )
+
+    def test_visible_listings_exclude_expired_rows(self):
+        from datetime import datetime, timedelta
+        from app.routers.listings import _visible_listings_query
+
+        db = self._session_with_listings()
+        now = datetime.utcnow()
+        db.add_all([
+            self._listing("expired", now - timedelta(days=1)),
+            self._listing("future", now + timedelta(days=1)),
+            self._listing("ongoing", None),
+            self._listing("inactive", now + timedelta(days=1), is_active=False),
+        ])
+        db.commit()
+
+        visible = _visible_listings_query(db).all()
+        assert {l.source_id for l in visible} == {"future", "ongoing"}
+        db.close()
+
+    def test_aggregator_deactivation_marks_only_expired_gsa_rows(self):
+        from datetime import datetime, timedelta
+        from app.services.listing_aggregator import deactivate_expired_gsa_listings
+
+        db = self._session_with_listings()
+        now = datetime.utcnow()
+        expired = self._listing("expired", now - timedelta(minutes=1))
+        future = self._listing("future", now + timedelta(days=1))
+        ongoing = self._listing("ongoing", None)
+        db.add_all([expired, future, ongoing])
+        db.commit()
+
+        assert deactivate_expired_gsa_listings(db, now) == 1
+        assert expired.is_active is False
+        assert future.is_active is True
+        assert ongoing.is_active is True
+        db.close()

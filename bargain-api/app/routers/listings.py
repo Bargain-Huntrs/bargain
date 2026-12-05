@@ -72,6 +72,21 @@ def _serialize(listing: Listing, image_map: dict) -> ListingResponse:
     return resp
 
 
+def _visible_listings_query(db: Session):
+    """Active listings that have not already ended.
+
+    ``is_active`` only means the row was present in the last successful source
+    fetch. When an upstream source is unreachable for a while, expired rows can
+    otherwise remain publicly listed forever as if they were still biddable.
+    Rows with no end date are treated as ongoing for future non-auction sources.
+    """
+    now = datetime.utcnow()
+    return db.query(Listing).filter(
+        Listing.is_active == True,  # noqa: E712
+        or_(Listing.end_date.is_(None), Listing.end_date > now),
+    )
+
+
 @router.get("", response_model=ListingListResponse)
 async def list_listings(
     category: Optional[str] = Query(None, max_length=50),
@@ -87,7 +102,7 @@ async def list_listings(
     db: Session = Depends(get_db),
 ):
     """List active auction/surplus listings with filters and pagination."""
-    query = db.query(Listing).filter(Listing.is_active == True)  # noqa: E712
+    query = _visible_listings_query(db)
 
     if category:
         query = query.filter(Listing.category == category)
@@ -134,8 +149,8 @@ async def list_listings(
 async def listing_categories(db: Session = Depends(get_db)):
     """Active listing counts grouped by our normalized category."""
     rows = (
-        db.query(Listing.category, func.count(Listing.id))
-        .filter(Listing.is_active == True)  # noqa: E712
+        _visible_listings_query(db)
+        .with_entities(Listing.category, func.count(Listing.id))
         .group_by(Listing.category)
         .order_by(Listing.category)
         .all()
@@ -147,8 +162,9 @@ async def listing_categories(db: Session = Depends(get_db)):
 async def listing_states(db: Session = Depends(get_db)):
     """States with active listings, for filter dropdowns."""
     rows = (
-        db.query(Listing.state, func.count(Listing.id))
-        .filter(Listing.is_active == True, Listing.state.isnot(None))  # noqa: E712
+        _visible_listings_query(db)
+        .filter(Listing.state.isnot(None))
+        .with_entities(Listing.state, func.count(Listing.id))
         .group_by(Listing.state)
         .order_by(Listing.state)
         .all()
@@ -158,7 +174,7 @@ async def listing_states(db: Session = Depends(get_db)):
 
 @router.get("/{listing_id}", response_model=ListingResponse)
 async def get_listing(listing_id: UUID, db: Session = Depends(get_db)):
-    listing = db.query(Listing).filter(Listing.id == listing_id).first()
+    listing = _visible_listings_query(db).filter(Listing.id == listing_id).first()
     if not listing:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Listing not found")
     image_map = await resolve_listing_images([listing])

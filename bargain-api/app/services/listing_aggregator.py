@@ -182,6 +182,23 @@ async def resolve_listing_images(listings: list[Listing]) -> dict[str, str]:
         return await resolve_gsa_image_urls(client, uris)
 
 
+def deactivate_expired_gsa_listings(db: Session, now: Optional[datetime] = None) -> int:
+    """Mark ended GSA rows inactive even when the upstream feed is unavailable."""
+    now = now or datetime.utcnow()
+    count = (
+        db.query(Listing)
+        .filter(
+            Listing.source == GSA_SOURCE,
+            Listing.is_active == True,  # noqa: E712
+            Listing.end_date.isnot(None),
+            Listing.end_date <= now,
+        )
+        .update({"is_active": False, "updated_at": now}, synchronize_session=False)
+    )
+    db.commit()
+    return count
+
+
 async def aggregate_gsa_listings(db: Session) -> dict:
     """Fetch all active + preview GSA lots and upsert into ``listings``.
 
@@ -189,7 +206,8 @@ async def aggregate_gsa_listings(db: Session) -> dict:
     deleted, preserving history and dedup stability.
     """
     now = datetime.utcnow()
-    stats = {"fetched": 0, "created": 0, "updated": 0, "deactivated": 0, "errors": 0}
+    stats = {"fetched": 0, "created": 0, "updated": 0, "deactivated": 0, "expired": 0, "errors": 0}
+    stats["expired"] = deactivate_expired_gsa_listings(db, now)
     seen_ids: set[str] = set()
 
     async with httpx.AsyncClient(timeout=30.0, headers=UA) as client:

@@ -33,10 +33,15 @@ function proxy(request) {
 
   const headers = new Headers(request.headers);
   headers.delete("host");
+  // Never trust client-supplied forwarding headers. The API rate limiter
+  // keys on the first X-Forwarded-For entry, so passing through a spoofed
+  // header here would let credential-stuffing traffic choose its own IP.
+  headers.delete("x-forwarded-for");
+  headers.delete("x-real-ip");
+  headers.delete("forwarded");
   const ip = request.headers.get("cf-connecting-ip");
   if (ip) {
-    const prior = headers.get("x-forwarded-for");
-    headers.set("x-forwarded-for", prior ? `${prior}, ${ip}` : ip);
+    headers.set("x-forwarded-for", ip);
     headers.set("x-real-ip", ip);
   }
   headers.set("x-forwarded-host", PUBLIC_HOST);

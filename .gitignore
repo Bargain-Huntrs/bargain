@@ -68,3 +68,6 @@ ENV/
 .devin/OWNER_FLAGS.md
 .devin/OWNER_TASKS.md
 .devin/attachments/
+
+# local social-pipeline env cache (contains live tokens - never commit)
+.social-env.cache

@@ -55,6 +55,28 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1/arbitrage", tags=["arbitrage"])
 
+PAID_SUBSCRIPTION_TIERS = {"hunter", "pro", "agency"}
+GLITCH_EARLY_ACCESS_HOURS = 1
+
+
+def _is_paid_tier(tier: Optional[str]) -> bool:
+    return (tier or "free").lower() in PAID_SUBSCRIPTION_TIERS
+
+
+def _exclude_fresh_glitches(query):
+    """Hide just-detected glitch deals from users without early access."""
+    glitch_cutoff = datetime.utcnow() - timedelta(hours=GLITCH_EARLY_ACCESS_HOURS)
+    return query.filter(
+        (ArbitrageDeal.deal_tier != "glitch") |
+        (ArbitrageDeal.detected_at <= glitch_cutoff)
+    )
+
+
+def _is_fresh_glitch(deal: ArbitrageDeal) -> bool:
+    if (deal.deal_tier or "").lower() != "glitch" or not deal.detected_at:
+        return False
+    return deal.detected_at > datetime.utcnow() - timedelta(hours=GLITCH_EARLY_ACCESS_HOURS)
+
 
 class ScanRequest(BaseModel):
     asin: Optional[str] = None  # Single ASIN scan
@@ -116,6 +138,7 @@ async def list_public_deals(
         # 20%+ discount pushed into SQL: buy_price <= historical_avg * 0.8
         ArbitrageDeal.buy_price <= ArbitrageDeal.historical_avg * Decimal("0.8"),
     )
+    query = _exclude_fresh_glitches(query)
 
     if tier:
         query = query.filter(ArbitrageDeal.deal_tier == tier)
@@ -199,15 +222,15 @@ async def list_public_deal_retailers(db: Session = Depends(get_db)):
     Used by the SEO /stores index and sitemap. Returns slugs + deal counts.
     """
     from sqlalchemy import func
+    query = db.query(ArbitrageDeal.retailer, func.count().label("deals")).filter(
+        ArbitrageDeal.is_profitable == True,
+        ArbitrageDeal.status == "active",
+        ArbitrageDeal.retailer != None,
+        ArbitrageDeal.retailer != "",
+        ArbitrageDeal.retailer != "unknown",
+    )
     rows = (
-        db.query(ArbitrageDeal.retailer, func.count().label("deals"))
-        .filter(
-            ArbitrageDeal.is_profitable == True,
-            ArbitrageDeal.status == "active",
-            ArbitrageDeal.retailer != None,
-            ArbitrageDeal.retailer != "",
-            ArbitrageDeal.retailer != "unknown",
-        )
+        _exclude_fresh_glitches(query)
         .group_by(ArbitrageDeal.retailer)
         .order_by(func.count().desc())
         .all()
@@ -230,7 +253,7 @@ async def get_public_deal(
     ).filter(
         ArbitrageDeal.historical_avg > ArbitrageDeal.buy_price
     ).first()
-    if not deal:
+    if not deal or _is_fresh_glitch(deal):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Deal not found")
     return _deal_to_response(deal, db)
 
@@ -247,7 +270,7 @@ async def get_public_deal_price_history(
     empty and the client should say so rather than fabricate a trend.
     """
     deal = db.query(ArbitrageDeal).filter(ArbitrageDeal.id == deal_id).first()
-    if not deal:
+    if not deal or _is_fresh_glitch(deal):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Deal not found")
 
     item_id = deal.asin or str(deal.id)
@@ -1834,6 +1857,8 @@ async def list_deals(
     tier: Optional[str] = Query(None, description="Filter by deal tier (glitch, clearance, arbitrage)"),
     niche: Optional[str] = Query(None, description="Filter by niche (electronics, tools_home_improvement, etc.)"),
     min_profit: Optional[float] = Query(None, description="Minimum net profit"),
+    retailer: Optional[str] = Query(None, description="Filter by retailer slug"),
+    source: Optional[str] = Query(None, description="Filter by deal source: online, in_store, nearby"),
     limit: int = Query(50, le=200),
     offset: int = Query(0),
     current_user: User = Depends(get_current_user),
@@ -1855,15 +1880,27 @@ async def list_deals(
     if min_profit is not None:
         query = query.filter(ArbitrageDeal.net_profit >= Decimal(str(min_profit)))
 
+    if retailer:
+        query = query.filter(ArbitrageDeal.retailer == retailer)
+
+    if source == "online":
+        query = query.filter(ArbitrageDeal.deal_source == "online")
+    elif source == "in_store":
+        query = query.filter(ArbitrageDeal.deal_source == "in_store")
+    elif source == "nearby":
+        nearby_retailers = [
+            "walmart", "target", "best_buy", "bestbuy", "home_depot", "homedepot",
+            "lowes", "costco", "samsclub", "sams_club", "kohls", "macys",
+            "office_depot", "office_max", "staples", "bed_bath_beyond",
+            "petsmart", "petco", "academy", "dick_sporting_goods",
+            "tj_maxx", "marshalls", "ross", "ulta", "sephora",
+        ]
+        query = query.filter(ArbitrageDeal.retailer.in_(nearby_retailers))
+
     # Tier-based early access: free users see glitch deals 1 hour after detection
     user_tier = (getattr(current_user, "subscription_tier", "free") or "free").lower()
-    if user_tier == "free":
-        glitch_cutoff = datetime.utcnow() - timedelta(hours=1)
-        # Free users: glitch deals must be older than 1 hour
-        query = query.filter(
-            (ArbitrageDeal.deal_tier != "glitch") |
-            (ArbitrageDeal.detected_at <= glitch_cutoff)
-        )
+    if not _is_paid_tier(user_tier):
+        query = _exclude_fresh_glitches(query)
 
     query = query.order_by(ArbitrageDeal.net_profit.desc())
     deals = query.offset(offset).limit(limit).all()
@@ -1879,7 +1916,8 @@ async def get_deal(
 ):
     """Get a specific deal by ID."""
     deal = db.query(ArbitrageDeal).filter(ArbitrageDeal.id == deal_id).first()
-    if not deal:
+    tier = (getattr(current_user, "subscription_tier", "free") or "free").lower()
+    if not deal or (_is_fresh_glitch(deal) and not _is_paid_tier(tier)):
         raise HTTPException(status_code=404, detail="Deal not found")
     return _deal_to_response(deal, db)
 
@@ -1941,7 +1979,7 @@ async def get_price_prediction(
     quality = price_predictor.score_deal_quality(price_history, current_price, historical_avg)
 
     tier = (current_user.subscription_tier or "free").lower()
-    is_paid = tier != "free"
+    is_paid = _is_paid_tier(tier)
 
     if is_paid:
         return {
@@ -1960,7 +1998,7 @@ async def get_price_prediction(
         "current_price": current_price,
         "recommendation": trend.get("recommendation", "monitor"),
         "tier": tier,
-        "message": "Upgrade to PRO for full price prediction analysis.",
+        "message": "Upgrade to Hunter for full price prediction analysis.",
     }
 
 

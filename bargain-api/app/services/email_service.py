@@ -64,7 +64,7 @@ def send_welcome_email(email: str, first_name: Optional[str] = None) -> bool:
                 <a href="https://bargainhuntrs.com/deals" style="background: #2563eb; color: #ffffff; padding: 14px 32px; border-radius: 8px; text-decoration: none; font-weight: bold; display: inline-block;">Start Hunting Deals</a>
             </div>
             <p style="color: #6b7280; font-size: 14px; line-height: 1.6;">
-                Want instant alerts and SMS notifications? Upgrade to Hunter for $9.99/month
+                Want early glitch access and priority deal alerts? Upgrade to Hunter for $9.99/month
                 and never miss a deal.
             </p>
         </div>

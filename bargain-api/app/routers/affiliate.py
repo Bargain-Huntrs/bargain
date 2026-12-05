@@ -38,6 +38,25 @@ class ClickResponse(BaseModel):
     tracked: bool
 
 
+def _existing_deal_id(raw_deal_id: Optional[str], db: Session) -> Optional[UUID]:
+    """Return a UUID only when it references a live arbitrage_deals row.
+
+    Clients sometimes send placeholder IDs (notably the zero UUID) for
+    synthetic/SEO deals. The affiliate_clicks table has a real FK to
+    arbitrage_deals, so writing those IDs makes every click insert fail and
+    loses the click row. Unknown IDs are still monetized — the click is
+    simply logged without a deal relation.
+    """
+    if not raw_deal_id:
+        return None
+    try:
+        parsed = UUID(str(raw_deal_id))
+    except (ValueError, TypeError):
+        return None
+    exists = db.query(ArbitrageDeal.id).filter(ArbitrageDeal.id == parsed).first()
+    return parsed if exists else None
+
+
 @router.post("/click", response_model=ClickResponse)
 async def track_click(
     body: ClickRequest,
@@ -69,13 +88,8 @@ async def track_click(
 
     affiliate_url = add_affiliate_tag(url, retailer, asin)
 
-    # Resolve deal_id / user_id to UUIDs (best-effort)
-    deal_id_uuid = None
-    if body.deal_id:
-        try:
-            deal_id_uuid = UUID(str(body.deal_id))
-        except (ValueError, TypeError):
-            deal_id_uuid = None
+    # Resolve deal_id only when it points at a real deal row.
+    deal_id_uuid = _existing_deal_id(body.deal_id, db)
 
     user_id_uuid = None
     if body.user_id:
@@ -143,12 +157,8 @@ async def track_click_public(
 
     affiliate_url = add_affiliate_tag(url, retailer, asin)
 
-    deal_id_uuid = None
-    if body.deal_id:
-        try:
-            deal_id_uuid = UUID(str(body.deal_id))
-        except (ValueError, TypeError):
-            deal_id_uuid = None
+    # Resolve deal_id only when it points at a real deal row.
+    deal_id_uuid = _existing_deal_id(body.deal_id, db)
 
     tracked = False
     try:

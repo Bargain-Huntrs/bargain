@@ -53,6 +53,7 @@ async def list_channels(
         ("facebook", bool(settings.FACEBOOK_PAGE_ACCESS_TOKEN and settings.FACEBOOK_PAGE_ID)),
         ("push", bool(settings.FIREBASE_PROJECT_ID and settings.FIREBASE_CLIENT_EMAIL)),
         ("email", bool(settings.RESEND_API_KEY)),
+        ("sms", bool(settings.TELNYX_API_KEY and settings.TELNYX_FROM_NUMBER)),
     ]
     return [ChannelStatus(channel=name, configured=configured) for name, configured in channels]
 
@@ -208,12 +209,20 @@ async def update_notification_preferences(
     """
     is_paid = (current_user.subscription_tier or "").lower() in ("hunter", "pro", "agency")
 
-    # SMS alerts are restricted to paid tiers.
-    if body.sms_deal_alerts is True and not is_paid:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="SMS deal alerts require a paid subscription.",
-        )
+    # SMS alerts are restricted to paid tiers and must be backed by a real
+    # Telnyx configuration. Never let a user opt into a channel that cannot
+    # deliver.
+    if body.sms_deal_alerts is True:
+        if not (settings.TELNYX_API_KEY and settings.TELNYX_FROM_NUMBER):
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="SMS deal alerts are not currently available.",
+            )
+        if not is_paid:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="SMS deal alerts require a paid subscription.",
+            )
 
     # Validate the new limit fields before touching the user row.
     if body.alert_max_per_day is not None and not (0 <= body.alert_max_per_day <= 500):

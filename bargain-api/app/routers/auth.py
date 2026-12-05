@@ -253,6 +253,19 @@ async def register(
         )
         db.add(claim)
 
+    # Product deal digest subscription. Account notification preferences
+    # default email_deal_alerts=true; keep the newsletter table in sync so
+    # the advertised email alerts actually reach registered users. If the
+    # address previously unsubscribed, keep that suppression intact.
+    subscriber = db.query(NewsletterSubscriber).filter(NewsletterSubscriber.email == user.email).first()
+    if not subscriber:
+        db.add(NewsletterSubscriber(
+            email=user.email,
+            name=user.first_name,
+            source="account_signup",
+            is_active=True,
+        ))
+
     db.commit()
     db.refresh(user)
 

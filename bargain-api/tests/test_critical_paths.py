@@ -499,3 +499,32 @@ class TestResaleListingEndpoints:
         db_mock.first_return_for(ResaleListing, listing)
         resp = client.delete(f"/api/v1/resale/{listing.id}", headers=headers)
         assert resp.status_code == 204
+
+
+class TestAffiliateClickTracking:
+    """Affiliate click inserts must not violate the arbitrage_deals FK."""
+
+    def test_zero_deal_id_is_dropped_but_click_is_tracked(self, client):
+        resp = client.post(
+            "/api/v1/affiliate/click/public",
+            json={
+                "url": "https://example.com/deal",
+                "retailer": "example",
+                "asin": "x",
+                "deal_id": "00000000-0000-0000-0000-000000000000",
+            },
+        )
+        assert resp.status_code == 200, resp.text
+        assert resp.json()["tracked"] is True
+
+    def test_malformed_deal_id_is_dropped_but_click_is_tracked(self, client):
+        resp = client.post(
+            "/api/v1/affiliate/click/public",
+            json={
+                "url": "https://example.com/deal",
+                "retailer": "example",
+                "deal_id": "not-a-uuid",
+            },
+        )
+        assert resp.status_code == 200, resp.text
+        assert resp.json()["tracked"] is True

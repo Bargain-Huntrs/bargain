@@ -5,8 +5,10 @@ and subscription lifecycle for the BargainHuntrs subscription plans.
 
 Subscription plans:
   - Free       ($0/mo)
-  - Pro        ($29/mo)
-  - Enterprise ($99/mo)
+  - Hunter     ($9.99/mo)
+
+Pro/Agency price IDs exist in Stripe, but checkout stays disabled until the
+advertised differentiating features actually ship.
 """
 from __future__ import annotations
 
@@ -47,12 +49,14 @@ SUBSCRIPTION_PLANS: dict[str, dict[str, Any]] = {
         "price": 19.0,
         "interval": "month",
         "stripe_price_id": settings.STRIPE_PRICE_PRO,
+        "checkout_enabled": False,
     },
     "agency": {
         "name": "Agency",
         "price": 49.0,
         "interval": "month",
         "stripe_price_id": settings.STRIPE_PRICE_AGENCY,
+        "checkout_enabled": False,
     },
 }
 
@@ -92,6 +96,11 @@ def create_checkout_session(user_id: UUID, plan_id: str, db: Session) -> dict[st
     if plan["price"] == 0:
         # Free plan does not require a Stripe checkout session.
         return {"url": None, "session_id": None, "plan": plan_id, "free": True}
+
+    if not plan.get("checkout_enabled", True):
+        raise ValueError(
+            f"{plan['name']} is not available for checkout yet. Hunter is the current paid plan."
+        )
 
     if not plan["stripe_price_id"]:
         raise ValueError(

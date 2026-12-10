@@ -46,22 +46,33 @@ FONTS_DIR = HERE / "fonts"
 
 W, H = 1200, 630
 
-# Branding via env vars so the same file ports to every project.
+# Branding via tools/social/brand.json (per-repo config), env vars override.
+def _brand_cfg() -> dict:
+    cfg = HERE / "brand.json"
+    if cfg.exists():
+        try:
+            return json.loads(cfg.read_text())
+        except Exception:
+            pass
+    return {}
+
+_BRAND = _brand_cfg()
+
 def _hex(name: str, default: str) -> tuple:
     import os
-    h = os.environ.get(name, default).lstrip('#')
+    h = os.environ.get(name, _BRAND.get(name.lower(), default)).lstrip('#')
     return tuple(int(h[i:i+2], 16) for i in (0, 2, 4))
 
-BG_TOP = _hex('CARD_BG_TOP', '09090b')        # zinc-950
-BG_BOTTOM = _hex('CARD_BG_BOTTOM', '064e3b')  # emerald-900
-ACCENT = _hex('CARD_ACCENT', '10b981')        # emerald-500 (BargainHuntrs brand)
-ACCENT_DEEP = _hex('CARD_ACCENT_DEEP', '047857')
+BG_TOP = _hex('CARD_BG_TOP', '0f172a')        # slate-950
+BG_BOTTOM = _hex('CARD_BG_BOTTOM', '1e3a8a')  # blue-900-ish
+ACCENT = _hex('CARD_ACCENT', '22d3ee')        # cyan-400
+ACCENT_DEEP = _hex('CARD_ACCENT_DEEP', '0891b2')
 TEXT = _hex('CARD_TEXT', 'f8fafc')
-TEXT_DIM = _hex('CARD_TEXT_DIM', 'a1a1aa')    # zinc-400
-BRAND_KICKER = os.environ.get('CARD_KICKER', 'BARGAINHUNTRS')
-BRAND_WORD1 = os.environ.get('CARD_WORD1', 'Bargain')
-BRAND_WORD2 = os.environ.get('CARD_WORD2', 'Huntrs')
-BRAND_URL = os.environ.get('CARD_URL', 'bargainhuntrs.com')
+TEXT_DIM = _hex('CARD_TEXT_DIM', '94a3b8')
+BRAND_KICKER = os.environ.get('CARD_KICKER', _BRAND.get('kicker', ''))
+BRAND_WORD1 = os.environ.get('CARD_WORD1', _BRAND.get('word1', ''))
+BRAND_WORD2 = os.environ.get('CARD_WORD2', _BRAND.get('word2', ''))
+BRAND_URL = os.environ.get('CARD_URL', _BRAND.get('url', ''))
 
 
 def _font(weight: int, size: int) -> ImageFont.FreeTypeFont:
@@ -161,13 +172,19 @@ def _motif_road(d: ImageDraw.ImageDraw, w: int, h: int) -> None:
     d.line([(vx - 40, vy), (vx + 40, vy)], fill=c, width=6)
 
 
-TOPIC_MOTIFS: list[tuple[tuple[str, ...], callable]] = [
-    (("parking", "yard", "storage", "trailer", "lot", "stall"), _motif_parking),
-    (("dispatch", "route", "map", "track", "delivery", "trip", "job"), _motif_route),
-    (("maintenance", "inspection", "repair", "dvir", "service"), _motif_gear),
-    (("cost", "margin", "price", "invoice", "revenue", "save", "fuel", "insurance"), _motif_bars),
-    (("time", "clock", "hours", "hos", "shift", "schedule"), _motif_clock),
-]
+_MOTIF_FUNCS = [_motif_parking, _motif_route, _motif_bars, _motif_road, _motif_gear, _motif_clock]
+_cfg_topics = _BRAND.get('topics')  # [{"slot": "house", "keywords": [...]}, ...]
+if _cfg_topics:
+    TOPIC_MOTIFS: list[tuple[tuple[str, ...], callable]] = [
+        (tuple(t['keywords']), _MOTIF_FUNCS[i % len(_MOTIF_FUNCS)])
+        for i, t in enumerate(_cfg_topics)
+    ]
+    TOPIC_NAMES = tuple(t['slot'] for t in _cfg_topics)
+    DEFAULT_TOPIC = _BRAND.get('default_topic', TOPIC_NAMES[0])
+else:
+    TOPIC_MOTIFS = []
+    TOPIC_NAMES = ("road",)
+    DEFAULT_TOPIC = "road"
 
 
 def derive_headline(text: str) -> str:
@@ -204,19 +221,23 @@ def _photo_base(topic_idx: int | None, w: int = W, h: int = H,
     route.jpg, gear.jpg, bars.jpg, clock.jpg, road.jpg in that dir —
     Unsplash/Pexels license allows committed reuse. `cover` crops-to-fill
     (used for the 9:16 vertical canvas so photos don't stretch)."""
-    names = ["parking", "route", "gear", "bars", "clock", "road"]
+    names = list(TOPIC_NAMES)
     cand = [BG_DIR / f"{names[topic_idx]}.jpg"] if topic_idx is not None else []
     cand += [BG_DIR / f"{n}.jpg" for n in names] + [BG_DIR / "default.jpg"]
     for f in cand:
         if f.exists():
-            img = Image.open(f).convert("RGB")
+            try:
+                img = Image.open(f).convert("RGB")
+                img.load()
+            except Exception:
+                continue
+            # crop the bottom ~7% — generator watermarks live in the corner strip
+            sw, sh = img.size
+            img = img.crop((0, 0, sw, int(sh * 0.93)))
             img = ImageOps.fit(img, (w, h)) if cover else img.resize((w, h))
             scrim = Image.new("RGB", (w, h), (5, 10, 20))
             return Image.blend(img, scrim, 0.62)  # ~62% dark scrim for text legibility
     return None
-
-
-TOPIC_NAMES = ("parking", "route", "gear", "bars", "clock", "road")
 
 
 def render_card(headline: str, w: int = W, h: int = H, kicker: str = "",
@@ -227,7 +248,7 @@ def render_card(headline: str, w: int = W, h: int = H, kicker: str = "",
     # Score every topic by keyword hits; highest score wins. Headline hits
     # count double so a generic word in the body can't steal the motif.
     lowered_h, lowered_b = headline.lower(), body_text.lower()
-    best, best_i, best_score = _motif_road, TOPIC_NAMES.index("road"), 0
+    best, best_i, best_score = (_motif_parking, TOPIC_NAMES.index(DEFAULT_TOPIC), 0) if DEFAULT_TOPIC in TOPIC_NAMES else (None, None, 0)
     for i, (keywords, fn) in enumerate(TOPIC_MOTIFS):
         score = sum(2 * lowered_h.count(k) + lowered_b.count(k) for k in keywords)
         if score > best_score:
@@ -240,6 +261,7 @@ def render_card(headline: str, w: int = W, h: int = H, kicker: str = "",
     d = ImageDraw.Draw(img)
     if photo is None and motif:
         motif(d, w, h)  # motif only on gradient cards — photos carry their own interest
+
 
     k = w / 1200.0          # all design metrics scale with card width
     mx = int(80 * k)        # side margin

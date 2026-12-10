@@ -1,0 +1,86 @@
+{
+ "kicker": "BARGAINHUNTRS",
+ "word1": "Bargain",
+ "word2": "Huntrs",
+ "url": "bargainhuntrs.com",
+ "card_bg_top": "1c1917",
+ "card_bg_bottom": "431407",
+ "card_accent": "fb923c",
+ "default_topic": "deal",
+ "topics": [
+  {
+   "slot": "deal",
+   "keywords": [
+    "deal",
+    "discount",
+    "sale",
+    "save",
+    "coupon",
+    "promo",
+    "clearance"
+   ],
+   "prompt": "shopping bags sale retail photography warm"
+  },
+  {
+   "slot": "tech",
+   "keywords": [
+    "tech",
+    "gadget",
+    "phone",
+    "laptop",
+    "headphone",
+    "smart",
+    "electronics",
+    "tv"
+   ],
+   "prompt": "tech gadgets flatlay dark photography"
+  },
+  {
+   "slot": "home",
+   "keywords": [
+    "home",
+    "kitchen",
+    "furniture",
+    "decor",
+    "appliance"
+   ],
+   "prompt": "cozy modern home interior warm light photography"
+  },
+  {
+   "slot": "gift",
+   "keywords": [
+    "gift",
+    "holiday",
+    "christmas",
+    "toy",
+    "kids"
+   ],
+   "prompt": "wrapped gifts festive photography"
+  },
+  {
+   "slot": "fashion",
+   "keywords": [
+    "fashion",
+    "shoes",
+    "sneakers",
+    "clothing",
+    "style",
+    "watch"
+   ],
+   "prompt": "sneakers product photography dramatic light"
+  },
+  {
+   "slot": "price",
+   "keywords": [
+    "price",
+    "drop",
+    "alert",
+    "trending",
+    "walmart",
+    "amazon",
+    "target"
+   ],
+   "prompt": "price tag closeup retail photography"
+  }
+ ]
+}

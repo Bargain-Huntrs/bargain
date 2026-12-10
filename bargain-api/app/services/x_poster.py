@@ -214,10 +214,12 @@ async def get_disconnected_channel_ids(api_key: str, org_id: str, channel_ids: l
 
 
 async def get_stuck_channel_ids(api_key: str, org_id: str, channel_ids: list[str]) -> set[str]:
-    """Detect channels with stuck posts (created >24h ago, still scheduled).
+    """Detect channels with overdue posts (dueAt in the past, still scheduled).
 
     These channels are likely disconnected and can't publish. Posting to them
-    just fills the queue with posts that never drain.
+    just fills the queue with posts that never drain. Posts merely created
+    >24h ago are NOT stuck — Buffer queues legitimately hold ~10 days of
+    future-dated posts, so age alone false-positives on every healthy channel.
     Queries each channel separately (Buffer API caps multi-channel results at 10).
     """
     if not org_id or not channel_ids:
@@ -226,13 +228,13 @@ async def get_stuck_channel_ids(api_key: str, org_id: str, channel_ids: list[str
     query = """
     query StuckPosts($input: PostsInput!) {
       posts(input: $input) {
-        edges { node { id createdAt } }
+        edges { node { id createdAt dueAt } }
       }
     }
     """
 
-    from datetime import datetime, timezone, timedelta
-    cutoff = datetime.now(timezone.utc) - timedelta(hours=24)
+    from datetime import datetime, timezone
+    now = datetime.now(timezone.utc)
 
     stuck: dict[str, int] = {}
     try:
@@ -263,19 +265,19 @@ async def get_stuck_channel_ids(api_key: str, org_id: str, channel_ids: list[str
                 edges = data.get("data", {}).get("posts", {}).get("edges", [])
                 for edge in edges:
                     node = edge.get("node", {})
-                    created = node.get("createdAt", "")
-                    if not created:
+                    due = node.get("dueAt", "")
+                    if not due:
                         continue
                     try:
-                        created_dt = datetime.fromisoformat(created.replace("Z", "+00:00"))
-                        if created_dt < cutoff:
+                        due_dt = datetime.fromisoformat(due.replace("Z", "+00:00"))
+                        if due_dt < now:
                             stuck[cid] = stuck.get(cid, 0) + 1
                     except (ValueError, TypeError):
                         pass
     except Exception as e:
         logger.warning(f"Failed to query stuck posts: {e}")
 
-    # A channel is "stuck" if it has 3+ posts older than 24h
+    # A channel is "stuck" if it has 3+ posts past their due time
     stuck_channels = {cid for cid, count in stuck.items() if count >= 3}
     if stuck_channels:
         logger.warning(

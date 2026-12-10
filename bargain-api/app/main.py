@@ -5,6 +5,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from app.routers import media
 from app.routers import auth, watchlist, waitlist, arbitrage, subscriptions, coupons, notifications, affiliate, community, gamification, seller, referrals, resale, newsletter, pinterest, properties, contact, listings, dashboard, ai, crm, feedback, dropship, dropship_ai
 from app.routers.alerts import router as alerts_router, scheduler_router
 
@@ -73,6 +74,7 @@ app.include_router(scheduler_router)
 app.include_router(community.router)
 app.include_router(gamification.router)
 app.include_router(seller.router)
+app.include_router(media.router)
 app.include_router(referrals.router)
 app.include_router(resale.router)
 app.include_router(newsletter.router)

@@ -83,6 +83,12 @@ async def post_deal_to_all_platforms(
     failed = 0
     platforms_used: list[str] = []
 
+    # Rehost the retailer image through our own proxy so FB/IG crawlers
+    # (blocked by retailer CDNs) can fetch it — enables crossposting.
+    if deal_id:
+        from app.routers.media import proxied_image_url
+        image_url = proxied_image_url(image_url, deal_id)
+
     # Use the branded short link if we have a deal_id. UTM source is left
     # untagged here — each platform's formatter adds its own utm_source.
     effective_url = deal_url

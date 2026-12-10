@@ -794,6 +794,12 @@ async def post_deal_to_x(
     Facebook (Bargain Huntrs) simultaneously.
     Uses a short redirect link when deal_id is provided to keep posts clean.
     """
+    # Rehost the retailer image through our own proxy so FB/IG crawlers
+    # (blocked by retailer CDNs) can fetch it — enables crossposting.
+    if deal_id:
+        from app.routers.media import proxied_image_url
+        image_url = proxied_image_url(image_url, deal_id)
+
     # Use short link if we have a deal_id, otherwise use full affiliate URL
     if deal_id:
         from app.services.utm_service import public_deal_url

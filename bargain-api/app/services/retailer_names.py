@@ -102,6 +102,10 @@ _EXACT_MAP = {
     "tiki brand torches, fire pits, fuel & accessories": "tiki_brand",
     "tiki_brand_torches,_fire_pits,_fuel_&_accessories": "tiki_brand",
     "3ina": "3ina",
+    # Adorama is a distinct camera retailer — without an exact entry the
+    # "ador" substring fragment (lightinthebox/ador.com) swallows it.
+    "adorama": "adorama",
+    "adorama.com": "adorama",
     "zulily": "zulily",
     "mooncool": "mooncool",
     "autel": "autel",

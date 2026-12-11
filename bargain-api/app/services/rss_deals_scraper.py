@@ -42,6 +42,10 @@ RSS_SOURCES = {
     "techbargains": {
         "url": "https://www.techbargains.com/rss.xml",
         "referer": "https://www.techbargains.com",
+        # Disabled 2026-12-11 — whole domain sits behind a Cloudflare interactive
+        # challenge (cf-mitigated: challenge on every path). Honour the block;
+        # re-enable only if they publish an authorized feed endpoint.
+        "enabled": False,
     },
     "bensbargains": {
         "url": "https://www.bensbargains.com/rss",
@@ -300,12 +304,13 @@ async def scrape_all_rss_feeds(min_discount: int = 40) -> list[RSSDeal]:
     """
     logger.info(f"Scraping {len(RSS_SOURCES)} RSS feeds (min {min_discount}% discount)...")
 
-    # Fetch all feeds concurrently
-    tasks = [_fetch_feed(name, config) for name, config in RSS_SOURCES.items()]
+    # Fetch all enabled feeds concurrently
+    active = {n: c for n, c in RSS_SOURCES.items() if c.get("enabled", True)}
+    tasks = [_fetch_feed(name, config) for name, config in active.items()]
     results = await asyncio.gather(*tasks, return_exceptions=True)
 
     all_deals: list[RSSDeal] = []
-    for (source_name, _), result in zip(RSS_SOURCES.items(), results):
+    for (source_name, _), result in zip(active.items(), results):
         if isinstance(result, Exception):
             logger.warning(f"{source_name}: {result}")
             continue

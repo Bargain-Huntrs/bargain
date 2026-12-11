@@ -729,20 +729,15 @@ _RETAILER_MAP = {
 
 
 def _normalize_retailer(name: str) -> str:
-    """Normalize a retailer name to our internal key.
+    """Normalize a retailer name to the shared canonical key.
 
-    Falls back to a slug of the raw name — network advertiser names carry
-    punctuation ("Dream Pairs, Bruno Marc, Nortiv 8 & Allswift Shoes",
-    "AliExpress - Global") that must not leak into retailer filter chips or
-    deal IDs.
+    Delegates to retailer_names.canonicalize_retailer so every ingestion
+    pipeline lands merchants on the same key (previously each network
+    slugged differently and single merchants fragmented across keys).
     """
-    name_lower = name.lower().strip()
-    mapped = _RETAILER_MAP.get(name_lower)
-    if mapped:
-        return mapped
-    slug = re.sub(r"[^a-z0-9]+", "_", name_lower).strip("_")
-    return slug or "unknown"
+    from app.services.retailer_names import canonicalize_retailer
 
+    return canonicalize_retailer(name)
 
 async def fetch_all_affiliate_deals() -> list[AffiliateDeal]:
     """Fetch deals from all configured affiliate networks.

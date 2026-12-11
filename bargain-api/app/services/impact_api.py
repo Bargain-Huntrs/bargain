@@ -615,96 +615,13 @@ async def fetch_all_impact_deals() -> list[dict]:
 
 
 def _normalize_retailer(campaign_name: str) -> str:
-    """Normalize campaign name to retailer key."""
-    name_lower = campaign_name.lower()
-    if "walmart" in name_lower:
-        return "walmart"
-    if "herbspro" in name_lower or "herbs pro" in name_lower:
-        return "herbspro"
-    if "eufy" in name_lower:
-        return "eufy"
-    if "belkin" in name_lower:
-        return "belkin"
-    if "lenovo" in name_lower:
-        return "lenovo"
-    if "canva" in name_lower:
-        return "canva"
-    if "abebooks" in name_lower:
-        return "abebooks"
-    if "bark" in name_lower:
-        return "barkbox"
-    if "golf" in name_lower:
-        return "golf_partner"
-    if "umbra" in name_lower:
-        return "umbra"
-    if "wine" in name_lower:
-        return "wine_express"
-    if "namecheap" in name_lower:
-        return "namecheap"
-    if "envato" in name_lower:
-        return "envato"
-    if "invideo" in name_lower:
-        return "invideo"
-    if "ador" in name_lower or "lightinthebox" in name_lower:
-        return "ador"
-    if "bistromd" in name_lower or "bistro" in name_lower:
-        return "bistromd"
-    if "night air" in name_lower:
-        return "night_air"
-    if "ebrands" in name_lower:
-        return "ebrands"
-    if "digitrading" in name_lower:
-        return "digitrading"
-    if "sentrypc" in name_lower or "spytech" in name_lower:
-        return "sentrypc"
-    if "martinic" in name_lower:
-        return "martinic"
-    if "vetster" in name_lower:
-        return "vetster"
-    if "life360" in name_lower:
-        return "life360"
-    if "kin insurance" in name_lower:
-        return "kin_insurance"
-    if "sesame" in name_lower:
-        return "sesame_care"
-    if "because market" in name_lower:
-        return "because_market"
-    if "anthology" in name_lower:
-        return "anthology"
-    if "trends furniture" in name_lower or "25home" in name_lower:
-        return "25home"
-    if "zhuoshi" in name_lower or "diyustom" in name_lower:
-        return "diyustom"
-    if "luxe collective" in name_lower:
-        return "luxe_collective"
-    if "mx select" in name_lower or "mxfitness" in name_lower:
-        return "mx_fitness"
-    if "elpumps" in name_lower:
-        return "elpumps"
-    if "skystra" in name_lower:
-        return "skystra"
-    if "utsource" in name_lower:
-        return "utsource"
-    if "arbiship" in name_lower:
-        return "arbiship"
-    if "leadpages" in name_lower:
-        return "leadpages"
-    if "coinsmart" in name_lower:
-        return "coinsmart"
-    if "atlasvpn" in name_lower or "peakstar" in name_lower:
-        return "atlasvpn"
-    if "mylio" in name_lower:
-        return "mylio"
-    if "parzin" in name_lower:
-        return "parzin"
-    if "network solutions" in name_lower:
-        return "network_solutions"
-    if "web.com" in name_lower:
-        return "webdotcom"
-    if "prodege" in name_lower or "mypoints" in name_lower:
-        return "mypoints"
-    if "dun & bradstreet" in name_lower or "dnb" in name_lower:
-        return "dun_bradstreet"
-    if "points" in name_lower:
-        return "points"
-    return name_lower.replace(" ", "_").replace("affiliate", "").strip("_")[:30]
+    """Normalize campaign name to canonical retailer key.
+
+    Delegates to the shared canonicalizer — the original hand-rolled map plus
+    a spaces-only fallback leaked punctuation into retailer keys and split
+    single merchants across multiple keys.
+    """
+    from app.services.retailer_names import canonicalize_retailer
+
+    return canonicalize_retailer(campaign_name)
+

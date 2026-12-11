@@ -190,6 +190,9 @@ def canonicalize_retailer(name: str) -> str:
     if not name:
         return "unknown"
     lowered = re.sub(r"\s+", " ", name.lower()).strip()
+    # brand apostrophes ("lowe's", "macy’s") are part of the name — drop the
+    # apostrophe itself so they slug to "lowes"/"macys", not "lowe_s"
+    lowered = lowered.replace("'", "").replace("’", "")
     exact = _EXACT_MAP.get(lowered)
     if exact:
         return exact

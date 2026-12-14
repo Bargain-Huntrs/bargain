@@ -83,6 +83,10 @@ case "$JOB" in
     PY_BIN="$PY"; [ -x "$PY_BIN" ] || PY_BIN="$(command -v python3 || true)"
     [ "$PY_BIN" = "$PY" ] || log "WARN: venv python missing — using $PY_BIN"
     "$PY_BIN" tools/social/card_maker.py >>"$LOG" 2>&1
+    # vertical motion cards for reels/tiktok — owner directive 2026-12-14:
+    # TikTok is the primary advertising platform portfolio-wide; static
+    # text cards are unacceptable on IG/TT.
+    "$PY_BIN" tools/social/card_maker.py --video >>"$LOG" 2>&1 || log "WARN: card videos failed (png fallback posts)"
     publish_cards >>"$LOG" 2>&1 || log "WARN: publish_cards failed"
     POST_OUT="$("$PY_BIN" tools/social/social_poster.py 2>&1)"; echo "$POST_OUT" >>"$LOG"
     POSTED="$(echo "$POST_OUT" | grep -oE 'Done: [0-9]+ posted' | grep -oE '[0-9]+' | head -1)"

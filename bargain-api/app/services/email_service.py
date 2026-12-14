@@ -10,6 +10,71 @@ from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 
+_BRAND = {
+    "name": "BargainHuntrs",
+    "tagline": "Arbitrage Intelligence Platform.",
+    "logo_url": "https://bargainhuntrs.com/logo-light-256.png",
+    "site_url": "https://bargainhuntrs.com",
+    "accent": "#2563eb",
+    "header_bg": "#0f172a",
+}
+
+
+def _branded(*, preheader: str = "", heading: str = "", body: str, footer_note: str = "") -> str:
+    """Table-based, inline-styled shell — safe across Gmail/Outlook/Apple Mail."""
+    b = _BRAND
+    pre = (
+        f'<div style="display:none;max-height:0;overflow:hidden;">{preheader}</div>'
+        if preheader
+        else ""
+    )
+    head = (
+        f'<h1 style="margin:0 0 16px;font-size:22px;font-weight:600;color:#0f172a;">{heading}</h1>'
+        if heading
+        else ""
+    )
+    return f"""{pre}
+<!DOCTYPE html>
+<html><body style="margin:0;padding:0;background-color:#f1f5f9;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f1f5f9;">
+<tr><td align="center" style="padding:32px 16px;">
+  <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;">
+    <tr><td style="background-color:{b['header_bg']};border-radius:12px 12px 0 0;padding:20px 32px;">
+      <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+        <td><img src="{b['logo_url']}" width="36" height="36" alt="{b['name']}" style="display:block;border-radius:8px;" /></td>
+        <td style="padding-left:12px;font-family:Arial,sans-serif;font-size:20px;font-weight:700;color:#ffffff;letter-spacing:-0.3px;">{b['name']}</td>
+      </tr></table>
+    </td></tr>
+    <tr><td style="background-color:#ffffff;padding:32px;font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#1f2937;">
+      {head}{body}
+    </td></tr>
+    <tr><td style="background-color:#ffffff;border-top:1px solid #e2e8f0;border-radius:0 0 12px 12px;padding:20px 32px;font-family:Arial,sans-serif;font-size:12px;color:#64748b;line-height:1.5;">
+      {footer_note}
+      <p style="margin:8px 0 0;"><a href="{b['site_url']}" style="color:{b['accent']};text-decoration:none;">{b['name']}</a> &middot; {b['tagline']}</p>
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body></html>"""
+
+
+def _cta(url: str, label: str, accent: Optional[str] = None) -> str:
+    color = accent or _BRAND["accent"]
+    return (
+        f'<table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px auto;"><tr>'
+        f'<td style="background-color:{color};border-radius:8px;">'
+        f'<a href="{url}" style="display:inline-block;padding:14px 32px;font-family:Arial,sans-serif;'
+        f'font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;">{label}</a>'
+        f"</td></tr></table>"
+    )
+
+
+def _link_fallback(url: str) -> str:
+    return (
+        f"<p style=\"font-size:13px;color:#64748b;\">If the button doesn't work, copy and paste this link:"
+        f'<br /><a href="{url}" style="color:{_BRAND["accent"]};word-break:break-all;">{url}</a></p>'
+    )
+
 
 def _send_email(to_email: str, subject: str, html_body: str) -> bool:
     """Send an email via Resend. Returns True on success, False on failure."""
@@ -38,44 +103,28 @@ def _send_email(to_email: str, subject: str, html_body: str) -> bool:
 def send_welcome_email(email: str, first_name: Optional[str] = None) -> bool:
     """Send a welcome email to a newly registered user."""
     name = first_name or "there"
-    html = f"""
-    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff;">
-        <div style="background: linear-gradient(135deg, #2563eb 0%, #1e40af 100%); padding: 32px; text-align: center; border-radius: 12px 12px 0 0;">
-            <h1 style="color: #ffffff; margin: 0; font-size: 28px;">Welcome to BargainHuntrs</h1>
-            <p style="color: #bfdbfe; margin: 8px 0 0;">Hidden deals & price errors the moment they go live</p>
-        </div>
-        <div style="padding: 32px;">
-            <h2 style="color: #1f2937; margin: 0 0 16px;">Hey {name},</h2>
-            <p style="color: #4b5563; line-height: 1.6;">
-                You're in. BargainHuntrs scans 500+ retailers in real time to catch
-                pricing glitches, clearance deals, and arbitrage opportunities before
-                anyone else.
-            </p>
-            <div style="background: #f3f4f6; border-radius: 8px; padding: 20px; margin: 24px 0;">
-                <h3 style="color: #1f2937; margin: 0 0 12px;">Here's what you can do right now:</h3>
-                <ul style="color: #4b5563; line-height: 1.8; padding-left: 20px; margin: 0;">
-                    <li>Browse live deals on our deal feed</li>
-                    <li>Set up a watchlist for products you're tracking</li>
-                    <li>Submit deals you've found and earn Aura points</li>
+    html = _branded(
+        preheader="You're in — start finding hidden deals.",
+        heading=f"Welcome, {name}",
+        body=f"""
+            <p>You&apos;re in. BargainHuntrs scans 500+ retailers in real time to catch
+            pricing glitches, clearance deals, and arbitrage opportunities before
+            anyone else.</p>
+            <div style="background:#f8fafc;border-radius:8px;padding:16px 20px;margin:20px 0;">
+                <p style="margin:0 0 8px;font-weight:600;color:#0f172a;">What you can do right now:</p>
+                <ul style="margin:0;padding-left:20px;line-height:1.8;">
+                    <li>Browse live deals on the deal feed</li>
+                    <li>Set up a watchlist for products you&apos;re tracking</li>
+                    <li>Submit deals you&apos;ve found and earn Aura points</li>
                     <li>Get daily email alerts for new deals</li>
                 </ul>
             </div>
-            <div style="text-align: center; margin: 32px 0;">
-                <a href="https://bargainhuntrs.com/deals" style="background: #2563eb; color: #ffffff; padding: 14px 32px; border-radius: 8px; text-decoration: none; font-weight: bold; display: inline-block;">Start Hunting Deals</a>
-            </div>
-            <p style="color: #6b7280; font-size: 14px; line-height: 1.6;">
-                Want early glitch access and priority deal alerts? Upgrade to Hunter for $9.99/month
-                and never miss a deal.
-            </p>
-        </div>
-        <div style="border-top: 1px solid #e5e7eb; padding: 24px; text-align: center;">
-            <p style="color: #9ca3af; font-size: 12px; margin: 0;">
-                BargainHuntrs — Arbitrage Intelligence Platform<br>
-                You received this email because you signed up at bargainhuntrs.com
-            </p>
-        </div>
-    </div>
-    """
+            {_cta('https://bargainhuntrs.com/deals', 'Start Hunting Deals')}
+            <p style="font-size:14px;color:#64748b;">Want early glitch access and priority deal alerts?
+            Upgrade to Hunter and never miss a deal.</p>
+        """,
+        footer_note="You received this email because you signed up at bargainhuntrs.com.",
+    )
     return _send_email(email, "Welcome to BargainHuntrs — Start finding deals today", html)
 
 
@@ -83,30 +132,17 @@ def send_password_reset_email(email: str, reset_token: str, first_name: Optional
     """Send a password reset email with a reset link."""
     name = first_name or "there"
     reset_url = f"https://bargainhuntrs.com/reset-password?token={reset_token}"
-    html = f"""
-    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff;">
-        <div style="background: #1f2937; padding: 24px; text-align: center; border-radius: 12px 12px 0 0;">
-            <h1 style="color: #ffffff; margin: 0; font-size: 24px;">Reset Your Password</h1>
-        </div>
-        <div style="padding: 32px;">
-            <h2 style="color: #1f2937;">Hey {name},</h2>
-            <p style="color: #4b5563; line-height: 1.6;">
-                We received a request to reset your BargainHuntrs password. Click the
-                button below to set a new password:
-            </p>
-            <div style="text-align: center; margin: 32px 0;">
-                <a href="{reset_url}" style="background: #2563eb; color: #ffffff; padding: 14px 32px; border-radius: 8px; text-decoration: none; font-weight: bold; display: inline-block;">Reset Password</a>
-            </div>
-            <p style="color: #6b7280; font-size: 14px; line-height: 1.6;">
-                If you didn't request this, you can safely ignore this email. Your
-                password won't be changed. This link expires in 1 hour.
-            </p>
-        </div>
-        <div style="border-top: 1px solid #e5e7eb; padding: 24px; text-align: center;">
-            <p style="color: #9ca3af; font-size: 12px; margin: 0;">BargainHuntrs — Arbitrage Intelligence Platform</p>
-        </div>
-    </div>
-    """
+    html = _branded(
+        preheader="Reset your BargainHuntrs password.",
+        heading=f"Reset your password, {name}",
+        body=f"""
+            <p>We received a request to reset your BargainHuntrs password. Click the
+            button below to set a new password:</p>
+            {_cta(reset_url, 'Reset Password')}
+            {_link_fallback(reset_url)}
+        """,
+        footer_note="This link expires in 1 hour. If you didn&rsquo;t request a reset, your password stays unchanged.",
+    )
     return _send_email(email, "Reset your BargainHuntrs password", html)
 
 
@@ -114,61 +150,35 @@ def send_verification_email(email: str, token: str, first_name: Optional[str] = 
     """Send an email-verification link (24h expiry)."""
     name = first_name or "there"
     verify_url = f"{settings.FRONTEND_URL}/verify-email?token={token}"
-    html = f"""
-    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff;">
-        <div style="background: linear-gradient(135deg, #2563eb 0%, #1e40af 100%); padding: 24px; text-align: center; border-radius: 12px 12px 0 0;">
-            <h1 style="color: #ffffff; margin: 0; font-size: 24px;">Verify Your Email</h1>
-        </div>
-        <div style="padding: 32px;">
-            <h2 style="color: #1f2937;">Hey {name},</h2>
-            <p style="color: #4b5563; line-height: 1.6;">
-                Confirm this email address for your BargainHuntrs account by clicking
-                the button below. This link expires in 24 hours.
-            </p>
-            <div style="text-align: center; margin: 32px 0;">
-                <a href="{verify_url}" style="background: #2563eb; color: #ffffff; padding: 14px 32px; border-radius: 8px; text-decoration: none; font-weight: bold; display: inline-block;">Verify Email Address</a>
-            </div>
-            <p style="color: #6b7280; font-size: 14px; line-height: 1.6;">
-                If you didn't create an account, you can safely ignore this email.
-            </p>
-        </div>
-        <div style="border-top: 1px solid #e5e7eb; padding: 24px; text-align: center;">
-            <p style="color: #9ca3af; font-size: 12px; margin: 0;">BargainHuntrs — Arbitrage Intelligence Platform</p>
-        </div>
-    </div>
-    """
+    html = _branded(
+        preheader="Confirm your email to activate your account.",
+        heading=f"Verify your email, {name}",
+        body=f"""
+            <p>Confirm this email address for your BargainHuntrs account by clicking
+            the button below:</p>
+            {_cta(verify_url, 'Verify Email')}
+            {_link_fallback(verify_url)}
+        """,
+        footer_note="This link expires in 24 hours. If you didn&rsquo;t create an account, you can safely ignore this email.",
+    )
     return _send_email(email, "Verify your BargainHuntrs email", html)
 
 
 def send_deal_approved_email(email: str, deal_title: str, first_name: Optional[str] = None) -> bool:
     """Send an email when a user's submitted deal is approved."""
     name = first_name or "there"
-    html = f"""
-    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff;">
-        <div style="background: linear-gradient(135deg, #059669 0%, #047857 100%); padding: 24px; text-align: center; border-radius: 12px 12px 0 0;">
-            <h1 style="color: #ffffff; margin: 0; font-size: 24px;">Your Deal Was Approved!</h1>
-        </div>
-        <div style="padding: 32px;">
-            <h2 style="color: #1f2937;">Nice find, {name}!</h2>
-            <p style="color: #4b5563; line-height: 1.6;">
-                Your submitted deal <strong>"{deal_title}"</strong> has been approved
-                and is now live on BargainHuntrs. The community can now vote on it.
-            </p>
-            <div style="background: #ecfdf5; border-radius: 8px; padding: 16px; margin: 24px 0;">
-                <p style="color: #059669; margin: 0; font-weight: bold;">
-                    +50 Aura Points awarded!
-                </p>
+    html = _branded(
+        preheader="Your submitted deal is live!",
+        heading=f"Nice find, {name}!",
+        body=f"""
+            <p>Your submitted deal <strong>&ldquo;{deal_title}&rdquo;</strong> has been approved
+            and is now live on BargainHuntrs. The community can now vote on it.</p>
+            <div style="background:#ecfdf5;border-radius:8px;padding:16px;margin:20px 0;">
+                <p style="color:#059669;margin:0;font-weight:600;">+50 Aura Points awarded!</p>
             </div>
-            <p style="color: #4b5563; line-height: 1.6;">
-                Keep submitting deals to climb the leaderboard and reach GOAT status.
-            </p>
-            <div style="text-align: center; margin: 24px 0;">
-                <a href="https://bargainhuntrs.com/community" style="background: #059669; color: #ffffff; padding: 12px 28px; border-radius: 8px; text-decoration: none; font-weight: bold; display: inline-block;">View Your Deal</a>
-            </div>
-        </div>
-        <div style="border-top: 1px solid #e5e7eb; padding: 24px; text-align: center;">
-            <p style="color: #9ca3af; font-size: 12px; margin: 0;">BargainHuntrs — Arbitrage Intelligence Platform</p>
-        </div>
-    </div>
-    """
+            <p>Keep submitting deals to climb the leaderboard and reach GOAT status.</p>
+            {_cta('https://bargainhuntrs.com/community', 'View Your Deal', '#059669')}
+        """,
+        footer_note="You received this email because a deal you submitted was approved.",
+    )
     return _send_email(email, f"Your deal '{deal_title}' was approved!", html)

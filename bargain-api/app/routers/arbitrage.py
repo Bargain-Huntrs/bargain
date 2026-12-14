@@ -25,7 +25,7 @@ from app.db.models import User, ArbitrageDeal, ScanRun, PriceSnapshot, Affiliate
 from app.core.config import settings
 from app.core.rate_limit import rate_limit_or_429, request_ip
 from app.routers.auth import get_current_user
-from app.services.affiliate_service import add_affiliate_tag, detect_retailer
+from app.services.affiliate_service import add_affiliate_tag, detect_retailer, remediate_aggregator_url
 from app.services.price_integrity import is_implausible_price_outlier, reference_price_for_deal
 
 
@@ -2362,6 +2362,10 @@ async def short_link_redirect(
         )
 
     retailer = deal.retailer or detect_retailer(buy_url) or "amazon"
+    # Aggregator-pass-through leak fix: when the stored buy_url is a raw
+    # deal-blog link (RSS gave us no direct retailer URL), rewrite it to a
+    # monetized retailer link instead of handing the click to a competitor.
+    buy_url = remediate_aggregator_url(buy_url, retailer, deal.title or "")
     affiliate_url = add_affiliate_tag(buy_url, retailer, deal.asin or "")
     affiliate_url = _preserve_utm_params(affiliate_url, request)
 
@@ -2452,6 +2456,7 @@ async def track_deal_click(
         )
 
     retailer = deal.retailer or detect_retailer(buy_url) or "amazon"
+    buy_url = remediate_aggregator_url(buy_url, retailer, deal.title or "")
     affiliate_url = add_affiliate_tag(buy_url, retailer, deal.asin or "")
     affiliate_url = _preserve_utm_params(affiliate_url, request)
 

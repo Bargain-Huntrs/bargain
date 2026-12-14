@@ -197,6 +197,48 @@ def detect_retailer(url: str) -> str:
     return ""
 
 
+
+AGGREGATOR_DOMAINS = ("slickdeals.net", "dansdeals.com", "techbargains.com",
+                      "bensbargains.com", "dealnews.com")
+
+
+def is_aggregator_url(url: str) -> bool:
+    """True when the URL points at a deal blog/aggregator rather than a
+    retailer — clicking it hands our traffic (and the commission) to a
+    competitor."""
+    url_lower = (url or "").lower()
+    return any(d in url_lower for d in AGGREGATOR_DOMAINS)
+
+
+def remediate_aggregator_url(url: str, retailer: str = "", title: str = "") -> str:
+    """Rewrite an aggregator deal-post URL into a monetized retailer link.
+
+    The slickdeals/dansdeals RSS feeds carry no direct retailer URLs and
+    their outbound /click endpoint is bot-walled (403 — honored, not fought).
+    But the deal post tells us the retailer and the product: for Amazon
+    items, a tagged search URL monetizes the session (Amazon Associates
+    pays on qualifying purchases site-wide) and almost always surfaces the
+    exact product first, since deal titles are highly specific. Anything
+    we can't monetize this way is returned unchanged — no worse than before.
+    """
+    if not url or not is_aggregator_url(url):
+        return url
+    if (retailer or "").lower() != "amazon" or not settings.AMAZON_ASSOCIATES_TAG:
+        return url
+
+    # Distill the deal title into search terms: strip prices, promo noise,
+    # and bracketed asides; keep the first ~8 alphanumeric keyword tokens.
+    import re as _re
+    t = _re.sub(r"\$\d+\.?\d*", " ", title or "")
+    t = _re.sub(r"(?i)\b\d+\s*%\s*off\b|promo\s*code\s*\w+|w/\s*prime|free\s*shipping[^,]*|coupon", " ", t)
+    t = _re.sub(r"\[[^\]]*\]|\([^)]*\)", " ", t)
+    words = [w for w in _re.findall(r"[A-Za-z0-9][A-Za-z0-9'\-]*", t) if len(w) > 1][:8]
+    if len(words) < 2:
+        return url
+    q = urllib.parse.quote_plus(" ".join(words))
+    return f"https://www.amazon.com/s?k={q}&tag={settings.AMAZON_ASSOCIATES_TAG}"
+
+
 def add_affiliate_tag(url: str, retailer: str = "", asin: str = "") -> str:
     """Auto-detect retailer from URL and apply the correct affiliate tag.
 

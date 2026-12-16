@@ -201,22 +201,32 @@ async def fetch_campaigns() -> list[ImpactCampaign]:
     try:
         async with httpx.AsyncClient(timeout=30.0) as client:
             url = f"{IMPACT_API_BASE}/Mediapartners/{sid}/Campaigns"
-            resp = await client.get(url, auth=auth, headers=headers, params={"PageSize": "100"})
+            page = 1
+            while True:
+                resp = await client.get(url, auth=auth, headers=headers, params={"PageSize": "100", "Page": str(page)})
 
-            if resp.status_code != 200:
-                logger.warning(f"Impact campaigns error: {resp.status_code}")
-                return []
+                if resp.status_code != 200:
+                    logger.warning(f"Impact campaigns error: {resp.status_code}")
+                    return campaigns
 
-            data = resp.json()
-            for c in data.get("Campaigns", []):
-                campaigns.append(ImpactCampaign(
-                    campaign_id=str(c.get("CampaignId", "")),
-                    campaign_name=c.get("CampaignName", ""),
-                    advertiser_name=c.get("AdvertiserName", ""),
-                    advertiser_url=c.get("AdvertiserUrl", ""),
-                    campaign_logo=c.get("CampaignLogoUri", ""),
-                    campaign_description=c.get("CampaignDescription", ""),
-                ))
+                data = resp.json()
+                for c in data.get("Campaigns", []):
+                    campaigns.append(ImpactCampaign(
+                        campaign_id=str(c.get("CampaignId", "")),
+                        campaign_name=c.get("CampaignName", ""),
+                        advertiser_name=c.get("AdvertiserName", ""),
+                        advertiser_url=c.get("AdvertiserUrl", ""),
+                        campaign_logo=c.get("CampaignLogoUri", ""),
+                        campaign_description=c.get("CampaignDescription", ""),
+                    ))
+
+                try:
+                    num_pages = int(data.get("@numpages", "1"))
+                except (TypeError, ValueError):
+                    num_pages = 1
+                if page >= num_pages or not data.get("Campaigns"):
+                    break
+                page += 1
 
     except Exception as e:
         logger.error(f"Impact campaigns fetch failed: {e}")

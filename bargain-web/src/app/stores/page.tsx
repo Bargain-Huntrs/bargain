@@ -4,6 +4,7 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { getPublicDealRetailers, type PublicRetailer } from "@/lib/api";
 import { retailerSlug, retailerDisplayName } from "@/lib/retailers";
+import { MERCHANT_SLUGS, MERCHANTS } from "@/lib/merchants";
 
 export const revalidate = 3600;
 
@@ -46,37 +47,56 @@ export default async function StoresIndexPage() {
             Deals by Store
           </h1>
           <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-            Every retailer with live deals right now. Our scanners track 500+
-            stores — pick one to see its current bargains.
+            Deep-dive pages for the stores our scanners watch most — real
+            markdowns, buying tips, and how each retailer's deal game works.
           </p>
+
+          <h2 className="mt-8 text-lg font-semibold text-zinc-900 dark:text-zinc-50">
+            Featured stores
+          </h2>
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+            {MERCHANT_SLUGS.map((slug) => (
+              <Link
+                key={slug}
+                href={`/stores/${slug}`}
+                className="group flex flex-col rounded-xl border border-zinc-200 bg-white p-4 transition-all hover:border-zinc-300 hover:shadow-lg dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-700"
+              >
+                <span className="text-base font-semibold text-zinc-900 dark:text-zinc-50">
+                  {MERCHANTS[slug].name}
+                </span>
+                <span className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                  {MERCHANTS[slug].category}
+                </span>
+              </Link>
+            ))}
+          </div>
 
           {error ? (
             <div className="mt-8 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-600 dark:bg-red-950 dark:text-red-400">
               {error}
             </div>
-          ) : retailers.length === 0 ? (
-            <div className="mt-12 text-center">
-              <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                No store deals available right now. Check back soon.
-              </p>
-            </div>
-          ) : (
-            <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
-              {retailers.map((r) => (
-                <Link
-                  key={r.retailer}
-                  href={`/stores/${retailerSlug(r.retailer)}`}
-                  className="group flex flex-col rounded-xl border border-zinc-200 bg-white p-4 transition-all hover:border-zinc-300 hover:shadow-lg dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-700"
-                >
-                  <span className="text-base font-semibold text-zinc-900 dark:text-zinc-50">
-                    {retailerDisplayName(r.retailer)}
-                  </span>
-                  <span className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-                    {r.deals} live deal{r.deals !== 1 ? "s" : ""}
-                  </span>
-                </Link>
-              ))}
-            </div>
+          ) : retailers.length === 0 ? null : (
+            <>
+              <h2 className="mt-10 text-lg font-semibold text-zinc-900 dark:text-zinc-50">
+                Live right now
+              </h2>
+              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+                {retailers.map((r) => (
+                  <Link
+                    key={r.retailer}
+                    href={`/stores/${retailerSlug(r.retailer)}`}
+                    className="group flex flex-col rounded-xl border border-zinc-200 bg-white p-4 transition-all hover:border-zinc-300 hover:shadow-lg dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-700"
+                  >
+                    <span className="text-base font-semibold text-zinc-900 dark:text-zinc-50">
+                      {retailerDisplayName(r.retailer)}
+                    </span>
+                    <span className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                      {r.deals} live deal{r.deals !== 1 ? "s" : ""}
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            </>
           )}
 
           <p className="mt-10 text-sm text-zinc-500 dark:text-zinc-400">

@@ -3,12 +3,14 @@ import Link from "next/link";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import AffiliateDisclosure from "@/components/AffiliateDisclosure";
+import { notFound } from "next/navigation";
 import {
   getPublicDeals,
   getPublicDealRetailers,
   type ArbitrageDeal,
 } from "@/lib/api";
 import { retailerSlug, retailerDisplayName } from "@/lib/retailers";
+import { getMerchant } from "@/lib/merchants";
 
 export const revalidate = 1800;
 
@@ -20,15 +22,19 @@ export function generateStaticParams() {
 
 type Params = { slug: string };
 
-// Resolve a URL slug back to the retailer value the API stores, using the
-// live retailer list so casing/spacing/dots don't matter.
-async function resolveRetailer(slug: string): Promise<string | null> {
+// Resolve a URL slug to the retailer keys that should feed the page.
+// Curated merchants in lib/merchants.ts always resolve (even without live
+// deals); anything else must match a retailer currently in the feed — and
+// unknown slugs 404 rather than render an empty thin page.
+async function resolveRetailerKeys(slug: string): Promise<string[]> {
+  const merchant = getMerchant(slug);
+  if (merchant) return merchant.retailers;
   try {
     const retailers = await getPublicDealRetailers();
     const match = retailers.find((r) => retailerSlug(r.retailer) === slug);
-    return match ? match.retailer : null;
+    return match ? [match.retailer] : [];
   } catch {
-    return null;
+    return [];
   }
 }
 
@@ -38,10 +44,12 @@ export async function generateMetadata({
   params: Promise<Params>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const retailer = await resolveRetailer(slug);
-  const name = retailer ? retailerDisplayName(retailer) : retailerDisplayName(slug);
+  const merchant = getMerchant(slug);
+  const name = merchant?.name ?? retailerDisplayName(slug);
   const title = `${name} Deals — Today's Best ${name} Bargains`;
-  const description = `Find today's best ${name} deals, discounts, and clearance items. Updated automatically throughout the day.`;
+  const description =
+    merchant?.tagline ??
+    `Find today's best ${name} deals, discounts, and clearance items. Updated automatically throughout the day.`;
   return {
     title,
     description,
@@ -76,23 +84,48 @@ export default async function StoreDealsPage({
   params: Promise<Params>;
 }) {
   const { slug } = await params;
-  const retailer = await resolveRetailer(slug);
-  const name = retailer
-    ? retailerDisplayName(retailer)
-    : retailerDisplayName(slug);
+  const merchant = getMerchant(slug);
+  const retailerKeys = await resolveRetailerKeys(slug);
+  if (!merchant && retailerKeys.length === 0) notFound();
+  const name = merchant?.name ?? retailerDisplayName(slug);
 
   let deals: ArbitrageDeal[] = [];
   let error = "";
-  if (retailer) {
-    try {
-      deals = await getPublicDeals(100, 0, undefined, retailer);
-    } catch (err) {
-      error = err instanceof Error ? err.message : "Failed to load deals";
-    }
+  try {
+    const perKey = await Promise.all(
+      retailerKeys.map((r) => getPublicDeals(100, 0, undefined, r)),
+    );
+    deals = perKey
+      .flat()
+      .sort(
+        (a, b) =>
+          new Date(b.detected_at).getTime() - new Date(a.detected_at).getTime(),
+      )
+      .slice(0, 100);
+  } catch (err) {
+    error = err instanceof Error ? err.message : "Failed to load deals";
   }
+
+  const faqJsonLd = merchant?.faqs?.length
+    ? {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        mainEntity: merchant.faqs.map((f) => ({
+          "@type": "Question",
+          name: f.q,
+          acceptedAnswer: { "@type": "Answer", text: f.a },
+        })),
+      }
+    : null;
 
   return (
     <div className="flex flex-col min-h-full bg-white dark:bg-zinc-950">
+      {faqJsonLd && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
+        />
+      )}
       <Header />
 
       <main className="flex-1 px-6 py-10">
@@ -108,9 +141,8 @@ export default async function StoreDealsPage({
             {name} Deals
           </h1>
           <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-            Today&apos;s best {name} bargains, discounts, and clearance items.
-            Updated automatically throughout the day as our scanners find new
-            opportunities.
+            {merchant?.tagline ??
+              `Today's best ${name} bargains, discounts, and clearance items. Updated automatically throughout the day as our scanners find new opportunities.`}
           </p>
 
           {error ? (
@@ -120,15 +152,23 @@ export default async function StoreDealsPage({
           ) : deals.length === 0 ? (
             <div className="mt-12 text-center">
               <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                No {name} deals available right now. Check back soon — our
-                scanners update throughout the day.
+                No {name} deals available right now — our scanners check
+                throughout the day and new drops land here first.
               </p>
-              <Link
-                href="/deals"
-                className="mt-4 inline-block text-sm text-zinc-600 underline hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
-              >
-                Browse all live deals
-              </Link>
+              <div className="mt-4 flex items-center justify-center gap-4">
+                <Link
+                  href="/deals"
+                  className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+                >
+                  Browse all live deals
+                </Link>
+                <Link
+                  href="/signup"
+                  className="text-sm text-zinc-600 underline hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
+                >
+                  Get deal alerts
+                </Link>
+              </div>
             </div>
           ) : (
             <>
@@ -187,6 +227,64 @@ export default async function StoreDealsPage({
                 })}
               </div>
             </>
+          )}
+
+          {merchant && (
+            <div className="mt-12 border-t border-zinc-200 pt-8 dark:border-zinc-800">
+              {merchant.about.map((para, i) => (
+                <p
+                  key={i}
+                  className="mt-4 first:mt-0 text-sm leading-6 text-zinc-600 dark:text-zinc-400"
+                >
+                  {para}
+                </p>
+              ))}
+
+              {merchant.tips.length > 0 && (
+                <div className="mt-8">
+                  <h2 className="text-xl font-semibold text-zinc-900 dark:text-zinc-50">
+                    How to get the best {name} deals
+                  </h2>
+                  <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-zinc-600 dark:text-zinc-400">
+                    {merchant.tips.map((t, i) => (
+                      <li key={i}>{t}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {merchant.faqs.length > 0 && (
+                <div className="mt-8">
+                  <h2 className="text-xl font-semibold text-zinc-900 dark:text-zinc-50">
+                    {name} deals FAQ
+                  </h2>
+                  <dl className="mt-4 space-y-5">
+                    {merchant.faqs.map((f, i) => (
+                      <div key={i}>
+                        <dt className="text-sm font-medium text-zinc-900 dark:text-zinc-50">
+                          {f.q}
+                        </dt>
+                        <dd className="mt-1 text-sm leading-6 text-zinc-600 dark:text-zinc-400">
+                          {f.a}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
+              )}
+
+              <div className="mt-8 rounded-lg bg-zinc-50 px-4 py-4 text-sm text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400">
+                Shopping somewhere else too?{" "}
+                <Link href="/deals" className="underline hover:text-zinc-800 dark:hover:text-zinc-200">
+                  Browse all live deals
+                </Link>{" "}
+                or{" "}
+                <Link href="/stores" className="underline hover:text-zinc-800 dark:hover:text-zinc-200">
+                  see every store we track
+                </Link>
+                .
+              </div>
+            </div>
           )}
         </div>
       </main>

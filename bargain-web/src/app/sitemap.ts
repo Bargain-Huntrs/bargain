@@ -6,6 +6,7 @@ import type { MetadataRoute } from "next";
 
 import { retailerSlug } from "@/lib/retailers";
 import { DEAL_CATEGORIES } from "@/lib/deal-categories";
+import { MERCHANT_SLUGS } from "@/lib/merchants";
 
 const BASE_URL = "https://www.bargainhuntrs.com";
 // Server-side fetches must use the api-guard upstream, not api.bargainhuntrs.com:
@@ -130,11 +131,17 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       if (!res.ok) return [];
       const retailers = await res.json();
       if (!Array.isArray(retailers)) return [];
-      return retailers.map((r: { retailer?: unknown }) => ({
-        url: `${BASE_URL}/stores/${retailerSlug(String(r.retailer))}`,
+      const live = retailers.map(
+        (r: { retailer?: unknown }) => retailerSlug(String(r.retailer)),
+      );
+      // Curated merchants get pages whether or not the feed has live deals;
+      // merge with the live-retailer slugs (deduped).
+      const slugs = [...new Set([...MERCHANT_SLUGS, ...live])];
+      return slugs.map((slug) => ({
+        url: `${BASE_URL}/stores/${slug}`,
         lastModified: now,
         changeFrequency: "hourly" as const,
-        priority: 0.7,
+        priority: MERCHANT_SLUGS.includes(slug) ? 0.8 : 0.7,
       }));
     } catch {
       return [];

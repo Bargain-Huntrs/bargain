@@ -1,2 +1,4 @@
 - [ ] owner-directive: BargainHuntrs iOS 1.0 stuck at Prepare for Submission — build + submit to review
 - [ ] owner-directive: BargainHuntrs iOS 1.0 stuck at Prepare for Submission — build + submit to review
+- [ ] 2026-12-14 | exec-engineer sweep: 50 untracked `tools/social/cards/*.mp4` on this deploy clone (today's social-cron output; 32 mp4s are tracked upstream — decide whether the cron's own clone commits them or they get gitignored; currently just accumulating untracked).
+- [ ] 2026-12-15 | exec-engineer sweep refresh: divergence ahead 2 / behind 5 — needs pull --rebase then push (dirty .devin/* churn likely conflicts on stash-pop; same class as settle-deploy). 19 untracked `tools/social/cards/*.mp4` remain (24h, cron output); earlier batches were committed by `publish cards` chores — confirm the cron commit covers mp4s or gitignore them.

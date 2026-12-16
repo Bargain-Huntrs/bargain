@@ -161,6 +161,7 @@ export default function CouponsPage() {
       const result = await clickAffiliatePublic({
         url: tagged,
         retailer: coupon.retailer,
+        title: coupon.title,
       });
       window.open(result.affiliate_url || tagged, "_blank", "noopener,noreferrer");
     } catch {

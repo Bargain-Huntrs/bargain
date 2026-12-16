@@ -202,6 +202,65 @@ AGGREGATOR_DOMAINS = ("slickdeals.net", "dansdeals.com", "techbargains.com",
                       "bensbargains.com", "dealnews.com")
 
 
+# Retailer slug -> homepage domain, for aggregator-URL remediation when the
+# deal/coupon row names a retailer but only carries a slickdeals-style link.
+# Keys are normalized to lowercase alphanumerics ("lowe's" -> "lowes").
+RETAILER_HOME_DOMAINS = {
+    "amazon": "amazon.com",
+    "walmart": "walmart.com",
+    "ebay": "ebay.com",
+    "lg": "lg.com",
+    "homedepot": "homedepot.com",
+    "newegg": "newegg.com",
+    "apple": "apple.com",
+    "kohls": "kohls.com",
+    "lowes": "lowes.com",
+    "target": "target.com",
+    "bestbuy": "bestbuy.com",
+    "hp": "hp.com",
+    "asus": "asus.com",
+    "woot": "woot.com",
+    "costco": "costco.com",
+    "acer": "acer.com",
+    "eufy": "eufy.com",
+    "sony": "sony.com",
+    "samsung": "samsung.com",
+    "adorama": "adorama.com",
+    "lenovo": "lenovo.com",
+    "dell": "dell.com",
+    "sharperimage": "sharperimage.com",
+    "microsoft": "microsoft.com",
+    "staples": "staples.com",
+    "macys": "macys.com",
+    "nike": "nike.com",
+    "samsclub": "samsclub.com",
+    "officedepot": "officedepot.com",
+    "dickssportinggoods": "dickssportinggoods.com",
+    "basspro": "basspro.com",
+    "ulta": "ulta.com",
+    "chewy": "chewy.com",
+    "gamestop": "gamestop.com",
+    "temu": "temu.com",
+    "underarmour": "underarmour.com",
+    "newbalance": "newbalance.com",
+    "adidas": "adidas.com",
+    "aliexpress": "aliexpress.com",
+}
+
+
+def retailer_homepage_url(retailer: str) -> str:
+    """Homepage URL for a known retailer slug, else "".
+
+    Used to replace aggregator click-out URLs we can't rewrite to a product:
+    sending the user to the retailer's tagged homepage monetizes the session
+    instead of handing the click (and commission) to a competitor.
+    """
+    import re as _re
+    key = _re.sub(r"[^a-z0-9]", "", (retailer or "").lower())
+    domain = RETAILER_HOME_DOMAINS.get(key)
+    return f"https://www.{domain}/" if domain else ""
+
+
 def is_aggregator_url(url: str) -> bool:
     """True when the URL points at a deal blog/aggregator rather than a
     retailer — clicking it hands our traffic (and the commission) to a

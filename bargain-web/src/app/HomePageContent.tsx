@@ -198,6 +198,7 @@ export default function HomePageContent() {
           retailer: deal.retailer || "amazon",
           asin: deal.asin,
           deal_id: deal.id,
+          title: deal.title,
         });
         window.open(result.affiliate_url || dealUrl, "_blank", "noopener,noreferrer");
       } catch {

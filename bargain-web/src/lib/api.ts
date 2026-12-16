@@ -374,7 +374,7 @@ export async function updateMyPhone(token: string, phone_number: string) {
 
 export async function trackAffiliateClick(
   token: string,
-  data: { url: string; retailer?: string; asin?: string; deal_id?: string }
+  data: { url: string; retailer?: string; asin?: string; deal_id?: string; title?: string }
 ) {
   return fetchWithAuth("/api/v1/affiliate/click", token, {
     method: "POST",
@@ -581,6 +581,7 @@ export async function clickAffiliatePublic(data: {
   retailer?: string;
   asin?: string;
   deal_id?: string;
+  title?: string;
 }) {
   return fetchPublic("/api/v1/affiliate/click/public", {
     method: "POST",

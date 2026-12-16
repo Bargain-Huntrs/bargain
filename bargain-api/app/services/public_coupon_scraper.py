@@ -116,18 +116,27 @@ def _extract_coupon_code(text: str) -> Optional[str]:
       - After "Code:" or "Use code" or "Promo:"
       - Uppercase alphanumeric strings 4-15 chars
     """
-    # Look for explicit "Code:" patterns
+    # Look for explicit "Code:" patterns. Trigger words match case-insensitively
+    # via inline (?i:) — the captured token stays case-sensitive so real codes
+    # (ALLPOWERS26, XMAS50) match but headline words like "and"/"opt" don't.
     patterns = [
-        r'(?:code|promo|coupon)[:\s]+([A-Z0-9]{3,15})\b',
-        r'(?:use code|enter code|with code)\s+([A-Z0-9]{3,15})\b',
+        r'(?i:code|promo|coupon)[:\s]+([A-Z0-9]{3,15})\b',
+        r'(?i:use code|enter code|with code)\s+([A-Z0-9]{3,15})\b',
         r'\b([A-Z]{2,4}\d{2,6})\b',  # e.g. SAVE20, DEAL50
     ]
+    # Common all-caps words that are never real codes (headline artifacts).
+    _not_codes = {
+        "HTTP", "HTTPS", "HTML", "XML", "RSS", "USD",
+        "AND", "THE", "FOR", "OFF", "NOW", "ALL", "GET", "NEW", "TOP", "HOT",
+        "BIG", "YOU", "SEE", "SITE", "CODE", "OPT", "TAKES", "LISTED", "WITH",
+        "FROM", "THIS", "THAT", "JUST", "ONLY", "SHOP", "HERE", "BEST", "PLUS",
+        "EXTRA", "SALE", "DEAL", "FREE", "MORE", "OVER", "UNDER", "WAS", "ARE",
+    }
     for pattern in patterns:
-        match = re.search(pattern, text, re.IGNORECASE)
+        match = re.search(pattern, text)
         if match:
             code = match.group(1).upper()
-            # Filter out common false positives
-            if code not in ("HTTP", "HTTPS", "HTML", "XML", "RSS", "USD"):
+            if code not in _not_codes:
                 return code
     return None
 

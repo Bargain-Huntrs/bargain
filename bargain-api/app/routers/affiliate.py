@@ -16,7 +16,13 @@ from app.db.session import get_db
 from app.db.models import AffiliateClick, ArbitrageDeal, User
 from app.routers.auth import get_current_user
 from app.services.affiliate_networks import fetch_awin_programmes
-from app.services.affiliate_service import add_affiliate_tag, detect_retailer
+from app.services.affiliate_service import (
+    add_affiliate_tag,
+    detect_retailer,
+    is_aggregator_url,
+    remediate_aggregator_url,
+    retailer_homepage_url,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -29,6 +35,23 @@ class ClickRequest(BaseModel):
     asin: str = ""
     deal_id: Optional[str] = None
     user_id: Optional[str] = None
+    title: str = ""
+
+
+def _remediate_click_url(url: str, retailer: str, title: str) -> str:
+    """Rewrite aggregator click-out URLs (slickdeals/dansdeals/...) into
+    monetized retailer links.
+
+    Amazon rows become a tagged Amazon search built from the title; other
+    known retailers fall back to their tagged homepage. Unknown retailers
+    pass through unchanged — no worse than before.
+    """
+    if not is_aggregator_url(url):
+        return url
+    remediated = remediate_aggregator_url(url, retailer, title)
+    if is_aggregator_url(remediated):
+        remediated = retailer_homepage_url(retailer) or remediated
+    return remediated
 
 
 class ClickResponse(BaseModel):
@@ -86,7 +109,8 @@ async def track_click(
     retailer = body.retailer or detect_retailer(url)
     asin = body.asin or ""
 
-    affiliate_url = add_affiliate_tag(url, retailer, asin)
+    click_url = _remediate_click_url(url, retailer, body.title or "")
+    affiliate_url = add_affiliate_tag(click_url, retailer, asin)
 
     # Resolve deal_id only when it points at a real deal row.
     deal_id_uuid = _existing_deal_id(body.deal_id, db)
@@ -155,7 +179,8 @@ async def track_click_public(
     retailer = body.retailer or detect_retailer(url)
     asin = body.asin or ""
 
-    affiliate_url = add_affiliate_tag(url, retailer, asin)
+    click_url = _remediate_click_url(url, retailer, body.title or "")
+    affiliate_url = add_affiliate_tag(click_url, retailer, asin)
 
     # Resolve deal_id only when it points at a real deal row.
     deal_id_uuid = _existing_deal_id(body.deal_id, db)

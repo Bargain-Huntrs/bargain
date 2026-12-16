@@ -33,18 +33,6 @@ jobs:
             echo "::warning::API health check failed ($STATUS)"
           fi
 
-      - name: Ping API Render origin
-        run: |
-          echo "Pinging API Render origin (bargain-api-1o0n)..."
-          # NOTE: the real Render subdomain is bargain-api-1o0n.onrender.com —
-          # Render appends a random suffix. bargain-api.onrender.com is NOT
-          # this service and correctly returns 404 (x-render-routing: no-server).
-          STATUS=$(curl -sf -o /dev/null -w "%{http_code}" https://bargain-api-1o0n.onrender.com/health || echo "000")
-          echo "API origin health: $STATUS"
-          if [ "$STATUS" != "200" ]; then
-            echo "::warning::API origin health check failed ($STATUS)"
-          fi
-
       - name: Ping Web (Cloudflare Workers)
         run: |
           echo "Pinging Bargain web (workers.dev)..."

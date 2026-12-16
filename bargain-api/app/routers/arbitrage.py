@@ -25,7 +25,7 @@ from app.db.models import User, ArbitrageDeal, ScanRun, PriceSnapshot, Affiliate
 from app.core.config import settings
 from app.core.rate_limit import rate_limit_or_429, request_ip
 from app.routers.auth import get_current_user
-from app.services.affiliate_service import add_affiliate_tag, detect_retailer, remediate_aggregator_url
+from app.services.affiliate_service import add_affiliate_tag, attach_click_subid, detect_retailer, is_bot_user_agent, remediate_aggregator_url
 from app.services.price_integrity import is_implausible_price_outlier, reference_price_for_deal
 
 
@@ -2369,25 +2369,33 @@ async def short_link_redirect(
     affiliate_url = add_affiliate_tag(buy_url, retailer, deal.asin or "")
     affiliate_url = _preserve_utm_params(affiliate_url, request)
 
-    # Record the click (best-effort)
-    try:
-        click = AffiliateClick(
-            deal_id=deal.id,
-            user_id=None,
-            retailer=retailer,
-            original_url=buy_url,
-            affiliate_url=affiliate_url,
-            asin=deal.asin or None,
-            clicked_at=datetime.utcnow(),
-            user_agent=request.headers.get("user-agent") if request else None,
-            referrer=request.headers.get("referer") if request else None,
-            ip_hash=_hash_ip(_client_ip(request)) if request else None,
-        )
-        db.add(click)
-        db.commit()
-    except Exception as e:
-        logger.warning(f"Failed to log short link click: {e}")
-        db.rollback()
+    # Record the click (best-effort). Preview crawlers (Facebook/Twitter/...)
+    # hit these shared links constantly — they aren't real users, so serve
+    # the redirect but skip logging to keep the click metric human.
+    if request is not None and not is_bot_user_agent(request.headers.get("user-agent", "")):
+        try:
+            click = AffiliateClick(
+                deal_id=deal.id,
+                user_id=None,
+                retailer=retailer,
+                original_url=buy_url,
+                affiliate_url=affiliate_url,
+                asin=deal.asin or None,
+                clicked_at=datetime.utcnow(),
+                user_agent=request.headers.get("user-agent") if request else None,
+                referrer=request.headers.get("referer") if request else None,
+                ip_hash=_hash_ip(_client_ip(request)) if request else None,
+            )
+            db.add(click)
+            db.flush()
+            # Attach the click id as the network sub-id so Impact/CJ action
+            # reports can join a conversion back to this row.
+            affiliate_url = attach_click_subid(affiliate_url, click.id)
+            click.affiliate_url = affiliate_url
+            db.commit()
+        except Exception as e:
+            logger.warning(f"Failed to log short link click: {e}")
+            db.rollback()
 
     return RedirectResponse(url=affiliate_url, status_code=status.HTTP_302_FOUND)
 
@@ -2460,25 +2468,30 @@ async def track_deal_click(
     affiliate_url = add_affiliate_tag(buy_url, retailer, deal.asin or "")
     affiliate_url = _preserve_utm_params(affiliate_url, request)
 
-    # Record the click (best-effort -- never block the redirect on a DB error)
-    try:
-        click = AffiliateClick(
-            deal_id=deal.id,
-            user_id=None,
-            retailer=retailer,
-            original_url=buy_url,
-            affiliate_url=affiliate_url,
-            asin=deal.asin or None,
-            clicked_at=datetime.utcnow(),
-            user_agent=request.headers.get("user-agent") if request else None,
-            referrer=request.headers.get("referer") if request else None,
-            ip_hash=_hash_ip(_client_ip(request)) if request else None,
-        )
-        db.add(click)
-        db.commit()
-    except Exception as e:
-        logger.warning(f"Failed to log deal click redirect: {e}")
-        db.rollback()
+    # Record the click (best-effort -- never block the redirect on a DB
+    # error). Bot/preview-crawler hits redirect but aren't logged.
+    if request is not None and not is_bot_user_agent(request.headers.get("user-agent", "")):
+        try:
+            click = AffiliateClick(
+                deal_id=deal.id,
+                user_id=None,
+                retailer=retailer,
+                original_url=buy_url,
+                affiliate_url=affiliate_url,
+                asin=deal.asin or None,
+                clicked_at=datetime.utcnow(),
+                user_agent=request.headers.get("user-agent") if request else None,
+                referrer=request.headers.get("referer") if request else None,
+                ip_hash=_hash_ip(_client_ip(request)) if request else None,
+            )
+            db.add(click)
+            db.flush()
+            affiliate_url = attach_click_subid(affiliate_url, click.id)
+            click.affiliate_url = affiliate_url
+            db.commit()
+        except Exception as e:
+            logger.warning(f"Failed to log deal click redirect: {e}")
+            db.rollback()
 
     return RedirectResponse(url=affiliate_url, status_code=status.HTTP_302_FOUND)
 

@@ -298,6 +298,59 @@ def remediate_aggregator_url(url: str, retailer: str = "", title: str = "") -> s
     return f"https://www.amazon.com/s?k={q}&tag={settings.AMAZON_ASSOCIATES_TAG}"
 
 
+# Social/chat preview crawlers and bots — these hit shared /d/{id} links and
+# log "clicks" no human made (~90% of logged clicks were these).
+BOT_USER_AGENT_MARKERS = (
+    "facebookexternalhit", "facebot", "twitterbot", "xbot", "slackbot",
+    "discordbot", "whatsapp", "linkedinbot", "pinterest", "telegrambot",
+    "googlebot", "bingbot", "baiduspider", "duckduckbot", "applebot",
+    "yandexbot", "redditbot", "tiktokbot", "crawler", "spider", "bot/",
+    "headlesschrome", "lighthouse", "pagespeed", "uptimerobot",
+    "python-requests", "curl/", "wget/", "postmanruntime", "httpx",
+    "node-fetch", "axios/", "okhttp", "java/",
+)
+
+
+def is_bot_user_agent(user_agent: str) -> bool:
+    """True when the UA is a known crawler/preview bot or empty."""
+    ua = (user_agent or "").strip().lower()
+    if not ua:
+        return False  # empty UA is ambiguous — count it
+    return any(m in ua for m in BOT_USER_AGENT_MARKERS)
+
+
+# Click-ID attribution params per network — lets conversion reports map a
+# network-reported action back to the affiliate_clicks row that caused it.
+_CJ_CLICK_HOSTS = ("jdoqocy.com", "kqzyfj.com", "tkqlhce.com", "dpbolvw.com",
+                   "anrdoezrs.net", "cj.com")
+
+
+def attach_click_subid(affiliate_url: str, click_id) -> str:
+    """Append our click-row ID as the network's sub-id param so conversion
+    reports (Impact SubId1, CJ sid) can be joined back to affiliate_clicks.
+    Only attaches to known network tracking hosts — raw retailer URLs and
+    Amazon links are returned unchanged (Amazon doesn't support subids).
+    """
+    if not affiliate_url or not click_id:
+        return affiliate_url
+    try:
+        host = urllib.parse.urlparse(affiliate_url).netloc.lower()
+    except Exception:
+        return affiliate_url
+    if not host:
+        return affiliate_url
+    subid = str(click_id)
+    try:
+        from app.services.impact_affiliate import is_impact_link
+        if is_impact_link(affiliate_url):
+            return affiliate_url + ("&" if "?" in affiliate_url else "?") + f"subId1={subid}"
+    except Exception:
+        pass
+    if any(host == d or host.endswith("." + d) for d in _CJ_CLICK_HOSTS):
+        return affiliate_url + ("&" if "?" in affiliate_url else "?") + f"sid={subid}"
+    return affiliate_url
+
+
 def add_affiliate_tag(url: str, retailer: str = "", asin: str = "") -> str:
     """Auto-detect retailer from URL and apply the correct affiliate tag.
 

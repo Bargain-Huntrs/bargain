@@ -18,8 +18,10 @@ from app.routers.auth import get_current_user
 from app.services.affiliate_networks import fetch_awin_programmes
 from app.services.affiliate_service import (
     add_affiliate_tag,
+    attach_click_subid,
     detect_retailer,
     is_aggregator_url,
+    is_bot_user_agent,
     remediate_aggregator_url,
     retailer_homepage_url,
 )
@@ -83,6 +85,7 @@ def _existing_deal_id(raw_deal_id: Optional[str], db: Session) -> Optional[UUID]
 @router.post("/click", response_model=ClickResponse)
 async def track_click(
     body: ClickRequest,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -125,22 +128,30 @@ async def track_click(
         user_id_uuid = current_user.id
 
     tracked = False
-    try:
-        click = AffiliateClick(
-            deal_id=deal_id_uuid,
-            user_id=user_id_uuid,
-            retailer=retailer or None,
-            original_url=url,
-            affiliate_url=affiliate_url,
-            asin=asin or None,
-            clicked_at=datetime.utcnow(),
-        )
-        db.add(click)
-        db.commit()
-        tracked = True
-    except Exception as e:
-        logger.warning(f"Failed to log affiliate click: {e}")
-        db.rollback()
+    if not is_bot_user_agent(request.headers.get("user-agent", "")):
+        try:
+            click = AffiliateClick(
+                deal_id=deal_id_uuid,
+                user_id=user_id_uuid,
+                retailer=retailer or None,
+                original_url=url,
+                affiliate_url=affiliate_url,
+                asin=asin or None,
+                clicked_at=datetime.utcnow(),
+                user_agent=request.headers.get("user-agent"),
+                referrer=request.headers.get("referer"),
+            )
+            db.add(click)
+            db.flush()
+            # Attach the click id as the network sub-id so conversion reports
+            # can join an action back to this row.
+            affiliate_url = attach_click_subid(affiliate_url, click.id)
+            click.affiliate_url = affiliate_url
+            db.commit()
+            tracked = True
+        except Exception as e:
+            logger.warning(f"Failed to log affiliate click: {e}")
+            db.rollback()
 
     return ClickResponse(
         affiliate_url=affiliate_url,
@@ -153,6 +164,7 @@ async def track_click(
 @router.post("/click/public", response_model=ClickResponse)
 async def track_click_public(
     body: ClickRequest,
+    request: Request,
     db: Session = Depends(get_db),
 ):
     """Public affiliate click — no authentication required.
@@ -186,22 +198,28 @@ async def track_click_public(
     deal_id_uuid = _existing_deal_id(body.deal_id, db)
 
     tracked = False
-    try:
-        click = AffiliateClick(
-            deal_id=deal_id_uuid,
-            user_id=None,
-            retailer=retailer or None,
-            original_url=url,
-            affiliate_url=affiliate_url,
-            asin=asin or None,
-            clicked_at=datetime.utcnow(),
-        )
-        db.add(click)
-        db.commit()
-        tracked = True
-    except Exception as e:
-        logger.warning(f"Failed to log public affiliate click: {e}")
-        db.rollback()
+    if not is_bot_user_agent(request.headers.get("user-agent", "")):
+        try:
+            click = AffiliateClick(
+                deal_id=deal_id_uuid,
+                user_id=None,
+                retailer=retailer or None,
+                original_url=url,
+                affiliate_url=affiliate_url,
+                asin=asin or None,
+                clicked_at=datetime.utcnow(),
+                user_agent=request.headers.get("user-agent"),
+                referrer=request.headers.get("referer"),
+            )
+            db.add(click)
+            db.flush()
+            affiliate_url = attach_click_subid(affiliate_url, click.id)
+            click.affiliate_url = affiliate_url
+            db.commit()
+            tracked = True
+        except Exception as e:
+            logger.warning(f"Failed to log public affiliate click: {e}")
+            db.rollback()
 
     return ClickResponse(
         affiliate_url=affiliate_url,

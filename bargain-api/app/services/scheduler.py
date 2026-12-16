@@ -60,6 +60,7 @@ class ScanScheduler:
         self._coupon_scrape_task: Optional[asyncio.Task] = None
         self._last_coupon_scrape_at: Optional[datetime] = None
         self._listing_scrape_task: Optional[asyncio.Task] = None
+        self._conversion_sync_task: Optional[asyncio.Task] = None
 
     @property
     def is_running(self) -> bool:
@@ -153,6 +154,8 @@ class ScanScheduler:
             self._coupon_scrape_task = asyncio.create_task(self._run_coupon_scrape_loop())
         # Start the auction/surplus listing refresh loop (every 4 hours)
         self._listing_scrape_task = asyncio.create_task(self._run_listing_scrape_loop())
+        # Start the Impact conversion sync loop (every 6 hours)
+        self._conversion_sync_task = asyncio.create_task(self._run_conversion_sync_loop())
         # Start the X engagement automation loop (every 30 minutes) if enabled
         if getattr(settings, "ENGAGEMENT_ENABLED", False):
             self._engagement_task = asyncio.create_task(self._run_engagement_loop())
@@ -186,6 +189,8 @@ class ScanScheduler:
             self._coupon_scrape_task.cancel()
         if self._listing_scrape_task and not self._listing_scrape_task.done():
             self._listing_scrape_task.cancel()
+        if self._conversion_sync_task and not self._conversion_sync_task.done():
+            self._conversion_sync_task.cancel()
         self._next_scan_at = None
         logger.info("Scan scheduler stopped")
         return True
@@ -1081,6 +1086,34 @@ class ScanScheduler:
                 await asyncio.sleep(interval_hours * 3600)
             except asyncio.CancelledError:
                 logger.info("Listing scrape loop cancelled")
+                break
+
+    async def _run_conversion_sync_loop(self):
+        """Poll Impact's action report every 6h and mark converted clicks.
+
+        affiliate_clicks rows carry their id as subId1 on the outbound
+        tracking URL; the action report returns SubId1 per conversion, so
+        each sale joins back to the exact click that caused it.
+        """
+        from app.services.conversion_sync import sync_impact_conversions
+
+        logger.info("Conversion sync loop started (every 6h)")
+        try:
+            await asyncio.sleep(90)  # let startup scans settle first
+        except asyncio.CancelledError:
+            return
+        while self._running:
+            await asyncio.sleep(0)
+            try:
+                stats = await sync_impact_conversions()
+                if stats.get("actions"):
+                    logger.info(f"Conversion sync: {stats}")
+            except Exception as e:
+                logger.error(f"Conversion sync loop error: {e}", exc_info=True)
+            try:
+                await asyncio.sleep(6 * 3600)
+            except asyncio.CancelledError:
+                logger.info("Conversion sync loop cancelled")
                 break
 
     async def _scrape_and_store_coupons(self):

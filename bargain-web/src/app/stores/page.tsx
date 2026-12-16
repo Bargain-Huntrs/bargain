@@ -4,7 +4,7 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { getPublicDealRetailers, type PublicRetailer } from "@/lib/api";
 import { retailerSlug, retailerDisplayName } from "@/lib/retailers";
-import { MERCHANT_SLUGS, MERCHANTS } from "@/lib/merchants";
+import { MERCHANT_SLUGS, getMerchant } from "@/lib/merchants";
 
 export const revalidate = 3600;
 
@@ -55,20 +55,24 @@ export default async function StoresIndexPage() {
             Featured stores
           </h2>
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
-            {MERCHANT_SLUGS.map((slug) => (
-              <Link
-                key={slug}
-                href={`/stores/${slug}`}
-                className="group flex flex-col rounded-xl border border-zinc-200 bg-white p-4 transition-all hover:border-zinc-300 hover:shadow-lg dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-700"
-              >
-                <span className="text-base font-semibold text-zinc-900 dark:text-zinc-50">
-                  {MERCHANTS[slug].name}
-                </span>
-                <span className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-                  {MERCHANTS[slug].category}
-                </span>
-              </Link>
-            ))}
+            {MERCHANT_SLUGS.map((slug) => {
+              const m = getMerchant(slug);
+              if (!m) return null;
+              return (
+                <Link
+                  key={slug}
+                  href={`/stores/${slug}`}
+                  className="group flex flex-col rounded-xl border border-zinc-200 bg-white p-4 transition-all hover:border-zinc-300 hover:shadow-lg dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-700"
+                >
+                  <span className="text-base font-semibold text-zinc-900 dark:text-zinc-50">
+                    {m.name}
+                  </span>
+                  <span className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                    {m.category}
+                  </span>
+                </Link>
+              );
+            })}
           </div>
 
           {error ? (

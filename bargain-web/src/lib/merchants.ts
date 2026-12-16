@@ -837,11 +837,466 @@ export const MERCHANTS: Record<string, Merchant> = {
       },
     ],
   },
+
+  giftcards: {
+    slug: "giftcards",
+    name: "GiftCards.com",
+    retailers: ["giftcards"],
+    network: "rakuten",
+    programStatus: "joined",
+    category: "Gift Cards",
+    tagline: "Discounted gift cards, promo codes, and rewards on brands you already buy.",
+    about: [
+      "GiftCards.com is the largest standalone gift-card marketplace — plastic and eGift cards for hundreds of brands, plus Visa and Mastercard prepaid cards. The deals here work differently than retail markdowns: instead of a store discounting its own goods, the savings come from promo codes on select card brands, rewards points on purchases, and periodic bonus-value offers.",
+      "The pattern to watch is the promo-code cycle. GiftCards.com runs codes that take a percentage or flat amount off specific card families — dining, entertainment, and seasonal brands rotate through most often. Buying a discounted card for a store you were going to shop anyway is effectively a stacked discount: the card discount first, then whatever sale the store itself is running.",
+      "GiftCards.com Rewards earns points on qualifying purchases, which accumulate toward future orders. For buyers who time it right — a promo-code window on a card for a store already running a sale — the effective double-discount is one of the few genuinely stackable plays in retail.",
+    ],
+    tips: [
+      "Promo codes apply to specific card families — check which brands are in the current code's eligible list before assuming the discount applies.",
+      "eGift cards deliver by email in minutes; physical cards ship free but take days — buy egifts when the store sale is time-limited.",
+      "Stack: buy a discounted gift card, then use it during the retailer's own sale event for a double markdown.",
+      "Rewards points post after purchase and can shave a few percent off future orders — they add up on repeat buys.",
+    ],
+    faqs: [
+      {
+        q: "Are discounted gift cards legit?",
+        a: "Yes — GiftCards.com is an authorized seller, not a resale marketplace. Cards are issued by the retailer, so balances and terms are identical to buying in-store.",
+      },
+      {
+        q: "How do GiftCards.com promo codes work?",
+        a: "Codes apply to eligible card brands at checkout and rotate regularly. Each code names its eligible families — the discount shows before payment.",
+      },
+      {
+        q: "Can I use a gift card during a store sale?",
+        a: "Yes — gift cards spend like cash, so a discounted card used during a store sale stacks both discounts on the same purchase.",
+      },
+    ],
+  },
+
+  allpowers: {
+    slug: "allpowers",
+    name: "ALLPOWERS",
+    retailers: ["allpowers"],
+    network: "cj",
+    programStatus: "joined",
+    category: "Portable Power",
+    tagline: "Portable power stations and solar panels — sitewide codes run almost constantly.",
+    about: [
+      "ALLPOWERS makes portable power stations, solar generators, and foldable solar panels — the budget-friendly end of the backup-power market. It's a direct-to-consumer brand, which means the pricing game is promo codes rather than retail markdowns: sitewide codes of 10-12% run almost continuously, with deeper regional or spend-threshold codes layered on top in sale windows.",
+      "The deal mechanics are straightforward. A baseline sitewide code is nearly always live, seasonal events (holiday, new-product launches) push it higher or add flat-dollar thresholds, and refurbished/open-box listings appear occasionally at steeper cuts. Because power stations are high-ticket items, even a 10% code is worth real money — $40-80 on mid-range units.",
+      "For buyers comparing against EcoFlow or Jackery, ALLPOWERS typically lands meaningfully cheaper per watt-hour. The trade-off is brand maturity — check warranty terms and the specific battery chemistry (LiFePO4 units are the better long-life buy) rather than comparing sticker prices alone.",
+    ],
+    tips: [
+      "A sitewide 10-12% code is almost always live — never check out at list price.",
+      "Regional codes (US/EU/FR) differ — use the one matching your storefront for the best rate.",
+      "Spend-threshold codes (e.g. €50 over €400) beat percentage codes on large single-unit orders.",
+      "Prefer LiFePO4 battery models for daily-cycle use — the longevity difference outweighs small price gaps.",
+    ],
+    faqs: [
+      {
+        q: "Does ALLPOWERS always have a promo code?",
+        a: "Effectively yes — sitewide codes in the 10-12% range run continuously, with deeper event codes layered on during sales. List price is a starting point, not the real price.",
+      },
+      {
+        q: "ALLPOWERS vs Jackery or EcoFlow?",
+        a: "ALLPOWERS is usually cheaper per watt-hour of capacity. Jackery/EcoFlow have longer track records and broader service networks — compare warranty terms and battery chemistry, not just sticker price.",
+      },
+      {
+        q: "Are refurbished ALLPOWERS units worth it?",
+        a: "When listed, they carry meaningful extra discount. Check the warranty that applies to refurbished items specifically before buying — it can differ from new units.",
+      },
+    ],
+  },
+
+  dream_pairs: {
+    slug: "dream-pairs",
+    name: "Dream Pairs",
+    retailers: ["dream_pairs"],
+    network: "cj",
+    programStatus: "joined",
+    category: "Footwear",
+    tagline: "Budget footwear family — Dream Pairs, Bruno Marc, Nortiv 8 — with permanent sitewide codes.",
+    about: [
+      "Dream Pairs is the umbrella brand behind a family of budget footwear labels — Dream Pairs for everyday styles, Bruno Marc for men's dress and casual, Nortiv 8 for outdoor and work boots, and AllSwifit for athleisure. The entire model is value pricing plus permanent promo codes: sitewide 20% codes run essentially all the time, and brand-specific exclusives push select lines to 30-40% off.",
+      "The discount structure is simple: there's almost always a sitewide code, deeper codes apply to individual sub-brands, and exclusive sales on single labels (a Bruno Marc event, a Nortiv 8 hiking-boot push) rotate through on a schedule. Because base prices are already low — most pairs land under $50 before codes — the percent-off codes turn them into genuine bargain territory.",
+      "The catch is the usual budget-footwear one: materials and construction are value-tier. Reviews matter more than brand name here — the highest-rated styles are legitimately good buys, while the untested new lines are worth approaching through the lowest-priced entry point first.",
+    ],
+    tips: [
+      "A 20% sitewide code is essentially permanent — check for the current code before any purchase.",
+      "Sub-brand exclusives (Bruno Marc, Nortiv 8, AllSwifit) run deeper than the sitewide code — match the code to the brand in your cart.",
+      "Water shoes, hiking shoes, and seasonal styles get the steepest select-item discounts.",
+      "Sort by review count — the proven styles at this price point are the real wins.",
+    ],
+    faqs: [
+      {
+        q: "Are Dream Pairs shoes good quality?",
+        a: "They're value-tier footwear — the strongest styles earn thousands of positive reviews and are excellent for the price. Check reviews per style rather than expecting uniform quality across the catalog.",
+      },
+      {
+        q: "What's the difference between Dream Pairs, Bruno Marc, and Nortiv 8?",
+        a: "Same parent company, different lines: Dream Pairs is general footwear, Bruno Marc is men's dress/casual, Nortiv 8 is outdoor and work boots, AllSwifit is athleisure. Codes are often brand-specific.",
+      },
+      {
+        q: "How often do Dream Pairs codes change?",
+        a: "Sitewide codes run continuously and rotate periodically — there's effectively never a reason to pay the listed price.",
+      },
+    ],
+  },
+
+  andaseat: {
+    slug: "andaseat",
+    name: "AndaSeat",
+    retailers: ["andaseat"],
+    network: "cj",
+    programStatus: "joined",
+    category: "Gaming Furniture",
+    tagline: "Gaming chairs and standing desks — flat-dollar codes that favor bigger carts.",
+    about: [
+      "AndaSeat sells gaming chairs, ergonomic office chairs, and standing desks — mid-to-premium seating priced in the $250-600 range. The promo pattern here favors flat-dollar codes over percentages: $30-off-$250 thresholds run constantly, which works out to roughly 10-12% on typical chair purchases and more on the standing-desk line.",
+      "Because the codes are threshold-based, order size changes the math. A chair that just clears the $250 line gets the full benefit of the flat discount; smaller accessory-only orders may see better treatment under percentage-off event codes when those run. Premium series (Xtreme, Phantom, Kaiser) cycle through featured-product promos with dedicated codes.",
+      "The competitive set is Secretlab, DXRacer, and the usual Amazon white-label chairs. AndaSeat's pricing with the standing codes applied typically undercuts Secretlab on equivalent features — worth comparing spec-for-spec (weight capacity, lumbar system, warranty years) rather than by model name alone.",
+    ],
+    tips: [
+      "Flat $30-off codes are effectively ~12% on a $250 chair — they favor carts that just clear the threshold.",
+      "Standing-desk bundles get their own codes — don't apply a chair code to a desk order without comparing.",
+      "Premium series (Xtreme, Phantom) rotate through featured promos — waiting a few days can change the discount.",
+      "Compare warranty years across brands — the difference between 2-year and 5-year coverage is real money on a daily-use chair.",
+    ],
+    faqs: [
+      {
+        q: "Is AndaSeat as good as Secretlab?",
+        a: "Comparable spec-for-spec in the mid-range, typically cheaper after codes. Secretlab has the longer brand track record; AndaSeat's warranty and feature set per dollar is competitive.",
+      },
+      {
+        q: "Do AndaSeat codes stack?",
+        a: "No — one code per order. Compare the flat-threshold code against any active percentage event code and use whichever nets more on your cart size.",
+      },
+      {
+        q: "What size AndaSeat should I buy?",
+        a: "Check the weight/height rating per series — Kaiser and Xtreme lines cover larger frames. Buying under-rated for your size is the most common regret in this category.",
+      },
+    ],
+  },
+
+  h10_hotels: {
+    slug: "h10-hotels",
+    name: "H10 Hotels",
+    retailers: ["h10_hotels"],
+    network: "rakuten",
+    programStatus: "joined",
+    category: "Travel",
+    tagline: "Spanish hotel chain — direct-booking promos beat the aggregators when they run.",
+    about: [
+      "H10 Hotels is a Spanish chain with properties across Spain, the Caribbean, and major European cities — beach resorts and urban hotels mostly in the three-to-five-star range. Booking direct is where the deals live: H10 runs direct-booking promo codes, member rates through its free Club H10 program, and seasonal offers that don't always propagate to the aggregator sites.",
+      "The comparison that matters is direct-rate vs. OTA rate for the same room. H10's direct promos frequently undercut Booking/Expedia pricing on identical rooms — and Club H10 membership (free) adds a discount layer plus perks like welcome amenities. During seasonal campaigns the direct channel wins consistently enough to make checking it a default step.",
+      "For US-based deal hunters, H10 is most relevant for Caribbean properties (Riviera Maya, Punta Cana, Jamaica) where its all-inclusive resorts price below the name-brand competition. Package rates bundled with promo codes can land meaningfully under the per-night rate the OTAs display.",
+    ],
+    tips: [
+      "Join Club H10 (free) before booking — member rates apply on top of public promos.",
+      "Compare the direct rate against the OTA rate for the same room and dates — H10 direct promos regularly undercut the aggregators.",
+      "Caribbean all-inclusives are the strongest value in the portfolio — check package rates, not just nightly.",
+      "Promo codes apply at booking on h10hotels.com — codes and Club discounts can coexist.",
+    ],
+    faqs: [
+      {
+        q: "Is it cheaper to book H10 direct?",
+        a: "Often yes — H10's direct-booking promos and Club member rates frequently beat the same room on Booking or Expedia. Always compare both before committing.",
+      },
+      {
+        q: "What is Club H10?",
+        a: "H10's free loyalty program — instant member rates, booking discounts, and on-property perks. No stay requirement to join, so it works on your first booking.",
+      },
+      {
+        q: "Where are H10's all-inclusive resorts?",
+        a: "Riviera Maya, Punta Cana, and Jamaica — the chain's Caribbean portfolio. Package and promo pricing there is typically the deepest value.",
+      },
+    ],
+  },
+
+  new_balance: {
+    slug: "new-balance",
+    name: "New Balance",
+    retailers: ["new_balance"],
+    network: "impact",
+    programStatus: "joinable",
+    category: "Footwear",
+    tagline: "Premium athletic shoes — the outlet does the discounting so the main line doesn't have to.",
+    about: [
+      "New Balance rarely discounts its hero lines on the main site — the 990s, Fresh Foam X flagships, and Made in USA/UK models hold price. The real markdown channel is Joe's New Balance Outlet, the brand's own clearance arm, which runs daily deals and rotating 30-50% cuts on prior-season styles, plus kids' and apparel clearance that mainstream retail never matches.",
+      "On the main site, savings come from three places: seasonal events (end-of-season, Black Friday, semi-annual sales that take 25-40% off select styles), the NB Rewards program (free — points on purchases plus member-only offers), and standing discounts for verified students and military. Free-shipping thresholds are worth hitting rather than paying freight on a single pair.",
+      "The lineup worth understanding: current-season flagships almost never see real discounts, but prior-generation models drop hard when successors launch — a last-gen 1080 or 880 at 40% off is most of the shoe at half the price. Widths are NB's differentiator — the same model in 2E/4E is the reason to buy direct rather than third-party.",
+    ],
+    tips: [
+      "Joe's New Balance Outlet is the brand's own clearance channel — deeper cuts than the main site ever runs.",
+      "Prior-generation flagships drop when successors launch — last-gen at 40% off beats current-gen marginal gains.",
+      "Verified students and military get standing discounts — verify once and it applies at checkout.",
+      "Widths (2E/4E) are the reason to buy direct — third-party retailers carry medium widths only.",
+    ],
+    faqs: [
+      {
+        q: "Does New Balance have sales?",
+        a: "Yes — seasonal events take 25-40% off select styles, but the everyday markdown channel is Joe's New Balance Outlet, the brand's clearance site with daily rotating deals.",
+      },
+      {
+        q: "Does New Balance offer a student or military discount?",
+        a: "Yes — verified students and military members get standing discounts through the brand's verification program; enroll once and it applies at checkout.",
+      },
+      {
+        q: "When do New Balance shoes go on clearance?",
+        a: "When successor models launch — prior-generation flagship lines get marked down on the main site and pushed to the outlet, typically in the 30-50% range.",
+      },
+    ],
+  },
+
+  dicks: {
+    slug: "dicks",
+    name: "Dick's Sporting Goods",
+    retailers: ["dicks", "dick's"],
+    network: "impact",
+    programStatus: "joinable",
+    category: "Sporting Goods",
+    tagline: "Weekly ads, deep clearance, and a price-match policy most shoppers never invoke.",
+    about: [
+      "Dick's Sporting Goods runs one of the more predictable deal cycles in retail: a weekly ad with category-wide promos, an aggressive clearance section that clears seasonal inventory hard, and tent-pole events (semi-annual clearance, Black Friday, back-to-school) where the deepest cuts land. ScoreCard — the free rewards program — earns points per dollar and periodically issues $10-style rewards on qualifying purchases.",
+      "The underused lever is the Best Price Guarantee: Dick's price-matches identical items against a list of named competitors at checkout. On big-ticket items — treadmills, golf clubs, kayaks — a competitor's lower advertised price can be matched in-cart or in-store, which beats waiting for Dick's own sale cycle. Exclusions apply (marketplace sellers, clearance), so it's worth checking eligibility on the product page.",
+      "Clearance deserves separate attention: Dick's marks seasonal categories down steeply at season-end — winter gear in February, summer/patio in August, team sports equipment after seasons close. Fan apparel and licensed gear see the fastest markdowns because inventory is season-bound; curbside pickup often works on clearance where shipping doesn't.",
+    ],
+    tips: [
+      "Invoke the Best Price Guarantee on big-ticket items — a competitor's advertised price gets matched at checkout.",
+      "ScoreCard is free and stacks with sale prices — join before buying, not after.",
+      "Season-end clearance hits 50-70% — winter gear in Feb, summer gear in Aug, sports equipment post-season.",
+      "Weekly ad promos are category-wide — check which categories are featured before paying full price elsewhere.",
+    ],
+    faqs: [
+      {
+        q: "Does Dick's price match?",
+        a: "Yes — the Best Price Guarantee matches identical items from a published list of competitors, excluding marketplace sellers and clearance. Ask at checkout or apply in-cart where eligible.",
+      },
+      {
+        q: "Is ScoreCard free?",
+        a: "Yes — free to join, earns points per dollar that convert to rewards, and members get periodic bonus-point events and member-only offers.",
+      },
+      {
+        q: "When is Dick's clearance deepest?",
+        a: "Season boundaries — winter sports gear in late February, summer/patio in August, and licensed team gear after seasons end. The semi-annual clearance events are the biggest single markdowns.",
+      },
+    ],
+  },
+
+  ulta: {
+    slug: "ulta",
+    name: "Ulta Beauty",
+    retailers: ["ulta"],
+    network: "impact",
+    programStatus: "joinable",
+    category: "Beauty",
+    tagline: "Points economics and twice-a-year sale events — the promo code is not the game here.",
+    about: [
+      "Ulta Beauty's savings system is rewards-driven rather than code-driven. The famous $3.50-off-$15 coupon applies to non-prestige brands and runs almost constantly — but prestige cosmetics and fragrance are excluded from nearly every percent-off promo. The real money is in Ultamate Rewards: free points-per-dollar that convert to dollars-off at a sliding rate, with bonus-point multipliers on specific brands and categories every week.",
+      "The two events that matter are 21 Days of Beauty (runs twice a year — spring and fall — with rotating daily deals at up to 50% off genuine prestige products) and the Gorgeous Hair / skincare events that follow a similar daily-deal format. These are the rare windows where prestige brands discount at all — the daily rotation rewards checking the calendar and buying on the right day.",
+      "Gift-with-purchase offers are the third layer: brand-funded gift sets attach automatically at qualifying spend thresholds and regularly exceed $20-40 in value. Between GWP value, rewards points, and the standing non-prestige coupon, the effective discount on a well-timed Ulta order is larger than any single code suggests.",
+    ],
+    tips: [
+      "The $3.50-off-$15 coupon excludes prestige — check the eligibility list before planning around it.",
+      "21 Days of Beauty (spring + fall) is the only reliable 50%-off window on prestige — buy on the specific day your brand rotates through.",
+      "Stack the layers: weekly brand point-multipliers + GWP threshold + rewards redemption on one order.",
+      "Points convert to dollars at a better rate at higher tiers — redeem 2,000+ at once rather than 100s at a time.",
+    ],
+    faqs: [
+      {
+        q: "Do Ulta coupons work on prestige brands?",
+        a: "Almost never — the standing coupon and most percent-off promos exclude prestige cosmetics and fragrance. Prestige discounts come through the 21 Days of Beauty daily events and GWP offers instead.",
+      },
+      {
+        q: "When is Ulta's 21 Days of Beauty?",
+        a: "Twice yearly — typically March/April and September. Each day features different products at up to 50% off; the calendar publishes in advance.",
+      },
+      {
+        q: "Is Ultamate Rewards free?",
+        a: "Yes — free to join. Points convert to dollars-off, and redemption value improves at higher point tiers, so hoarding points beats small redemptions.",
+      },
+    ],
+  },
+
+  basspro: {
+    slug: "basspro",
+    name: "Bass Pro Shops",
+    retailers: ["basspro", "bass_pro", "cabelas"],
+    network: "impact",
+    programStatus: "joinable",
+    category: "Outdoor",
+    tagline: "Bargain Cave clearance and season-classic events — the outdoor giant's two discount channels.",
+    about: [
+      "Bass Pro Shops (which includes Cabela's after the merger) discounts through two distinct channels. The Bargain Cave — the clearance section online and in-store — carries rotating markdowns on apparel, footwear, tackle, and seasonal gear, refreshed constantly and deepest at season transitions. The second channel is the named event calendar: the Spring Fishing Classic, Fall Hunting Classic, and holiday sales are recurring promotions where category-wide deals run for weeks.",
+      "The CLUB card is the rewards layer — free to join, earns points on purchases, and members get periodic exclusive offers. Bass Pro also runs a standing discount program for military, veterans, and first responders — verify eligibility once and the discount applies going forward. Price matching against identical items at named competitors is honored, which matters most on firearms, optics, and electronics where pricing is comparable across retailers.",
+      "Where the real value hides: ammo and consumables promos (bulk-buy pricing events), prior-year model markdowns on big-ticket items like fish finders and trolling motors when new lines ship, and the end-of-season apparel clearance where quality workwear and outerwear lands at 40-60% off.",
+    ],
+    tips: [
+      "The Bargain Cave is the permanent clearance channel — check it before the main catalog, especially at season transitions.",
+      "Named classics (Spring Fishing, Fall Hunting) are when category-wide deals stack — timing a big purchase to the event beats random timing.",
+      "Military/veteran/first-responder discount is standing — verify once, applies every order.",
+      "Prior-year fish finder and trolling-motor models drop hard when new lines release — the tech delta is usually small.",
+    ],
+    faqs: [
+      {
+        q: "Does Bass Pro have sales?",
+        a: "Yes — through the Bargain Cave clearance section year-round, plus recurring named events (Spring Fishing Classic, Fall Hunting Classic, holiday sales) with category-wide promos.",
+      },
+      {
+        q: "Does Bass Pro offer a military discount?",
+        a: "Yes — a standing discount program for military, veterans, and first responders. Verify eligibility once and it applies to future orders.",
+      },
+      {
+        q: "Is Bass Pro and Cabela's the same company?",
+        a: "Yes — Bass Pro acquired Cabela's in 2017. The catalogs, rewards, and clearance channels are effectively shared; checking both storefronts for the same item is worth it.",
+      },
+    ],
+  },
+
+  temu: {
+    slug: "temu",
+    name: "Temu",
+    retailers: ["temu"],
+    network: "own",
+    programStatus: "joinable",
+    category: "Marketplace",
+    tagline: "The everything-cheap marketplace — the coupon layer is where the real math is.",
+    about: [
+      "Temu's prices look like deals by default — the marketplace model sources factory-direct goods at prices that make Amazon look expensive. The actual savings mechanics sit on top of the base price: rotating coupon bundles for new and returning users, category flash sales, free-shipping thresholds, and a price-adjustment window if an item drops shortly after you buy.",
+      "The structure rewards patience over impulse. Coupon offers are personalized and time-boxed — opening the app or site frequently surfaces different bundle offers, and cart items left sitting often trigger targeted discounts. The flash-sale and clearance sections cycle fast, and the deepest absolute prices tend to be on unbranded goods in categories where brand premium doesn't exist anyway — cables, organizers, kitchen tools, craft supplies.",
+      "The honest caveats: unbranded goods vary in quality (reviews and photo reviews are the filter), shipping is slower than domestic retail (typically 6-12 days), and clothing sizing runs inconsistent between sellers. For categories where a brand name adds nothing, Temu's floor pricing plus coupon layer is the cheapest legitimate option running.",
+    ],
+    tips: [
+      "Let items sit in your cart — targeted coupons for abandoned carts are a documented pattern.",
+      "Sort by review count and read photo reviews — quality variance is the real cost on unbranded goods.",
+      "Check the price-adjustment window — if your item drops shortly after purchase, claim the difference.",
+      "Coupon bundles split across orders — read whether the discount applies to this order or future ones.",
+    ],
+    faqs: [
+      {
+        q: "Is Temu legit?",
+        a: "Yes — it's a real marketplace (a PDD Holdings company) with buyer-protection policies. The genuine caveats are quality variance on unbranded goods and slower shipping than domestic retailers.",
+      },
+      {
+        q: "Why is Temu so cheap?",
+        a: "Factory-direct sourcing removes the middlemen — most goods ship from manufacturers at prices close to wholesale. The coupon and flash-sale layers discount on top of that base.",
+      },
+      {
+        q: "Does Temu do price adjustments?",
+        a: "Yes — if an item's price drops within a window after purchase, the difference can be claimed back through the order page.",
+      },
+    ],
+  },
+
+  underarmour: {
+    slug: "underarmour",
+    name: "Under Armour",
+    retailers: ["underarmour", "under_armour"],
+    network: "awin",
+    programStatus: "joinable",
+    category: "Athletic Apparel",
+    tagline: "The Outlet section plus a standing 20% for students, military, and first responders.",
+    about: [
+      "Under Armour's discount structure has two reliable pillars. The UA Outlet section runs permanently with rotating markdowns — apparel, footwear, and gear at 30-50% off, refreshed weekly and deepest on prior-season colors and sizes. On top of that, UA maintains one of the more generous standing discounts in athletic retail: verified military members, first responders, teachers, and students get a consistent percentage off every order.",
+      "Semi-annual events are the third layer — the End-of-Season sales and holiday events take an extra percentage off already-discounted outlet items, which is where 60-70% total markdowns appear. UA's promo codes, when they run, typically exclude new releases and often exclude outlet items too — the standing discount and outlet prices are the dependable plays.",
+      "Worth knowing: UA's sizing runs athletic-cut (fitted), outlet stock on popular sizes moves fast, and the brand's higher-tech lines (HOVR footwear, ColdGear/RUSH apparel) see proportionally better markdowns than basics because they start from a higher list price.",
+    ],
+    tips: [
+      "The Outlet section is permanent — never buy last-season's styles at mainline price.",
+      "Military, first responders, teachers, and students get a standing discount — verify once via the ID program and it applies every order.",
+      "Semi-annual extra-off-outlet events are where 60-70% total markdowns happen — the deepest real prices UA offers.",
+      "Popular sizes in the Outlet move fast — if your size is there at a real markdown, it won't be next week.",
+    ],
+    faqs: [
+      {
+        q: "Does Under Armour have a military or student discount?",
+        a: "Yes — a standing discount for verified military, first responders, teachers, and students. Verify once through the ID verification program and it applies to every order.",
+      },
+      {
+        q: "What's the UA Outlet?",
+        a: "Under Armour's permanent clearance section — prior-season apparel, footwear, and gear at 30-50% off, with extra-percentage-off events on top during semi-annual sales.",
+      },
+      {
+        q: "Do Under Armour promo codes work on Outlet items?",
+        a: "Usually not — most codes exclude outlet and new-release items. The reliable stack is outlet price plus the standing eligibility discount.",
+      },
+    ],
+  },
+
+  chewy: {
+    slug: "chewy",
+    name: "Chewy",
+    retailers: ["chewy"],
+    network: "cj",
+    programStatus: "joinable",
+    category: "Pet Supplies",
+    tagline: "Autoship is the discount — 35% off the first order, then set-and-forget savings.",
+    about: [
+      "Chewy's pricing is built around Autoship: first-time Autoship orders take a substantial discount (typically 35% off, capped at a per-order maximum), then recurring deliveries earn a smaller ongoing discount — usually 5-10% depending on brand participation. For anything a pet consumes on a schedule — food, litter, treats — Autoship isn't optional, it's the base price math.",
+      "Beyond Autoship, the deal surface is Chewy's Today's Deals page (daily rotating markdowns across food, toys, and supplies), brand-week promos where specific brands discount site-wide, and pharmacy coupons that take meaningful percentages off prescription meds — a category where Chewy's pricing regularly beats vet-office dispensing.",
+      "The comparison that matters is delivered-price-per-unit against Amazon and the grocery channel. Chewy wins most often on the heavy consumables where shipping cost is baked in — 40lb bags of food and litter ship free over the threshold, which is where marketplace resellers can't compete on landed price.",
+    ],
+    tips: [
+      "Autoship's first-order discount is the biggest single saving — use it on the largest qualifying order, not a test purchase.",
+      "Autoship is fully controllable — adjust, skip, or cancel anytime, so the recurring discount doesn't require commitment.",
+      "Today's Deals rotates daily — check it before routine orders for opportunistic stock-ups.",
+      "Pharmacy coupons on prescription meds regularly beat vet-office pricing — compare the delivered price.",
+    ],
+    faqs: [
+      {
+        q: "How does Chewy Autoship work?",
+        a: "Schedule recurring deliveries of consumables and get a discount — typically 35% off the first order then a smaller ongoing discount. Fully adjustable: change frequency, skip, or cancel anytime.",
+      },
+      {
+        q: "Is Chewy cheaper than Amazon for pet supplies?",
+        a: "Usually on heavy consumables — Autoship discounts plus free shipping over the threshold make delivered price-per-unit on food and litter hard to beat. Compare unit prices on toys and accessories.",
+      },
+      {
+        q: "Does Chewy have sales?",
+        a: "Yes — the Today's Deals page rotates daily markdowns, brand-week promos discount specific lines, and pharmacy coupons take percentages off prescriptions.",
+      },
+    ],
+  },
+
+  gamestop: {
+    slug: "gamestop",
+    name: "GameStop",
+    retailers: ["gamestop"],
+    network: "impact",
+    programStatus: "joinable",
+    category: "Video Games",
+    tagline: "Pre-owned math and Pro rewards — the deal surface most people see is the wrong one.",
+    about: [
+      "GameStop's real deal channel isn't the new-game shelf — it's the pre-owned catalog and the recurring promotions built around it. Buy-2-get-1-free events on pre-owned games run regularly and represent the deepest effective discount in gaming retail; combined with PowerUp Rewards Pro ($25/year — monthly $5 reward certificate plus extra trade credit), the per-game math on the pre-owned section routinely beats every digital storefront on physical releases.",
+      "The Pro membership math is worth doing before dismissing it: $5/month in reward certificates is $60/year against the $25 membership fee, before counting the trade-in bonus and Pro-day exclusive pricing. It's a subscription that pays for itself if you buy even occasionally — the catch is that the certificates expire monthly, so it rewards regular shoppers and punishes set-and-forget members.",
+      "Clearance is the third channel: collectibles, apparel, and accessories clear steeply at season end, and retro/collectible pricing on the site sometimes undercuts the secondary market on restocks. New-game deals follow publisher-driven promos — the same sale hits everywhere at once, so GameStop's edge is the Pro-certificate stack on top of the shared sale price.",
+    ],
+    tips: [
+      "B2G1-free pre-owned events are the deepest game discount available — wait for them on multi-game purchases.",
+      "Pro pays for itself in certificates alone ($60/yr vs $25) — but they expire monthly, so it only rewards regular use.",
+      "Stack Pro certificates on top of shared publisher sales — the edge is the certificate, not the sale.",
+      "Collectibles and apparel clearance hits steep markdowns at season end — good gift-hunting ground.",
+    ],
+    faqs: [
+      {
+        q: "Is GameStop Pro worth it?",
+        a: "If you buy monthly, yes — $5/month in certificates ($60/year) against a $25 fee, plus trade-in bonuses and Pro-day pricing. The certificates expire monthly, so occasional buyers get less value.",
+      },
+      {
+        q: "When does GameStop run buy-2-get-1 free?",
+        a: "Regularly on pre-owned games — the event recurs multiple times per year and is the single deepest effective discount on physical games.",
+      },
+      {
+        q: "Are GameStop's new-game prices competitive?",
+        a: "New-game discounts are publisher-driven — the same sale hits all retailers simultaneously. GameStop's edge is stacking Pro certificates and trade credit on top of the shared sale price.",
+      },
+    ],
+  },
+
 };
 
-/** All mapped slugs — for sitemap + index generation. */
-export const MERCHANT_SLUGS = Object.keys(MERCHANTS);
+export const MERCHANT_SLUGS = Object.values(MERCHANTS).map((m) => m.slug);
 
 export function getMerchant(slug: string): Merchant | undefined {
-  return MERCHANTS[slug];
+  return Object.values(MERCHANTS).find((m) => m.slug === slug);
 }

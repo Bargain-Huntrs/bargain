@@ -1298,7 +1298,7 @@ export const MERCHANTS: Record<string, Merchant> = {
     name: "OnePlus",
     retailers: ["oneplus_fr"],
     network: "impact",
-    programStatus: "joinable",
+    programStatus: "joined",
     category: "Smartphones",
     tagline: "Flagship specs at mid-range prices — the discount cadence is the whole game.",
     about: [

@@ -181,21 +181,29 @@ export async function fetchDeal(id: string, token?: string | null): Promise<Deal
  * affiliate tag attached; the click is logged server-side. Anonymous variant
  * works signed out (that's what the homepage uses).
  */
+function withMobileClickUtm(url: string): string {
+  if (!url || url.includes('utm_source=')) return url;
+  const sep = url.includes('?') ? '&' : '?';
+  return `${url}${sep}utm_source=bargainhuntrs&utm_medium=mobile_app&utm_campaign=deal_click`;
+}
+
 export async function trackClick(
-  deal: Pick<Deal, 'id' | 'buy_url' | 'retailer' | 'asin'>,
+  deal: Pick<Deal, 'id' | 'buy_url' | 'retailer' | 'asin' | 'title'>,
   token?: string | null,
 ): Promise<string> {
   const path = token ? '/api/v1/affiliate/click' : '/api/v1/affiliate/click/public';
+  const clickUrl = withMobileClickUtm(deal.buy_url || '');
   const res = await api<{ affiliate_url: string }>(path, {
     token: token ?? undefined,
     body: {
-      url: deal.buy_url || '',
+      url: clickUrl,
       retailer: deal.retailer || '',
       asin: deal.asin || '',
       deal_id: deal.id,
+      title: deal.title || '',
     },
   });
-  return res.affiliate_url || deal.buy_url || '';
+  return res.affiliate_url || clickUrl;
 }
 
 // ---- watchlist (authed) ----------------------------------------------------

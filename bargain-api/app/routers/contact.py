@@ -1,10 +1,16 @@
 """Contact form endpoint — emails submissions to the team inbox."""
 import html
 import logging
+from typing import Optional
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, EmailStr, field_validator
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+from fastapi import Depends
 
+from app.core.rate_limit import rate_limit_or_429, request_ip
+from app.db.session import get_db
 from app.services.email_service import _send_email
 
 logger = logging.getLogger(__name__)
@@ -66,3 +72,119 @@ async def submit_contact(body: ContactRequest):
     if not sent:
         logger.warning(f"Contact form email not delivered (no RESEND key or send failure) — from {body.email}, topic {body.topic}")
     return ContactResponse(success=True, message="Your message has been sent.")
+
+
+# --- Homepage feedback form -------------------------------------------------
+#
+# Owner directive: every project homepage carries a feedback form; submissions
+# arrive by email at the project gmail. Name/email are optional so a drive-by
+# visitor can still report a missed deal. Honeypot field ("website") — real
+# users never see it, bots fill it; we fake-accept those to waste their time
+# without sending mail.
+
+FEEDBACK_INBOX = "bargain4huntrs@gmail.com"
+
+_feedback_table_ensured = False
+
+
+def _ensure_feedback_table(db: Session) -> None:
+    """Lazy DDL — same self-healing pattern as newsletter/crm (prod runs no
+    migrations at boot)."""
+    global _feedback_table_ensured
+    if _feedback_table_ensured:
+        return
+    try:
+        db.execute(text(
+            """CREATE TABLE IF NOT EXISTS feedback_submissions (
+                id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                name VARCHAR(120),
+                email VARCHAR(255),
+                message TEXT NOT NULL,
+                ip VARCHAR(64),
+                created_at TIMESTAMP NOT NULL DEFAULT NOW()
+            )"""
+        ))
+        db.commit()
+    except Exception:
+        db.rollback()
+    _feedback_table_ensured = True
+
+
+class FeedbackRequest(BaseModel):
+    name: Optional[str] = None
+    email: Optional[str] = None
+    message: str
+    website: Optional[str] = None  # honeypot — must stay empty
+
+    @field_validator("message")
+    @classmethod
+    def message_valid(cls, v):
+        v = (v or "").strip()
+        if not v:
+            raise ValueError("Message cannot be empty")
+        if len(v) > 5000:
+            raise ValueError("Message too long (5000 chars max)")
+        return v
+
+    @field_validator("name")
+    @classmethod
+    def name_len(cls, v):
+        if v and len(v.strip()) > 120:
+            raise ValueError("Name too long")
+        return (v or "").strip() or None
+
+    @field_validator("email")
+    @classmethod
+    def email_valid(cls, v):
+        v = (v or "").strip()
+        if not v:
+            return None
+        if len(v) > 255 or "@" not in v:
+            raise ValueError("Invalid email")
+        return v
+
+
+class FeedbackResponse(BaseModel):
+    success: bool
+    message: str
+
+
+@router.post("/feedback", response_model=FeedbackResponse, status_code=status.HTTP_201_CREATED)
+async def submit_feedback(body: FeedbackRequest, request: Request, db: Session = Depends(get_db)):
+    """Homepage feedback — persists the submission and emails it to the project inbox."""
+    if body.website:
+        # honeypot tripped — pretend it worked, send nothing
+        return FeedbackResponse(success=True, message="Thanks for your feedback!")
+    rate_limit_or_429("feedback-form", request_ip(request))
+
+    ip = request_ip(request)
+    try:
+        _ensure_feedback_table(db)
+        db.execute(
+            text(
+                "INSERT INTO feedback_submissions (name, email, message, ip) "
+                "VALUES (:name, :email, :message, :ip)"
+            ),
+            {"name": body.name, "email": body.email, "message": body.message, "ip": ip},
+        )
+        db.commit()
+    except Exception as e:
+        db.rollback()
+        logger.warning(f"feedback persist failed (email still attempted): {e}")
+
+    esc = html.escape
+    html_body = f"""
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+        <h2 style="margin-bottom: 4px;">Homepage feedback — BargainHuntrs</h2>
+        <table style="border-collapse: collapse; margin: 16px 0;">
+            <tr><td style="padding: 4px 12px 4px 0; color: #666;">Name</td><td><strong>{esc(body.name or '—')}</strong></td></tr>
+            <tr><td style="padding: 4px 12px 4px 0; color: #666;">Email</td><td>{esc(body.email or '—')}</td></tr>
+        </table>
+        <div style="background: #f4f4f5; border-radius: 8px; padding: 16px; white-space: pre-wrap;">{esc(body.message)}</div>
+    </div>
+    """
+    subject = f"[Bargain Feedback] {body.message[:40]}"
+    sent = _send_email(FEEDBACK_INBOX, subject, html_body)
+    if not sent:
+        logger.warning(f"Feedback email not delivered (no RESEND key or send failure) — message: {body.message[:80]}")
+    return FeedbackResponse(success=True, message="Thanks for your feedback!")

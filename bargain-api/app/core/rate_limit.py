@@ -37,6 +37,7 @@ _RATE_LIMITS: dict[str, tuple[int, int]] = {
     "forgot-password": (5, 3600),
     "newsletter-subscribe": (5, 3600),
     "waitlist-join": (5, 3600),
+    "feedback-form": (5, 3600),
 }
 
 

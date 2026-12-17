@@ -13,13 +13,13 @@ const NAV_GROUPS: NavGroup[] = [
     href: "/deals",
     children: [
       { href: "/deals/today", label: "Today's Deals", desc: "Fresh finds from today's scan" },
-      { href: "/deals/best", label: "Best Deals", desc: "Highest profit spread right now" },
+      { href: "/deals/best", label: "Best Deals", desc: "Largest tracked savings right now" },
       { href: "/deals/trending", label: "Trending", desc: "What hunters are watching" },
       { href: "/deals/clearance", label: "Clearance", desc: "Deep-cut clearance finds" },
       { href: "/deals/calendar", label: "Deal Calendar", desc: "Best times to buy by category" },
       { href: "/deals/amazon-deals", label: "Amazon Deals", desc: "Amazon arbitrage picks" },
       { href: "/deals/walmart-deals", label: "Walmart Deals", desc: "Walmart arbitrage picks" },
-      { href: "/retailers", label: "All Retailers", desc: "500+ stores we scan" },
+      { href: "/retailers", label: "All Retailers", desc: "Retailers and deal sources" },
     ],
   },
   {
@@ -29,7 +29,7 @@ const NAV_GROUPS: NavGroup[] = [
       { href: "/categories", label: "All Categories", desc: "Every deal vertical in one place" },
       { href: "/auctions", label: "Gov. Auctions", desc: "Federal surplus — vehicles, equipment" },
       { href: "/real-estate/deals", label: "Real Estate", desc: "Distressed & below-market listings" },
-      { href: "/coupons", label: "Coupons", desc: "Verified promo codes" },
+      { href: "/coupons", label: "Coupons", desc: "Promo codes" },
     ],
   },
   {
@@ -198,12 +198,20 @@ export default function Header() {
               </button>
             </>
           ) : (
-            <Link
-              href="/signup"
-              className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-zinc-800 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-200"
-            >
-              Get started
-            </Link>
+            <>
+              <Link
+                href="/login"
+                className="rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-900"
+              >
+                Log in
+              </Link>
+              <Link
+                href="/signup"
+                className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-zinc-800 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-200"
+              >
+                Get started
+              </Link>
+            </>
           )}
         </div>
 
@@ -283,13 +291,22 @@ export default function Header() {
                 </button>
               </>
             ) : (
-              <Link
-                href="/signup"
-                onClick={() => setMenuOpen(false)}
-                className="block rounded-xl bg-zinc-900 px-4 py-2.5 text-center text-sm font-semibold text-white dark:bg-zinc-50 dark:text-zinc-900"
-              >
-                Get started free
-              </Link>
+              <>
+                <Link
+                  href="/login"
+                  onClick={() => setMenuOpen(false)}
+                  className="block rounded-xl border border-zinc-200 px-4 py-2.5 text-center text-sm font-medium text-zinc-700 dark:border-zinc-800 dark:text-zinc-300"
+                >
+                  Log in
+                </Link>
+                <Link
+                  href="/signup"
+                  onClick={() => setMenuOpen(false)}
+                  className="block rounded-xl bg-zinc-900 px-4 py-2.5 text-center text-sm font-semibold text-white dark:bg-zinc-50 dark:text-zinc-900"
+                >
+                  Get started free
+                </Link>
+              </>
             )}
           </div>
         </div>

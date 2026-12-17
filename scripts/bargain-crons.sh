@@ -18,7 +18,7 @@
 
 set -uo pipefail
 JOB="$1"
-CLONE=/Users/obdulreid/bargain-deploy
+CLONE=/Volumes/Os_Sites/deploy-clones/bargain-deploy
 ENV="$CLONE/tools/social/.env"
 ENV_CACHE="$CLONE/.social-env.cache"
 LOG=/tmp/bargain-crons.log

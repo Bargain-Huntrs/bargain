@@ -1818,6 +1818,531 @@ export const MERCHANTS: Record<string, Merchant> = {
     ],
   },
 
+  harbor_freight: {
+    slug: "harbor-freight",
+    name: "Harbor Freight",
+    retailers: ["harbor_freight"],
+    network: "impact",
+    programStatus: "joinable",
+    category: "Tools",
+    tagline: "The coupon is the price — nobody pays sticker at Harbor Freight.",
+    about: [
+      "Harbor Freight's entire pricing model is built on coupons: the famous 20%-off-single-item coupon is perpetually available, and the rotating category coupons (specific tool lines at set prices) are where the real deals live. The rule is simple — if you're paying list price at Harbor Freight, you're doing it wrong. The Inside Track Club membership adds a second layer: members-only coupon prices that are often meaningfully below the standard coupon price on the same item.",
+      "Product-line knowledge matters more at Harbor Freight than anywhere else: the house brands span disposable-grade (Pittsburgh hand tools are cheap and fine for occasional use) to genuinely competitive (Bauer and Hercules power tools aim at prosumer quality, Icon hand tools target the professional tier). The deal play differs by line — Icon rarely discounts while Pittsburgh and Chicago Electric coupon constantly. Parking Lot Sales and the clearance section stack additional markdowns on already-cheap items.",
+      "Free-with-purchase items are the third channel: flashlights, tarps, and screwdriver sets perpetually ride along as freebies with any purchase and a coupon. Warranty terms are the counterweight — the 90-day standard warranty is short, though hand tools carry lifetime replacement. For deal purposes: clip every coupon, know which brand tier you're buying, and time bigger purchases for Parking Lot Sales and holiday events when coupon prices drop below the everyday floor.",
+    ],
+    tips: [
+      "Never pay sticker — the 20% single-item coupon is always available; category coupons beat it on specific items.",
+      "Inside Track Club pays for itself on one mid-size purchase — members-only coupon prices undercut the standard ones.",
+      "Know the brand tiers: Pittsburgh = disposable, Bauer/Hercules = prosumer, Icon = pro-tier that rarely coupons.",
+      "Parking Lot Sales + clearance stack the deepest markdowns; grab the free-with-purchase item on every trip.",
+    ],
+    faqs: [
+      {
+        q: "Is the Harbor Freight 20% off coupon always available?",
+        a: "Yes — a single-item percentage coupon is perpetually in rotation (app, mailers, site). Category-specific coupons often beat it, so compare both on the item you're buying.",
+      },
+      {
+        q: "Is Inside Track Club worth it?",
+        a: "For anyone buying more than occasionally, yes — members-only coupon prices are often 10-20% below standard coupon prices on the same items, so it pays back on one mid-size purchase.",
+      },
+      {
+        q: "Are Harbor Freight tools good quality?",
+        a: "It depends on the line — Pittsburgh/Chicago Electric are disposable-tier; Bauer and Hercules compete at prosumer level; Icon targets professionals. Match the tier to the use; warranty terms differ by line.",
+      },
+    ],
+  },
+
+  tractor_supply: {
+    slug: "tractor-supply",
+    name: "Tractor Supply",
+    retailers: ["tractor_supply"],
+    network: "impact",
+    programStatus: "joinable",
+    category: "Farm & Ranch",
+    tagline: "Neighbor's Club points and the seasonal clearance rhythm.",
+    about: [
+      "Tractor Supply's deal architecture is quieter than most retailers — it doesn't run constant percentage-off promos, so the wins come from the Neighbor's Club rewards program, seasonal clearance timing, and the markdown cadence on big-ticket items like mowers, trailers, and power equipment. Neighbor's Club earns points per dollar with member-exclusive pricing on tagged items — the free membership is the entry requirement for real pricing.",
+      "Seasonal timing is the main play: heating and winter supplies clear in spring, cooling and fans clear in fall, and outdoor power equipment sees its real markdowns at season end and during tent/sale events. Pet and animal feed deals rotate through the flyer — recurring consumable purchases benefit from autoship-style repeat pricing and periodic brand promos. The price-match policy covers identical items at major competitors, useful on brands carried everywhere.",
+      "For big equipment — zero-turns, attachments, trailers — the display/floor model and open-box asks are real: store managers have markdown flexibility on units with cosmetic damage or discontinued models, something the website never shows. Delivery economics matter on heavy items; free-shipping thresholds and ship-to-store change the real comparison against farm-co-op and big-box competitors.",
+    ],
+    tips: [
+      "Neighbor's Club is the entry point — member pricing applies across tagged items, and points convert to rewards.",
+      "Seasonal clearance is the big win — winter items in spring, summer items in fall, power equipment at season end.",
+      "Ask about floor models and cosmetic-damage markdowns on big equipment — real discounts that never appear online.",
+      "Compare delivered price on heavy items — ship-to-store versus freight changes the math against competitors.",
+    ],
+    faqs: [
+      {
+        q: "Is Tractor Supply Neighbor's Club worth it?",
+        a: "Yes — it's free and unlocks member pricing plus points on every purchase. For recurring feed and supply purchases it adds up steadily.",
+      },
+      {
+        q: "When does Tractor Supply have sales?",
+        a: "Rather than constant promos, the real events are seasonal clearances and periodic sale events on power equipment — plus ongoing flyer deals on feed and consumables.",
+      },
+      {
+        q: "Does Tractor Supply price match?",
+        a: "Yes — identical items at major competitors, with standard exclusions. Useful for brands stocked everywhere like tools and pet food.",
+      },
+    ],
+  },
+
+  jcpenney: {
+    slug: "jcpenney",
+    name: "JCPenney",
+    retailers: ["jcpenney"],
+    network: "impact",
+    programStatus: "joinable",
+    category: "Department Store",
+    tagline: "Coupon-stacking department store math — the sale price is just the start.",
+    about: [
+      "JCPenney is one of the last true coupon-stackers: a typical purchase can combine a sitewide or category coupon, a rewards redemption, and a sale price — the 'real' price is routinely 40-60% under the inflated list. The perpetual-sale model means list prices are fiction, but the coupon layer is genuine: $10-off-$25-style coupons appear regularly and represent real additional discounts on already-marked-down merchandise.",
+      "JCPenney Rewards feeds the stack: points convert to reward certificates that apply on top of coupons and sales. The free-shipping threshold and frequent free-shipping-to-store option change the math on small orders. Clearance is where the deepest cuts live — JCPenney clearance events take additional percentages off already-red ticket prices, producing some of the cheapest legitimate brand-name apparel pricing in department retail.",
+      "Private-label lines (a.n.a, St. John's Bay, Worthington, Stafford) are where the everyday value sits — decent quality at promo prices that undercut comparable brands at Macy's and Kohl's. Sephora-inside-JCPenney follows Sephora's promo calendar rather than JCPenney's coupon rules — coupons generally exclude it. The Power of Ten-style doorbuster events remain the traffic drivers.",
+    ],
+    tips: [
+      "Stack everything: coupon + rewards certificate + sale price is the standard move — never buy at just the sale price.",
+      "$10-off-$25-type coupons are real money — threshold-shop your cart to hit them.",
+      "Clearance + additional-percentage-off events produce the cheapest brand-name apparel pricing in the category.",
+      "Sephora-in-JCP follows Sephora's promo rules, not JCP coupons — treat it as a separate store.",
+    ],
+    faqs: [
+      {
+        q: "Do JCPenney coupons stack?",
+        a: "Yes — coupons typically stack with sale prices and rewards certificates, which is how the deep effective discounts happen. Read per-coupon exclusions (Sephora, some brands, some categories).",
+      },
+      {
+        q: "Is JCPenney Rewards worth it?",
+        a: "Yes — free program, points convert to certificates that stack with coupons. For regular shoppers it's an additional discount layer on every order.",
+      },
+      {
+        q: "When is JCPenney cheapest?",
+        a: "Clearance events with additional-percentage-off markdowns, plus coupon-drop weekends — combine the two for the deepest pricing.",
+      },
+    ],
+  },
+
+  etsy: {
+    slug: "etsy",
+    name: "Etsy",
+    retailers: ["etsy"],
+    network: "awin",
+    programStatus: "joinable",
+    category: "Marketplace",
+    tagline: "No sitewide sales — the deal game is per-shop coupons and patience.",
+    about: [
+      "Etsy discounts work completely differently from normal retail: there's no sitewide sale calendar because every shop sets its own pricing. The real deal channels are per-shop sales (sellers run their own percentage-off events), favorited-item price-drop notifications (the single most useful deal tool on the platform — Etsy emails you when a favorited item goes on sale), and coupon codes individual shops send to past customers or abandon-cart shoppers.",
+      "The favoriting mechanic is the core strategy: favorite items you want but don't need immediately — sellers see aggregate favorites and frequently run sales to convert them, and Etsy's own emails surface price drops and 'items in your cart are on sale' notifications. Abandoned-cart discounts are real too: leaving an item in your cart for a day or two sometimes triggers a seller coupon.",
+      "Price discovery on Etsy means comparing across sellers — the same mass-produced item often lists at multiple shops at different prices (many 'handmade' items are the same wholesale goods). Reverse image searching suspicious listings reveals whether you're paying handmade prices for factory goods. Free-shipping thresholds vary per shop; bundling multiple items from one seller usually beats scattered single-item orders once shipping enters the math.",
+    ],
+    tips: [
+      "Favorite items you want — price-drop and sale notifications are Etsy's best built-in deal tool.",
+      "Leaving items in your cart can trigger seller coupons — patience literally discounts.",
+      "Compare across sellers for the same item — mass-produced goods sell at many shops at different prices.",
+      "Reverse-image-search 'handmade' listings that seem generic — don't pay artisan prices for factory goods.",
+    ],
+    faqs: [
+      {
+        q: "Does Etsy have sales?",
+        a: "No sitewide sales — individual shops run their own promotions. Etsy sends price-drop and sale notifications for favorited items, which is the most reliable way to catch discounts.",
+      },
+      {
+        q: "Do Etsy sellers send coupon codes?",
+        a: "Yes — many send coupons to past customers, shop followers, and abandoned carts. Favoriting and following shops surfaces their sale events too.",
+      },
+      {
+        q: "Are Etsy prices negotiable?",
+        a: "Sometimes — many sellers accept questions/offers via messages, especially on made-to-order or high-priced items. Polite direct asks work more often than people expect.",
+      },
+    ],
+  },
+
+  bjs: {
+    slug: "bjs",
+    name: "BJ's Wholesale",
+    retailers: ["bjs"],
+    network: "impact",
+    programStatus: "joinable",
+    category: "Warehouse Club",
+    tagline: "The coupon-clipping warehouse club — BJ's stacks where Costco doesn't.",
+    about: [
+      "BJ's differentiates itself from Costco and Sam's Club in one deal-relevant way: it accepts manufacturer coupons AND issues its own store coupons — and they stack on the same item. That's unique in warehouse retail: a BJ's store coupon plus a manufacturer coupon plus the already-low unit price produces effective discounts no other club matches. The coupon book and app are the operating system for BJ's deals — clip before every trip.",
+      "Membership math: the base membership runs cheaper than Costco's, and discounted membership promos appear regularly for new members (typically half-price or better first-year offers — never pay full price to join). The BJ's credit card adds percentage-back rewards that stack with coupon savings. Gas station pricing at BJ's locations is consistently among the cheapest in its markets — a quiet but real member benefit.",
+      "Private label is the other lever: Wellsley Farms and Berkley Jensen match the Kirkland play at similar or better prices, and they're the lines where stacked coupons appear most often. Same-day delivery and curbside pickup promotions rotate; for deal purposes, in-club prices plus coupons remain the floor — delivery adds convenience costs that usually outweigh the savings unless a promo offsets them.",
+    ],
+    tips: [
+      "Stack store + manufacturer coupons on the same item — unique among warehouse clubs and the core BJ's deal move.",
+      "Never pay full membership price — discounted new-member promos run constantly.",
+      "Wellsley Farms/Berkley Jensen private label = the Kirkland play, and where stacked coupons appear most.",
+      "BJ's gas pricing is consistently among the cheapest in-market — factor it into the membership value.",
+    ],
+    faqs: [
+      {
+        q: "Does BJ's accept manufacturer coupons?",
+        a: "Yes — uniquely among warehouse clubs, BJ's accepts manufacturer coupons AND stacks them with BJ's store coupons on the same item, producing the deepest per-unit prices in club retail.",
+      },
+      {
+        q: "Is BJ's cheaper than Costco?",
+        a: "On stacked-coupon items, often yes; on staple goods they're comparable. BJ's membership fees run lower and discounted join promos are constant. The gas pricing is competitive in both.",
+      },
+      {
+        q: "How do I get a cheap BJ's membership?",
+        a: "Never pay list — new-member promos offering half-off or better first-year pricing run almost continuously online.",
+      },
+    ],
+  },
+
+  walgreens: {
+    slug: "walgreens",
+    name: "Walgreens",
+    retailers: ["walgreens"],
+    network: "impact",
+    programStatus: "joinable",
+    category: "Pharmacy & Essentials",
+    tagline: "myWalgreens cash + register rewards — the classic drugstore game.",
+    about: [
+      "Walgreens deal mechanics revolve around myWalgreens cash rewards: rotating offers (earn Walgreens Cash on specific categories or basket sizes) stack with sale prices, manufacturer coupons, and paperless clipped coupons in the app. The classic drugstore stacking sequence — sale price, clipped coupon, manufacturer coupon, register-reward-style Walgreens Cash earned back — still works and produces items at or below free on good weeks.",
+      "The weekly ad rotates the earn/burn offers; the skilled play is pairing 'spend X earn Y' promos with items already on sale plus coupons. Photo deals deserve special mention: Walgreens photo promo codes (deep percentages off prints and gifts) rotate constantly and are among the best values in photo printing. Clearance tags (orange stickers) mark in-store markdowns that vary by location — scanning in the app verifies the local price.",
+      "Prescription economics matter for regulars: Walgreens' prescription savings options and insurance-versus-discount-card comparisons are worth checking per medication — the cash discount price sometimes beats the insurance copay. Same-day pickup avoids shipping costs entirely and pickup orders still earn rewards. The honest summary: this is a store where the sticker price is for people who don't clip — the real prices live behind the app.",
+    ],
+    tips: [
+      "Stack the classic sequence: sale price + app coupon + manufacturer coupon + Walgreens Cash earned — items regularly go near-free.",
+      "Photo promo codes are among the best deals in printing — check for current codes before any photo order.",
+      "Compare insurance copay versus cash discount price on prescriptions — cash sometimes wins.",
+      "Pick-up orders earn the same rewards and skip shipping entirely.",
+    ],
+    faqs: [
+      {
+        q: "How does myWalgreens cash work?",
+        a: "Rotating offers earn Walgreens Cash on eligible purchases (categories or spend thresholds), redeemable on future orders — it stacks with sale prices and coupons, which is how items go near-free.",
+      },
+      {
+        q: "Does Walgreens still do Register Rewards?",
+        a: "The mechanics live on through myWalgreens Cash offers and clipped app coupons — the stacking sequence (sale + coupon + earned rewards) still produces the classic drugstore deals.",
+      },
+      {
+        q: "Are Walgreens photo deals good?",
+        a: "Yes — rotating promo codes take deep percentages off prints, photo books, and gifts; check for a current code before ordering since one is almost always active.",
+      },
+    ],
+  },
+
+  cvs: {
+    slug: "cvs",
+    name: "CVS",
+    retailers: ["cvs"],
+    network: "impact",
+    programStatus: "joinable",
+    category: "Pharmacy & Essentials",
+    tagline: "ExtraBucks are the currency — the receipt coupon machine explained.",
+    about: [
+      "CVS runs the most sophisticated loyalty-economics system in drugstore retail: ExtraBucks rewards print on receipts and function as near-cash on future purchases. The deal engine is the weekly ad's 'buy X, earn Y ExtraBucks' offers — paired with manufacturer coupons and the personalized coupons the app and receipt printer generate (CRTs), skilled shoppers routinely extract products at 50-80% off or better. The famous long receipts aren't a joke — they're the deal system.",
+      "The app is mandatory infrastructure: clipped digital coupons, personalized weekly offers (often 'spend $20 get $5 ExtraBucks' tailored to your history), and the ExtraCare card tracking that feeds them. ExtraCare Plus membership adds a monthly reward and free shipping/delivery perks — worth it for regular CVS shoppers, skip it for occasional ones. Stacking rules are generous: manufacturer coupon + store coupon + ExtraBucks earned + ExtraBucks redeemed can all apply to one transaction.",
+      "Beauty products are the sleeper category — beauty rewards programs inside CVS add another earning layer on top of ExtraBucks. Clearance tags in-store mark markdowns that still earn and accept ExtraBucks. For prescriptions: the CVS savings programs and comparison between insurance copay and discount-card cash prices are worth running per medication.",
+    ],
+    tips: [
+      "ExtraBucks are near-cash — build transactions around weekly 'buy X earn Y' offers plus coupons.",
+      "The app is required — clipped coupons + personalized weekly offers + CRTs all feed the stack.",
+      "Manufacturer + store coupon + ExtraBucks earned + ExtraBucks spent can hit one transaction simultaneously.",
+      "Beauty purchases earn an extra rewards layer — route cosmetics spending through CVS when the offers align.",
+    ],
+    faqs: [
+      {
+        q: "How do CVS ExtraBucks work?",
+        a: "Weekly ad offers award ExtraBucks rewards on qualifying purchases, printed on receipts and redeemable like cash on future transactions — combined with manufacturer and store coupons, items routinely hit 50-80% off.",
+      },
+      {
+        q: "Is ExtraCare Plus worth it?",
+        a: "For regular CVS shoppers, yes — the monthly reward plus shipping/delivery perks pay back quickly. Occasional shoppers should stick with the free tier.",
+      },
+      {
+        q: "Why are CVS receipts so long?",
+        a: "They print your personalized coupons (CRTs) — targeted discounts based on purchase history. They're actual usable coupons, not filler.",
+      },
+    ],
+  },
+
+  dollar_general: {
+    slug: "dollar-general",
+    name: "Dollar General",
+    retailers: ["dollar_general"],
+    network: "impact",
+    programStatus: "joinable",
+    category: "Discount Store",
+    tagline: "$5-off-$25 Saturday math — the digital coupon basics.",
+    about: [
+      "Dollar General's deal system centers on the recurring $5-off-$25 digital coupon — typically valid Saturdays — which is effectively a 20%+ discount on a well-planned basket. The DG app is the operating system: digital manufacturer coupons stack with the $5-off-$25, weekly ad markdowns, and clearance prices to produce genuinely cheap household staples — this is one of the few stores where coupon stacking on food and essentials still produces outsized percentage savings.",
+      "The penny-list phenomenon is the extreme end: items clearanced to one cent when they fail to sell through. Penny items aren't officially advertised — they surface through community tracking and clearance-pattern knowledge (certain tag colors and date codes indicate pending penny markdowns). More practically: the clearance events offering additional percentages off already-reduced prices are the reliable version of the same play.",
+      "DG's private label (Clover Valley, DG Home, Studio Selection) carries most of the store's value proposition on everyday items — comparable quality to name brands at lower prices before any coupon. Digital coupon availability varies — clipping in the app is required, and coupons are single-use. The honest play: clip everything in the app weekly, plan a Saturday basket around the $5-off-$25 plus item-level coupons, and check the clearance aisle for the additional-percentage signs.",
+    ],
+    tips: [
+      "The $5-off-$25 Saturday coupon is the backbone — plan a weekly basket around it plus item-level digital coupons.",
+      "Clip every relevant digital in the app — coupons are single-use and the good ones disappear.",
+      "Clearance events take additional percentages off markdowns — the reliable version of penny-item hunting.",
+      "Private label (Clover Valley, DG Home) is the everyday value floor — compare against name brands before couponing.",
+    ],
+    faqs: [
+      {
+        q: "How does the Dollar General $5 off $25 work?",
+        a: "A digital coupon in the DG app, typically valid Saturdays — stacks with digital manufacturer coupons and sale prices, effectively a 20%+ discount on a planned basket.",
+      },
+      {
+        q: "What is Dollar General penny shopping?",
+        a: "Items that fail to sell eventually clearance to one cent in the register system. It's not advertised — community trackers flag likely penny items by tag patterns. The reliable version is the additional-percentage-off clearance events.",
+      },
+      {
+        q: "Do Dollar General digital coupons stack?",
+        a: "Yes — store offers like $5-off-$25 stack with manufacturer digital coupons on individual items, which is where the strong effective discounts come from.",
+      },
+    ],
+  },
+
+  qvc: {
+    slug: "qvc",
+    name: "QVC",
+    retailers: ["qvc"],
+    network: "impact",
+    programStatus: "joinable",
+    category: "TV Shopping",
+    tagline: "Today's Special Value + Easy Pay — the bundle-and-spread model.",
+    about: [
+      "QVC's deal engine has three distinct mechanisms. The Today's Special Value is the flagship: one item per day at a genuinely deep discount, typically the best price that item sees all year. Easy Pay is the second — interest-free installment pricing that spreads cost without markup, useful for managing cash flow on bigger items (though it's convenience, not a discount). The third is QVC's exclusive bundles: products packaged with extras you can't get at retail, where the comparison is bundle-value not sticker-price.",
+      "Clearance and 'As Is' sections carry the deeper everyday discounts — open-box and returned items with warranty at real markdowns. First-order discounts for new customers appear regularly (typically $10-30 off a first purchase). The brand exclusive launches — QVC gets early or exclusive access on certain brands — mean 'cheapest place to buy' is sometimes literally the only place to buy.",
+      "Where QVC pricing genuinely wins: beauty bundles (IT Cosmetics, philosophy, and similar brands package exclusives that undercut retail per-ounce), kitchen appliances in TSV events (historically strong pricing on Ninja, KitchenAid, Vitamix), and holiday gift sets. Where it doesn't: commodity electronics and anything Amazon prices aggressively — always cross-check the TSV against retail before assuming the 'special value' is special.",
+    ],
+    tips: [
+      "Today's Special Value = usually the item's best price of the year — but cross-check against retail before assuming.",
+      "Beauty bundles and exclusive kits are where QVC genuinely beats retail on per-ounce value.",
+      "Easy Pay is interest-free convenience, not a discount — use it for cash flow, don't mistake it for savings.",
+      "As Is + clearance sections carry real markdowns on open-box items with warranty.",
+    ],
+    faqs: [
+      {
+        q: "Is QVC's Today's Special Value a real deal?",
+        a: "Usually yes — TSV pricing is typically the item's best price of the year, especially on beauty bundles and kitchen appliances. Always cross-check against Amazon/retail to confirm.",
+      },
+      {
+        q: "What is Easy Pay?",
+        a: "Interest-free installment payments spread over months — a cash-flow convenience, not a discount. The total equals the listed price split into payments.",
+      },
+      {
+        q: "Does QVC have clearance?",
+        a: "Yes — the clearance and 'As Is' (open-box/returned) sections carry real markdowns with warranty coverage.",
+      },
+    ],
+  },
+
+  footlocker: {
+    slug: "footlocker",
+    name: "Foot Locker",
+    retailers: ["footlocker"],
+    network: "impact",
+    programStatus: "joinable",
+    category: "Sneakers",
+    tagline: "FLX points and the release-calendar game — hype vs. discount.",
+    about: [
+      "Foot Locker deals split into two separate worlds: hyped releases that sell at (or above) retail and never discount, and the general catalog that follows normal retail markdown cycles. FLX Rewards is the connective tissue — points per purchase, member-exclusive access windows for hyped drops, and periodic rewards certificates. For hyped releases, the 'deal' is access: FLX status improves raffle odds and early-window purchasing on drops that sell out instantly.",
+      "The general catalog is where actual discounts live: the sale section runs deep on non-hyped colorways and previous-season models — the same shoe tech at 30-50% off because the colorway didn't hype. Restock alerts matter for popular models returning to retail price — beating the resellers to a restock is the difference between retail and resale markup. The clearance section compounds: additional-percentage-off-clearance events produce the lowest legitimate prices on mainstream sneaker models.",
+      "Store-versus-online dynamics: in-store markdowns sometimes differ from online pricing, and in-store pickup avoids shipping. Student/military discounts exist (verification-based). The honest play: separate hype purchases (where you pay retail and thank FLX for access) from catalog purchases (where patience and the sale section do the work).",
+    ],
+    tips: [
+      "Split purchases into hype vs. catalog — hype needs FLX access and speed; catalog needs patience and the sale section.",
+      "Non-hyped colorways of the same model drop 30-50% — identical tech, just the wrong colors for the hype cycle.",
+      "Restock alerts beat resale markup — sign up for notifications on models you want.",
+      "Additional-percentage-off clearance events produce the floor prices on mainstream models.",
+    ],
+    faqs: [
+      {
+        q: "Does Foot Locker have sales on hyped releases?",
+        a: "No — hyped drops sell at retail (or above). The 'deal' on hyped releases is FLX member access and raffle priority. General-catalog shoes follow normal markdown cycles.",
+      },
+      {
+        q: "Is FLX Rewards worth joining?",
+        a: "Yes — free membership earns points and, more importantly, improves access to limited releases through member windows and raffles.",
+      },
+      {
+        q: "Where are the best Foot Locker deals?",
+        a: "The sale and clearance sections — non-hyped colorways of current models at 30-50% off, with additional-percentage-off clearance events producing the floor prices.",
+      },
+    ],
+  },
+
+  lego: {
+    slug: "lego",
+    name: "LEGO",
+    retailers: ["lego"],
+    network: "rakuten",
+    programStatus: "joinable",
+    category: "Toys",
+    tagline: "Insiders points, GWPs, and the retired-set math.",
+    about: [
+      "LEGO discounts are famously restrained — the brand protects its pricing and rarely runs deep sitewide sales. The real LEGO deal system is three-layered: Insiders loyalty points (earned per purchase, redeemable for discounts and exclusive sets), Gift-With-Purchase promotions (free exclusive mini-sets at spend thresholds — often the best 'discount' LEGO offers since many GWPs become collectible), and Double-Insiders-Points events that effectively function as deferred ~10% rebates.",
+      "Where actual markdowns live: retailer clearance (Amazon, Walmart, Target clear LEGO sets deeper than LEGO.com ever does — particularly when sets retire or during store inventory resets), LEGO.com's own sale section (real but modest discounts), and the Certified/refurbished-style 'bricks & pieces' channels. Retired sets appreciate — buying sets at retail before retirement and holding is an actual investment pattern for certain lines, which inverts normal deal logic: sometimes full price IS the deal.",
+      "Timing patterns worth knowing: GWPs rotate monthly-ish with themed promotions; Double-Points events hit predictable windows (Insiders Weekend, Black Friday-adjacent); retiring-set lists publish in advance — the 'Last Chance' tags are real signals. For big sets, stacking Insiders points + a GWP + a double-points event produces the best effective value LEGO.com offers; for small sets, retailer clearance beats everything.",
+    ],
+    tips: [
+      "Join Insiders (free) — points + GWP exclusives + early set access are the entire LEGO deal ecosystem.",
+      "Buy big sets during Double-Points events with an active GWP — the best stack LEGO.com offers.",
+      "Retailer clearance (Amazon/Walmart/Target) beats LEGO.com pricing on retiring and small sets.",
+      "Watch the Last Chance list — buying retiring sets at retail beats paying aftermarket prices later.",
+    ],
+    faqs: [
+      {
+        q: "Does LEGO ever go on sale?",
+        a: "Rarely deep — the sale section exists but the real value is Insiders points, Gift-With-Purchase promos, and Double-Points events. Retailers clear LEGO sets deeper than LEGO.com does.",
+      },
+      {
+        q: "What is a LEGO GWP?",
+        a: "Gift With Purchase — free exclusive mini-sets at spend thresholds, rotating monthly. Many GWPs become collectible, making them effectively the best discount LEGO offers.",
+      },
+      {
+        q: "When is the best time to buy LEGO?",
+        a: "Double-Insiders-Points events with an active GWP for direct purchases; retailer clearance events and the Last Chance retirement list for marked-down sets.",
+      },
+    ],
+  },
+
+  microsoft: {
+    slug: "microsoft",
+    name: "Microsoft Store",
+    retailers: ["microsoft"],
+    network: "impact",
+    programStatus: "joinable",
+    category: "Software & Hardware",
+    tagline: "Surface pricing cycles, Rewards points, and the education discount.",
+    about: [
+      "Microsoft Store deals follow hardware-generation cycles: Surface devices discount meaningfully when new models approach and during the major sale events (Black Friday, back-to-school, holiday). The education store discount (students, parents, educators — verified) takes a standing percentage off Surface hardware and accessories — stackable with some promotions and one of the more generous standing discounts in tech retail.",
+      "Microsoft Rewards is the sleeper channel: points earned from Bing searches and purchases convert to gift cards usable in the store — a slow-but-real discount stream for anyone in the ecosystem. Xbox deals follow the gaming rhythm: Game Pass subscription promos (the famous $1-intro offers rotate), console bundles during launches and holidays, and deep game sales through the store's digital marketplace — the weekly Deals with Gold/Game Pass discounts are a standing rotation.",
+      "Refurbished Surface devices on the Microsoft store carry warranty at real markdowns — the certified-refurb channel is underpriced versus new for identical warranty coverage on many models. Trade-in credit on old devices stacks during promo windows. For software: Microsoft 365 subscriptions discount during events and via bundles with hardware purchases — buying standalone at list is rarely the optimal path.",
+    ],
+    tips: [
+      "Education store discount is standing and meaningful — verify once, apply to Surface hardware and accessories.",
+      "Surface refreshes cycle annually — last-gen models at clearance undercut the new mid-tier.",
+      "Microsoft Rewards converts Bing activity into store gift cards — a free discount stream for ecosystem users.",
+      "Certified refurbished Surface = same warranty, real markdown — check before buying new.",
+    ],
+    faqs: [
+      {
+        q: "Does Microsoft Store have a student discount?",
+        a: "Yes — verified students, parents, and educators get a standing percentage off Surface devices and accessories through the education store, stackable with some promotions.",
+      },
+      {
+        q: "When do Surface devices go on sale?",
+        a: "Model-refresh windows and major events (Black Friday, back-to-school) — last-generation Surfaces clear at real markdowns. Certified refurbished is the year-round discount channel.",
+      },
+      {
+        q: "Is Microsoft Rewards real money?",
+        a: "Yes — points from Bing searches and purchases convert to gift cards usable in the Microsoft Store. Slow accumulation but genuinely free discount for anyone already in the ecosystem.",
+      },
+    ],
+  },
+
+  petco: {
+    slug: "petco",
+    name: "Petco",
+    retailers: ["petco"],
+    network: "impact",
+    programStatus: "joinable",
+    category: "Pet Supplies",
+    tagline: "Vital Care rewards vs. repeat-delivery math — the Petco playbook.",
+    about: [
+      "Petco's deal architecture mirrors PetSmart's but with its own wrinkles: Vital Care rewards earns per-purchase points convertible to discounts, and Vital Care Premier (the paid tier) bundles monthly rewards plus discounts on services — worth doing the math on if you're a frequent buyer since the monthly reward alone can cover the fee. Repeat Delivery is Petco's autoship play — first-order discounts plus ongoing percentage savings on consumables.",
+      "The promotional rhythm: sitewide percentage-off events run regularly (20-30% off order promos), category events target food/litter/aquatics on rotation, and buy-online-pickup-in-store promos discount orders that walk-in prices don't get. The price-match policy covers major online competitors including Chewy and Amazon — the standard move when the item is needed same-day but priced lower elsewhere.",
+      "Grooming and veterinary services run their own promo calendar — first-visit discounts and service bundles are standard. Petco's clearance and 'last chance' sections rotate meaningful markdowns on discontinued lines. For heavy consumables (food, litter), comparing repeat-delivery-plus-rewards math against Chewy's autoship is the honest evaluation — Petco's edge is same-day pickup and service integration; Chewy's edge is often the shipped price floor.",
+    ],
+    tips: [
+      "First repeat-delivery order discount is the deepest single promo — use it on the biggest consumable order.",
+      "Vital Care Premier pays for itself on the monthly reward alone if you shop regularly — run your own numbers.",
+      "Price-match covers Chewy and Amazon — use it for same-day needs priced lower online.",
+      "Pickup promos discount online-order prices below walk-in — check for codes before shopping in person.",
+    ],
+    faqs: [
+      {
+        q: "Is Petco Vital Care Premier worth it?",
+        a: "For regular shoppers, yes — the monthly reward and service discounts typically exceed the membership fee. Occasional buyers should stay on the free Vital Care tier.",
+      },
+      {
+        q: "Is Petco or Chewy cheaper?",
+        a: "Compare repeat-delivery + Vital Care rewards math against Chewy autoship per product — Petco wins on same-day pickup and integrated services; Chewy often wins the shipped price on heavy consumables.",
+      },
+      {
+        q: "Does Petco price match?",
+        a: "Yes — major online competitors including Chewy and Amazon on identical items. Especially useful for same-day needs when the online price is lower.",
+      },
+    ],
+  },
+
+  gap: {
+    slug: "gap",
+    name: "Gap",
+    retailers: ["gap"],
+    network: "impact",
+    programStatus: "joinable",
+    category: "Apparel",
+    tagline: "40%-off-everything is the base case — the real floor is deeper.",
+    about: [
+      "Gap's pricing has a clear rhythm: '40% off everything' promos are so constant they function as the real price, with deeper events (50% off, or 40% + additional percentage at checkout) hitting regularly. Paying list price at Gap is always optional — a promo code exists essentially every day of the year. The counterweight: promo exclusions on new arrivals and collab items mean the freshest merchandise sometimes holds price while everything else discounts.",
+      "Gap Rewards/GapCash is the second layer: GapCash earn-and-burn cycles award coupon-value certificates for purchases during earning windows, redeemable in later windows — effectively a deferred discount for repeat shoppers. The shared-brand advantage: Gap, Old Navy, Banana Republic, and Athleta run the same rewards ecosystem, so points and GapCash work across the family — useful for consolidating promo-chasing into one account.",
+      "Clearance is where the real floor lives: Gap clearance with an additional-percentage-off promo code hits some of the cheapest legitimate basics pricing available — tees, denim, and kids' clothes at a few dollars each. The factory/outlet channel (Gap Factory) runs separate pricing and promos — similar-looking items at lower quality tiers, so compare fabric weights rather than assuming equivalence. For deal purposes: wait for 40%+ promos on current items, shop clearance with stacked codes for the deepest cuts.",
+    ],
+    tips: [
+      "40% off is the real price — never buy at list; a promo exists essentially every day.",
+      "GapCash earn-and-burn rewards repeat shoppers — time big purchases inside earning windows.",
+      "Clearance + additional-off promo = the cheapest legitimate basics pricing in mall retail.",
+      "Gap/Old Navy/Banana Republic/Athleta share the rewards program — consolidate into one account.",
+    ],
+    faqs: [
+      {
+        q: "Is Gap always on sale?",
+        a: "Effectively yes — 40%-off promos run near-constantly. Deeper events (50%+ or stacked checkout discounts) hit regularly; list price is essentially never the price to pay.",
+      },
+      {
+        q: "How does GapCash work?",
+        a: "Purchases during earning windows accumulate GapCash certificates redeemable in later redemption windows — a deferred discount for repeat customers that stacks with promos.",
+      },
+      {
+        q: "Is Gap Factory the same quality?",
+        a: "No — Gap Factory is a separate made-for-outlet line at lower price/quality tiers. Similar styling, different fabric weights — don't assume mainline equivalence.",
+      },
+    ],
+  },
+
+  bed_bath_beyond: {
+    slug: "bed-bath-beyond",
+    name: "Bed Bath & Beyond",
+    retailers: ["bed_bath_beyond"],
+    network: "impact",
+    programStatus: "joinable",
+    category: "Home Goods",
+    tagline: "The post-Overstock relaunch — flash sales and the 20% coupon legacy.",
+    about: [
+      "Bed Bath & Beyond relaunched as an online-only retailer under Beyond Inc. after acquiring the brand post-bankruptcy — the physical stores are gone, and the new model is a web-first home-goods store running flash sales and rotating promos. The famous Big Blue 20% coupons are gone with the old chain; the new deal architecture is closer to Wayfair's: perpetual promotions, category events, and clearance cycles rather than a signature coupon.",
+      "The deal mechanics worth knowing: sitewide percentage-off events run frequently, category-specific sales (bedding, bath, kitchen) rotate on a predictable cadence, and the clearance section carries real markdowns on overstocks and discontinued lines. Email signup discounts (typically a first-order percentage) apply to new accounts. The Beyond+ membership-style program offers perks for regular buyers — worth checking current terms since the program structure has evolved since the relaunch.",
+      "Comparison discipline matters here more than most stores: many of the same house-brand and name-brand items sell at Wayfair (Beyond's sister platform) and Amazon at different prices, and the overlap is significant — cross-check before assuming the 'sale' price is the market floor. Free-shipping thresholds change the math on small orders; for big items the delivered price is the comparison.",
+    ],
+    tips: [
+      "Cross-check against Wayfair and Amazon — the same items sell across sister platforms at different prices.",
+      "Flash sales rotate constantly — the 'deal' is timing, not coupons; the old 20%-off-anything era is over.",
+      "Email signup discount applies to first orders — stack it with an active sitewide promo.",
+      "Clearance carries real markdowns on discontinued lines — check it before buying current-season items.",
+    ],
+    faqs: [
+      {
+        q: "Do the old 20% Bed Bath & Beyond coupons still work?",
+        a: "No — the Big Blue coupon era ended with the original chain's bankruptcy. The relaunched online-only store runs flash sales and sitewide promos instead.",
+      },
+      {
+        q: "Is the new Bed Bath & Beyond the same company?",
+        a: "No — Beyond Inc. (Overstock's parent) bought the brand and relaunched it online-only. It's a different retailer under the same name.",
+      },
+      {
+        q: "Does Bed Bath & Beyond have good deals?",
+        a: "Sitewide percentage events and clearance carry real discounts — but cross-check against Wayfair and Amazon, since identical items often sell across the overlapping platforms at different prices.",
+      },
+    ],
+  },
+
 };
 
 export const MERCHANT_SLUGS = Object.values(MERCHANTS).map((m) => m.slug);

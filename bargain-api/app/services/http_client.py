@@ -95,12 +95,14 @@ class ScrapingClient:
         max_delay: float = 10.0,
         rate_limit_seconds: float = 2.0,
         proxy_url: Optional[str] = None,
+        allow_redirects: bool = True,
     ):
         self.max_retries = max_retries
         self.base_delay = base_delay
         self.max_delay = max_delay
         self.rate_limit_seconds = rate_limit_seconds
         self.proxy_url = proxy_url
+        self.allow_redirects = allow_redirects
         self._last_request_time: dict[str, float] = {}  # per-domain rate limiting
         self._client: Optional[httpx.AsyncClient] = None  # httpx fallback
         self._cffi_session = None  # curl_cffi session
@@ -113,7 +115,7 @@ class ScrapingClient:
         else:
             self._client = httpx.AsyncClient(
                 timeout=30.0,
-                follow_redirects=True,
+                follow_redirects=self.allow_redirects,
                 proxy=self.proxy_url,
             )
         return self
@@ -176,7 +178,7 @@ class ScrapingClient:
             impersonate=profile,
             proxies=proxies,
             timeout=30,
-            allow_redirects=True,
+            allow_redirects=self.allow_redirects,
         )
         return response.status_code, response.text
 

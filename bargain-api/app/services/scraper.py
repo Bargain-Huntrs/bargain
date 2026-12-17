@@ -4,7 +4,7 @@ from app.core.config import settings
 from app.services.http_client import ScrapingClient
 
 
-async def fetch_price(url: str) -> tuple[Decimal | None, str | None]:
+async def fetch_price(url: str, allow_redirects: bool = True) -> tuple[Decimal | None, str | None]:
     """Fetch a product page and try to extract the current price.
 
     Uses the anti-detection ScrapingClient with rotating user agents,
@@ -18,6 +18,7 @@ async def fetch_price(url: str) -> tuple[Decimal | None, str | None]:
         max_retries=max_retries,
         rate_limit_seconds=rate_limit,
         proxy_url=proxy,
+        allow_redirects=allow_redirects,
     ) as client:
         html = await client.get_html(url)
 

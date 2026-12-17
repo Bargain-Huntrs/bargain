@@ -111,3 +111,27 @@ def test_sms_recipients_require_verified_phone_ownership():
     unverified = User(id=uuid.uuid4(), phone_verified=False, **base)
 
     assert get_sms_recipients(DB([verified, unverified])) == ["+15550123456"]
+
+
+def test_watchlist_rejects_loopback_literal_url():
+    import asyncio
+    from fastapi import HTTPException
+    from app.routers.watchlist import validate_public_retailer_url
+
+    try:
+        asyncio.run(validate_public_retailer_url("http://127.0.0.1/admin"))
+        assert False, "loopback URL should be rejected"
+    except HTTPException as exc:
+        assert exc.status_code == 400
+
+
+def test_watchlist_rejects_nonstandard_port():
+    import asyncio
+    from fastapi import HTTPException
+    from app.routers.watchlist import validate_public_retailer_url
+
+    try:
+        asyncio.run(validate_public_retailer_url("https://example.com:4443/item"))
+        assert False, "non-standard port should be rejected"
+    except HTTPException as exc:
+        assert exc.status_code == 400

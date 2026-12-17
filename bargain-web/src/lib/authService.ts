@@ -304,6 +304,16 @@ class AuthService {
   }
 
   logout(): void {
+    const refreshToken = getStoredRefreshToken();
+    if (refreshToken && typeof window !== "undefined") {
+      // Fire-and-forget: local sign-out cannot wait on a cold API, but the
+      // request normally revokes this device's server-side refresh session.
+      void fetchWithTimeout(`${API_URL}/api/v1/auth/logout`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: refreshToken }),
+      }).catch(() => {});
+    }
     clearAuth();
   }
 

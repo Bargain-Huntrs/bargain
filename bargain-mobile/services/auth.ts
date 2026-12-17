@@ -234,6 +234,14 @@ export async function refreshUser(token: string): Promise<SessionUser | null> {
 }
 
 export async function signOut(): Promise<void> {
+  const refreshToken = await secureGet(REFRESH_KEY);
+  if (refreshToken) {
+    try {
+      await api('/api/v1/auth/logout', { body: { token: refreshToken } });
+    } catch {
+      // Local sign-out must still succeed when the network/API is unavailable.
+    }
+  }
   await secureDel(TOKEN_KEY);
   await secureDel(REFRESH_KEY);
   await AsyncStorage.removeItem(USER_KEY).catch(() => {});

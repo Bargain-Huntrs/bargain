@@ -39,7 +39,7 @@ from app.core.config import settings
 from app.db.models import User, WebAuthnCredential, WebAuthnChallenge
 from app.db.session import engine
 from datetime import datetime, timedelta
-from app.routers.auth import create_access_token, create_refresh_token, ACCESS_TOKEN_EXPIRE_SECONDS
+from app.routers.auth import create_access_token, create_auth_session, ACCESS_TOKEN_EXPIRE_SECONDS
 
 logger = logging.getLogger(__name__)
 
@@ -245,8 +245,7 @@ def verify_authentication(credential: str, email: str, db: Session) -> dict[str,
     db.commit()
 
     access_token = create_access_token(str(user.id))
-    refresh_token = create_refresh_token(str(user.id))
-    user.refresh_token = refresh_token
+    refresh_token = create_auth_session(db, user)
     db.commit()
 
     logger.info("Passkey login succeeded for user %s", user.id)

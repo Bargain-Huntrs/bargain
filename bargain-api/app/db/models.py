@@ -6,6 +6,26 @@ import uuid
 from datetime import datetime
 
 
+class AuthSession(Base):
+    """Server-side refresh-token session for multi-device auth.
+
+    The legacy single users.refresh_token column made every new login
+    invalidate the previous device. Sessions are keyed by a hash of the
+    refresh token instead — raw tokens are never stored server-side.
+    """
+    __tablename__ = "auth_sessions"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False, index=True)
+    refresh_token_hash = Column(String(64), nullable=False, unique=True, index=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    expires_at = Column(DateTime, nullable=False, index=True)
+    revoked_at = Column(DateTime)
+    last_used_at = Column(DateTime)
+    user_agent = Column(String(300))
+    ip_address = Column(String(64))
+
+
 class User(Base):
     __tablename__ = "users"
 

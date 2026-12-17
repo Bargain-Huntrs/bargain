@@ -135,3 +135,19 @@ def ensure_privacy_schema(db) -> None:
             # Table may not exist yet on this env — lazy CREATE TABLE in the
             # routers will make it (and new rows are already sanitized).
             db.rollback()
+
+
+def ensure_auth_session_schema(db) -> None:
+    """Create the refresh-session table in environments that skip alembic.
+
+    Production historically ran behind the migration ledger, and several
+    routers already use idempotent lazy DDL for small additive tables. This
+    table is additive and safe to create at startup; alembic revision 040
+    keeps fresh/migrated environments in sync.
+    """
+    try:
+        from app.db.models import AuthSession
+        AuthSession.__table__.create(bind=db.get_bind(), checkfirst=True)
+        db.commit()
+    except Exception:
+        db.rollback()

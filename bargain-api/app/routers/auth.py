@@ -1,4 +1,6 @@
+import hashlib
 import random
+import secrets
 import string
 from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
@@ -36,6 +38,7 @@ from app.db.models import (
     WatchlistItem,
     WebAuthnChallenge,
     WebAuthnCredential,
+    AuthSession,
 )
 from app.services.niche_service import get_all_niches, get_niche
 from app.services.email_service import send_welcome_email, send_password_reset_email, send_verification_email
@@ -151,8 +154,32 @@ def create_access_token(user_id: str) -> str:
 
 def create_refresh_token(user_id: str) -> str:
     expire = datetime.now(timezone.utc) + timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS)
-    to_encode = {"sub": str(user_id), "type": "refresh", "exp": expire}
+    # jti makes every login a distinct refresh token, so web/mobile/desktop
+    # can hold independent sessions instead of overwriting one shared token.
+    to_encode = {"sub": str(user_id), "type": "refresh", "jti": secrets.token_urlsafe(16), "exp": expire}
     return jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
+
+
+def _hash_refresh_token(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def _refresh_expiry() -> datetime:
+    return datetime.utcnow() + timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS)
+
+
+def create_auth_session(db: Session, user: User, request: Request | None = None) -> str:
+    """Mint a refresh token and persist only its hash as a device session."""
+    token = create_refresh_token(str(user.id))
+    session = AuthSession(
+        user_id=user.id,
+        refresh_token_hash=_hash_refresh_token(token),
+        expires_at=_refresh_expiry(),
+        user_agent=(request.headers.get("user-agent")[:300] if request else None),
+        ip_address=(request.client.host if request and request.client else None),
+    )
+    db.add(session)
+    return token
 
 
 def get_current_user(
@@ -270,8 +297,7 @@ async def register(
     db.refresh(user)
 
     access_token = create_access_token(str(user.id))
-    refresh_token = create_refresh_token(str(user.id))
-    user.refresh_token = refresh_token
+    refresh_token = create_auth_session(db, user, request)
     db.commit()
 
     # Send welcome + verification emails after the response. These are sync
@@ -395,8 +421,7 @@ async def login(request: Request, body: LoginRequest, db: Session = Depends(get_
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or password")
 
     access_token = create_access_token(str(user.id))
-    refresh_token = create_refresh_token(str(user.id))
-    user.refresh_token = refresh_token
+    refresh_token = create_auth_session(db, user, request)
 
     # Daily login streak + Aura bonus
     now = datetime.now(timezone.utc)
@@ -708,29 +733,86 @@ async def reset_password(body: ResetPasswordRequest, db: Session = Depends(get_d
         raise HTTPException(status_code=404, detail="User not found")
 
     user.hashed_password = hash_password(body.new_password)
-    # Invalidate all existing refresh tokens after password reset
+    # Invalidate all existing refresh tokens after password reset.
     user.refresh_token = None
+    db.query(AuthSession).filter(
+        AuthSession.user_id == user.id,
+        AuthSession.revoked_at.is_(None),
+    ).update({AuthSession.revoked_at: datetime.utcnow()}, synchronize_session=False)
     db.commit()
 
     return {"success": True, "message": "Password reset successfully."}
 
 
 @router.post("/refresh")
-async def refresh(body: TokenRequest, db: Session = Depends(get_db)):
+async def refresh(body: TokenRequest, request: Request, db: Session = Depends(get_db)):
     try:
         payload = jwt.decode(body.token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
         if payload.get("type") != "refresh":
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
         user_id = payload.get("sub")
-    except JWTError:
+        user_uuid = UUID(user_id)
+    except (JWTError, ValueError, TypeError):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
 
-    user = db.query(User).filter(User.id == UUID(user_id)).first()
-    if user is None or not user.is_active or user.refresh_token != body.token:
+    user = db.query(User).filter(User.id == user_uuid).first()
+    if user is None or not user.is_active:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
+
+    now = datetime.utcnow()
+    token_hash = _hash_refresh_token(body.token)
+    session = db.query(AuthSession).filter(
+        AuthSession.user_id == user.id,
+        AuthSession.refresh_token_hash == token_hash,
+    ).first()
+
+    # Transition path for sessions minted before auth_sessions existed: the
+    # legacy column held one raw refresh token per user. Adopt that token into
+    # a hashed session row once, without extending its original JWT lifetime.
+    if session is None and user.refresh_token == body.token:
+        exp = payload.get("exp")
+        try:
+            expires_at = datetime.utcfromtimestamp(exp) if exp else _refresh_expiry()
+        except (TypeError, ValueError, OSError):
+            expires_at = _refresh_expiry()
+        session = AuthSession(
+            user_id=user.id,
+            refresh_token_hash=token_hash,
+            expires_at=expires_at,
+            user_agent=(request.headers.get("user-agent")[:300] if request else None),
+            ip_address=(request.client.host if request and request.client else None),
+        )
+        db.add(session)
+        user.refresh_token = None
+        db.flush()
+
+    if session is None or session.revoked_at is not None or session.expires_at <= now:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
+
+    session.last_used_at = now
+    db.commit()
 
     access_token = create_access_token(str(user.id))
-    return {"accessToken": access_token, "expiresIn": ACCESS_TOKEN_EXPIRE_SECONDS}
+    # The refresh token is intentionally not rotated yet; returning it keeps
+    # older clients tolerant if they choose to persist the echoed value.
+    return {"accessToken": access_token, "refreshToken": body.token, "expiresIn": ACCESS_TOKEN_EXPIRE_SECONDS}
+
+
+@router.post("/logout")
+async def logout(body: TokenRequest, db: Session = Depends(get_db)):
+    """Revoke one refresh-token session. The token itself is the capability."""
+    token_hash = _hash_refresh_token(body.token)
+    now = datetime.utcnow()
+    db.query(AuthSession).filter(
+        AuthSession.refresh_token_hash == token_hash,
+        AuthSession.revoked_at.is_(None),
+    ).update({AuthSession.revoked_at: now}, synchronize_session=False)
+    # Legacy transition rows are single-use and should not be adoptable again.
+    legacy_user = db.query(User).filter(User.refresh_token == body.token).first()
+    if legacy_user is not None:
+        legacy_user.refresh_token = None
+    db.commit()
+    return {"success": True}
 
 
 @router.delete("/me")
@@ -835,6 +917,11 @@ async def delete_me(
         {FeatureRequest.author_name: "Deleted user", FeatureRequest.author_email: None},
         synchronize_session=False,
     ))
+
+    _sweep(lambda: db.query(AuthSession).filter(
+        AuthSession.user_id == uid,
+        AuthSession.revoked_at.is_(None),
+    ).update({AuthSession.revoked_at: datetime.utcnow()}, synchronize_session=False))
 
     # Tombstone the user row.
     current_user.email = f"deleted-{uid}@deleted.bargainhuntrs.invalid"

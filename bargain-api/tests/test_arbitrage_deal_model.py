@@ -43,3 +43,40 @@ def test_auth_session_stores_token_hash_not_raw_token():
     assert session.refresh_token_hash == _hash_refresh_token(token)
     assert len(session.refresh_token_hash) == 64
     assert session.refresh_token_hash != token
+
+
+def test_failed_invoice_does_not_immediately_remove_paid_access():
+    import uuid
+    from app.db.models import Subscription, User
+    from app.services.stripe_service import _handle_invoice_payment_failed
+
+    class Q:
+        def __init__(self, row):
+            self.row = row
+
+        def filter(self, *args):
+            return self
+
+        def first(self):
+            return self.row
+
+    class DB:
+        def __init__(self, rows):
+            self.rows = rows
+            self.commits = 0
+
+        def query(self, model):
+            return Q(self.rows.get(model))
+
+        def commit(self):
+            self.commits += 1
+
+    user = User(id=uuid.uuid4(), stripe_customer_id="cus_test", subscription_tier="hunter")
+    sub = Subscription(user_id=user.id, stripe_subscription_id="sub_test", status="active")
+    db = DB({User: user, Subscription: sub})
+
+    _handle_invoice_payment_failed(db, {"customer": "cus_test", "subscription": "sub_test"})
+
+    assert user.subscription_tier == "hunter"
+    assert sub.status == "past_due"
+    assert db.commits == 1

@@ -176,9 +176,14 @@ def _sync_subscription_record(
     if current_period_end:
         sub.current_period_end = datetime.utcfromtimestamp(current_period_end)
 
-    # Update the user's subscription tier + subscription id.
-    if plan_id:
+    # Update the user's subscription tier + subscription id. Stripe may keep
+    # a subscription in past_due while dunning retries are still pending, so
+    # treat that as a grace state; only hard-terminal statuses remove access.
+    status_value = getattr(stripe_subscription, "status", None) or (stripe_subscription.get("status") if isinstance(stripe_subscription, dict) else None)
+    if plan_id and status_value in ("active", "trialing", "past_due"):
         user.subscription_tier = plan_id
+    elif status_value in ("canceled", "unpaid", "incomplete_expired"):
+        user.subscription_tier = "free"
     user.stripe_subscription_id = stripe_subscription.id
 
     db.commit()
@@ -286,7 +291,18 @@ def _handle_invoice_payment_failed(db: Session, invoice: dict[str, Any]) -> None
     user = db.query(User).filter(User.stripe_customer_id == customer_id).first()
     if user is None:
         return
-    # Downgrade to free on failed payment so the user isn't locked out.
-    user.subscription_tier = "free"
-    db.commit()
-    logger.warning("Payment failed for user %s — downgraded to free", user.id)
+    # A failed invoice is often transient while Stripe retries the card. Do
+    # not remove paid access immediately; subscription.updated/deleted is the
+    # authoritative entitlement transition. Record past_due locally when we
+    # can correlate the invoice to a subscription row.
+    subscription_id = invoice.get("subscription")
+    if subscription_id:
+        sub = (
+            db.query(Subscription)
+            .filter(Subscription.stripe_subscription_id == subscription_id)
+            .first()
+        )
+        if sub:
+            sub.status = "past_due"
+            db.commit()
+    logger.warning("Payment failed for user %s — subscription in dunning", user.id)

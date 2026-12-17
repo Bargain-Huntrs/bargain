@@ -1293,6 +1293,531 @@ export const MERCHANTS: Record<string, Merchant> = {
     ],
   },
 
+  oneplus: {
+    slug: "oneplus",
+    name: "OnePlus",
+    retailers: ["oneplus_fr"],
+    network: "impact",
+    programStatus: "joinable",
+    category: "Smartphones",
+    tagline: "Flagship specs at mid-range prices — the discount cadence is the whole game.",
+    about: [
+      "OnePlus built its reputation on undercutting flagship pricing, and its deal mechanics reflect that positioning: the brand discounts aggressively and often, rather than holding list prices and running occasional sales. New phone launches typically bring a launch-window bundle (free earbuds, trade-in bonuses, or instant discounts on storage upgrades), and the previous generation drops meaningfully within weeks of a successor appearing. If you want a OnePlus device, the only wrong time to buy is the quiet stretch between a price drop announcement and the next model launch.",
+      "The OnePlus Store runs its own promotional calendar distinct from carriers and Amazon. Student and education discounts stack with some promotions, referral and newsletter discounts take a flat percentage off accessories, and the trade-in program inflates credit values during launch windows — an older phone can be worth substantially more toward a new model during the first two weeks of availability than it is a month later. Refurbished and open-box sections of the store carry steeper markdowns with the same warranty terms on many items.",
+      "Accessories are where the everyday deals live: cases, chargers, and earbuds rotate through bundle pricing and percentage-off promos that don't require buying a phone at all. The Buds line in particular gets bundled into phone promotions at effectively deep discounts — buying the phone and buds together during a launch promo is usually cheaper than buying either separately afterward.",
+    ],
+    tips: [
+      "Launch windows are the best time to buy — bundles and inflated trade-in credits rarely come back at the same level.",
+      "Previous-generation flagships drop fast after a new model launches — last year's Pro model is often the best value in the catalog.",
+      "Trade-in values are inflated during launch promos; check your phone's credit before and during a launch window.",
+      "The refurbished/open-box section carries meaningful markdowns — check warranty terms on the listing before assuming it differs from new.",
+    ],
+    faqs: [
+      {
+        q: "When do OnePlus phones go on sale?",
+        a: "The steepest deals cluster around new launches (bundles + inflated trade-in credit) and major sale events like Black Friday. The previous generation also drops permanently once a successor ships.",
+      },
+      {
+        q: "Is the OnePlus trade-in program worth it?",
+        a: "During launch windows, yes — trade-in credit is inflated for the first couple of weeks a new model is available. Outside those windows, compare the credit against selling the device yourself.",
+      },
+      {
+        q: "Does OnePlus offer student discounts?",
+        a: "Yes — an education discount is available with verification, and it stacks with some store promotions. Check whether your specific promotion allows stacking at checkout.",
+      },
+    ],
+  },
+
+  international_open_academy: {
+    slug: "international-open-academy",
+    name: "International Open Academy",
+    retailers: ["international_open_academy"],
+    network: "impact",
+    programStatus: "joined",
+    category: "Online Courses",
+    tagline: "Accredited courses at a fraction of list — the perpetual-sale model explained.",
+    about: [
+      "International Open Academy sells self-paced online courses across vocational and hobbyist categories — everything from TEFL certification and sign language to dog training, makeup artistry, and smart-home budgeting. The catalog is accredited through ICOES and CPD, and certificates are issued on completion. The important thing to understand about IOA pricing is that the store runs a perpetual-sale model: courses carry high list prices but are effectively always discounted, so the headline 'sale' percentage is less meaningful than the actual checkout price.",
+      "The real deal mechanics are in memberships and bundles. A membership unlocks the entire course library for a flat subscription, which beats buying individually if you plan to take more than two or three courses in a year. Bundle deals group related courses (e.g. a full beauty or pet-care track) at a price below buying them separately. Occasional free-course promotions exist as lead magnets — worth grabbing since they carry the same accreditation as paid courses.",
+      "Because the courses are digital, comparison shopping is mostly about price versus accreditation: a cheaper unaccredited course elsewhere may cost less but carry less weight professionally. For TEFL specifically — one of IOA's most popular categories — the accreditation status matters to employers, so verify what the specific course carries before comparing on price alone.",
+    ],
+    tips: [
+      "List prices are inflated by design — judge deals by the actual checkout price, not the advertised percentage off.",
+      "The membership pays for itself if you take more than two or three courses in a year — it unlocks the whole library.",
+      "Free-course promotions appear regularly and carry the same accreditation as paid ones — grab them when they appear.",
+      "For vocational courses like TEFL, verify the accreditation (ICOES/CPD) on the specific course page before comparing prices elsewhere.",
+    ],
+    faqs: [
+      {
+        q: "Are International Open Academy courses accredited?",
+        a: "Yes — courses carry ICOES and CPD accreditation with certificates issued on completion. For professionally-sensitive categories like TEFL, verify the accreditation listed on the individual course page.",
+      },
+      {
+        q: "Is the IOA membership worth it?",
+        a: "If you plan to take more than two or three courses in a year, the flat subscription for full library access is cheaper than buying courses individually. Casual single-course buyers are better off waiting for a sale price.",
+      },
+      {
+        q: "Are IOA courses really always on sale?",
+        a: "Effectively yes — the store runs a perpetual-sale model where high list prices are permanently discounted. Compare the checkout price against other providers rather than trusting the advertised discount percentage.",
+      },
+    ],
+  },
+
+  hp: {
+    slug: "hp",
+    name: "HP",
+    retailers: ["hp"],
+    network: "impact",
+    programStatus: "joinable",
+    category: "Computers",
+    tagline: "Stack the coupon on the configurator — HP's own store beats retail more often than you'd think.",
+    about: [
+      "HP.com's store behaves differently from retail: configuration-level discounts and stackable coupon codes mean the direct channel frequently beats Amazon and Best Buy on identical hardware. The weekly deals page rotates meaningful markdowns on laptops and desktops, but the deeper play is combining a site-wide percentage coupon with an already-discounted configuration — HP historically allows coupon stacking on many sale prices, which is how the 30-40% effective discounts happen.",
+      "The HP Rewards program and the newsletter signup discount are free money on top: the newsletter code (typically a flat percentage off) works on most items, and Rewards earns points redeemable against future purchases. Business shoppers should look at the HP Business store separately — volume pricing and different coupon pools apply, and the business side sometimes carries the same chassis with different warranty terms for less.",
+      "Refurbished is the third channel worth knowing: HP's official refurb outlet sells returned and overstocked units with warranty coverage at substantial markdowns. For printers specifically, the deal question is usually about ink economics — Instant Ink subscription pricing changes the total-cost math enough that a cheaper printer with Instant Ink can undercut a more efficient one bought outright, depending on your print volume.",
+    ],
+    tips: [
+      "Check whether a site-wide coupon stacks on already-discounted configurations — HP allows stacking more often than most stores.",
+      "The newsletter signup discount is a flat percentage off most items — grab it before any purchase.",
+      "Compare the HP Business store on the same model — different pricing and coupons apply, sometimes cheaper with better warranty terms.",
+      "For printers, run the Instant Ink math before comparing sticker prices — subscription ink changes the total cost of ownership substantially.",
+    ],
+    faqs: [
+      {
+        q: "Do HP coupon codes stack with sale prices?",
+        a: "Often yes — HP historically allows site-wide percentage coupons to stack on many already-discounted configurations, which produces the deepest effective discounts. Test the code at checkout; exclusions are listed per promotion.",
+      },
+      {
+        q: "Is buying direct from HP.com cheaper than retail?",
+        a: "Frequently — configurator discounts plus stackable coupons often beat Amazon and Best Buy on identical models, especially during sale events. Compare the final checkout price including any coupon.",
+      },
+      {
+        q: "Are HP refurbished products worth buying?",
+        a: "The official refurb outlet sells returns and overstock with warranty at solid markdowns — one of the safer refurbished channels since it's manufacturer-direct.",
+      },
+    ],
+  },
+
+  lg: {
+    slug: "lg",
+    name: "LG",
+    retailers: ["lg"],
+    network: "impact",
+    programStatus: "joinable",
+    category: "Electronics & Appliances",
+    tagline: "Appliance bundles and open-box TVs — where the real LG discounts hide.",
+    about: [
+      "LG sells two very different product lines with different deal mechanics. On the appliance side, the deepest discounts come from bundle promotions — buy a kitchen suite (refrigerator + range + dishwasher) and the per-unit effective price drops well below what any single-item sale achieves. Promotional periods around holidays and model-year changeovers are when bundle pricing peaks. On the TV and electronics side, LG's own store runs open-box and refurbished sections that discount OLED models meaningfully below retail while carrying warranty coverage.",
+      "Price protection is a quiet advantage of buying direct: LG's store has historically offered price-match policies on its own site during return windows, so buying just before a sale event isn't necessarily money lost. The membership/email discount programs add a percentage on top of many promotions. For large appliances, the installed-price comparison matters — free delivery and haul-away promotions change the total math against big-box competitors whose sticker price looks lower until delivery fees appear.",
+      "Model-year timing is the pattern worth learning: TVs and appliances both refresh on annual cycles, and last year's model with a real discount frequently outperforms the new model at full price on a specs-per-dollar basis. LG OLED TVs in particular hold their quality across generations — a discounted prior-year OLED is a better buy for most people than a new mid-range LED at the same price.",
+    ],
+    tips: [
+      "Appliance bundles are where the real discounts live — kitchen-suite promos beat any single-item sale.",
+      "Check the open-box/refurbished section for OLED TVs — meaningful markdowns with warranty coverage.",
+      "Time purchases to model-year changeovers — last year's OLED or appliance at a discount usually beats the new mid-tier at full price.",
+      "Include delivery and haul-away promotions in the comparison — free-installation offers change the real price against big-box sticker prices.",
+    ],
+    faqs: [
+      {
+        q: "When is the best time to buy an LG appliance?",
+        a: "Holiday promo periods and model-year changeovers — that's when bundle pricing (multi-appliance suites) delivers the deepest per-unit discounts. Check for free delivery and haul-away offers too.",
+      },
+      {
+        q: "Is the LG open-box section legit?",
+        a: "Yes — it's manufacturer-direct refurbished and open-box inventory with warranty coverage. OLED TVs are the standout category for markdowns.",
+      },
+      {
+        q: "Should I buy last year's LG TV model?",
+        a: "Usually yes for OLED — picture quality holds across generations, so a discounted prior-year model often outperforms a new mid-range LED at the same price.",
+      },
+    ],
+  },
+
+  sony: {
+    slug: "sony",
+    name: "Sony",
+    retailers: ["sony"],
+    network: "impact",
+    programStatus: "joinable",
+    category: "Electronics",
+    tagline: "Premium pricing, predictable sales — PlayStation and Alpha gear follow a rhythm.",
+    about: [
+      "Sony holds premium pricing longer than most electronics brands, but its discount calendar is predictable. The major sale events — Black Friday, the summer Days of Play promotion for PlayStation hardware and games, and model-year transitions for TVs and cameras — account for most of the real markdowns. Between events, Sony's direct store runs open-box and refurbished sections that quietly undercut list pricing on headphones, cameras, and displays.",
+      "PlayStation hardware deals are rare but the ecosystem deals are constant: PlayStation Plus subscriptions get discounted during Days of Play and Black Friday, first-party game prices drop on predictable schedules, and the 'Player's Choice'-style value lines put older flagship titles at permanent lower price points. For console buyers, bundles during launch windows of new hardware revisions are where value hides — the bundle game or subscription is effectively free relative to the standalone console price.",
+      "On the camera side, Sony's Alpha line follows the classic body-cycle pattern: bodies discount meaningfully when a successor is announced, while lenses hold value far longer. Buying a just-superseded camera body at clearance is one of the best value plays in enthusiast photography — the generational improvements are real but incremental, while the price drop is immediate. Open-box Alpha gear with warranty is worth checking before buying new at full price.",
+    ],
+    tips: [
+      "Days of Play and Black Friday are when PlayStation subscriptions and hardware get their real discounts — time the annual sub renewal.",
+      "Camera bodies drop hard when successors launch — the just-superseded Alpha body at clearance is a classic value play.",
+      "Lenses hold value; bodies depreciate — spend the deal-hunting effort on bodies and buy lenses at market price.",
+      "Sony's open-box section discounts headphones and cameras with warranty — check it before paying full price.",
+    ],
+    faqs: [
+      {
+        q: "When does PlayStation gear go on sale?",
+        a: "Days of Play (summer) and Black Friday are the two reliable windows for console bundles, PS Plus subscription discounts, and first-party game markdowns.",
+      },
+      {
+        q: "Is it worth buying a superseded Sony camera body?",
+        a: "Yes — bodies drop significantly when a successor is announced while generational improvements are incremental. Lenses hold value much longer, so clearance bodies are the smart money.",
+      },
+      {
+        q: "Does Sony sell refurbished gear directly?",
+        a: "Yes — Sony's store has open-box and refurbished sections with warranty coverage, often undercutting list prices on headphones, cameras, and displays.",
+      },
+    ],
+  },
+
+  asus: {
+    slug: "asus",
+    name: "ASUS",
+    retailers: ["asus"],
+    network: "impact",
+    programStatus: "joinable",
+    category: "Computers & Components",
+    tagline: "ROG premium vs Vivobook value — two different deal games in one brand.",
+    about: [
+      "ASUS sells across a wide price spread, and the deal strategy differs by line. ROG (Republic of Gamers) laptops and components carry premium pricing that discounts mainly during major sale events and model refreshes — the enthusiast lines hold value longer because the buyer base is less price-sensitive. The mainstream Vivobook and Zenbook lines follow normal retail discount cycles, with frequent promo pricing at Amazon and Best Buy that's often deeper than on ASUS's own store.",
+      "The ASUS store itself runs rotating promotions with coupon codes, student discounts, and a refurbished outlet. Bundle mechanics matter on the component side: motherboards, GPUs, and peripherals are frequently bundled with games or other hardware, and the effective value depends on whether you'd buy the bundled item anyway. Rebates still exist on some ASUS products — worth filing, since the rebate is often the difference between ASUS pricing and a competitor's lower sticker.",
+      "For components specifically, generation transitions are the discount trigger: when a new socket or chipset generation arrives, the previous generation's motherboards and GPUs clear at real markdowns. Timing a build around those transitions — buying last-gen-but-still-excellent hardware — is the highest-value play in the component market, and ASUS participates fully in those clearance cycles.",
+    ],
+    tips: [
+      "ROG lines hold value — real discounts mostly arrive at major sale events and model refreshes.",
+      "Vivobook/Zenbook deals are often deeper at Amazon and Best Buy than on ASUS's own store — cross-check before buying direct.",
+      "Generation transitions trigger real component clearance — last-gen motherboards and GPUs are the highest-value play.",
+      "Mail-in rebates still appear on ASUS components — factor them into the price comparison and file them on time.",
+    ],
+    faqs: [
+      {
+        q: "When do ASUS ROG laptops go on sale?",
+        a: "Major sale events (Black Friday, back-to-school) and model refreshes are when the ROG premium lines see real markdowns — between events, pricing stays close to list.",
+      },
+      {
+        q: "Is the ASUS store cheaper than Amazon for laptops?",
+        a: "It depends on the line — the ASUS store has exclusive configs, student discounts, and refurbs, but mainstream Vivobook/Zenbook promos are frequently deeper at Amazon and Best Buy.",
+      },
+      {
+        q: "When do ASUS components get discounted?",
+        a: "Generation transitions — when a new socket or chipset launches, the previous generation clears at real markdowns. Rebates on select components add further effective discounts.",
+      },
+    ],
+  },
+
+  acer: {
+    slug: "acer",
+    name: "Acer",
+    retailers: ["acer"],
+    network: "impact",
+    programStatus: "joinable",
+    category: "Computers",
+    tagline: "The budget-laptop specialist — its deals are about timing, not stacking.",
+    about: [
+      "Acer's position in the market is price aggressiveness: the Aspire and Swift lines are engineered to hit specific price points, and the Predator/Nitro gaming lines undercut ROG and Alienware equivalents on paper specs. Because Acer already prices low, its deal dynamics differ from premium brands — the discounts are less about stackable coupons and more about catching the frequent, shallow promo cycles at the right moment. Retail channels (Amazon, Walmart, Best Buy) run Acer promos constantly, and the Acer store's own sale events compete on the same SKUs.",
+      "Chromebooks are Acer's standout category for deal hunters: the specs-per-dollar on Acer Chromebooks during promo periods is consistently among the best in the category, and education-season sales (back-to-school) push them lower. On the gaming side, Nitro laptops at promo pricing frequently hit price points that competitors can't match at the same GPU tier — the trade-offs are in build quality and thermals, which is worth knowing but doesn't invalidate the value proposition for most buyers.",
+      "The Acer store runs an outlet section with refurbished and clearance units at deeper markdowns, plus warranty and accidental-damage promotions that occasionally get bundled free during sale events — a real value add worth watching for since it's otherwise a paid extra. Extended-warranty promos bundled at checkout are the closest thing to hidden value in the Acer store.",
+    ],
+    tips: [
+      "Acer already prices low — watch for promo cycles rather than trying to stack discounts.",
+      "Chromebooks during back-to-school season deliver the best specs-per-dollar in the category.",
+      "Nitro gaming laptops hit GPU-tier price points competitors can't match — accept the build-quality trade-off knowingly.",
+      "Watch the Acer outlet and bundled warranty promos — free accidental-damage coverage during sales is real hidden value.",
+    ],
+    faqs: [
+      {
+        q: "Are Acer laptops good value?",
+        a: "Yes at their price points — Acer targets specs-per-dollar leadership, especially in Chromebooks and Nitro gaming laptops. The trade-offs are build quality and thermals versus premium brands, not raw performance per dollar.",
+      },
+      {
+        q: "When do Acer deals run?",
+        a: "Constantly — shallow promo cycles at Amazon, Walmart, and Best Buy rotate through Acer SKUs, with deeper discounts during back-to-school and Black Friday. The Acer outlet adds refurbished/clearance markdowns year-round.",
+      },
+      {
+        q: "Is Acer Predator or Nitro better for value?",
+        a: "Nitro is the value line — it hits lower price points at the same GPU tier as competitors. Predator is the premium tier; buy it on sale events rather than expecting everyday value pricing.",
+      },
+    ],
+  },
+
+  apple: {
+    slug: "apple",
+    name: "Apple",
+    retailers: ["apple"],
+    network: "none",
+    programStatus: "none",
+    category: "Electronics",
+    tagline: "Apple almost never discounts — but resellers do. Here's how to actually pay less.",
+    about: [
+      "The first thing to know about Apple deals: Apple itself essentially never discounts. The Apple Store holds list prices with religious discipline, and the closest thing to a sale is the annual Black Friday gift-card promotion (buy a device, get a modest Apple gift card) and the back-to-school education bundle (typically a gift card or AirPods with a Mac/iPad purchase). If you're waiting for apple.com to run a real sale, you'll wait forever — the deals live at authorized resellers.",
+      "Authorized resellers — Amazon, Best Buy, B&H, Adorama, Walmart, Costco — are where real Apple discounts happen. MacBooks and iPads routinely run meaningful markdowns at these retailers, especially on just-superseded models. Costco's member pricing and extended-return-policy sweeten the deal further. The pattern to exploit: when Apple announces a new model, resellers clear the previous generation aggressively — that's the single best window to buy Apple hardware below list, often with the same warranty coverage.",
+      "Apple's own refurbished store is the exception to the no-discount rule and it's excellent: certified refurbished Macs, iPads, and iPhones carry the same one-year warranty and are eligible for AppleCare, at real markdowns versus new. For most buyers the refurbished store beats paying list — the units are returns and overstock reconditioned to new condition standards. The other direct lever is education pricing: students, parents of students, and educators get a standing discount on Macs and iPads year-round, stackable with the back-to-school promo.",
+    ],
+    tips: [
+      "Ignore apple.com for deals — authorized resellers (Amazon, Best Buy, Costco, B&H) carry all the real discounts.",
+      "New-model launch = previous-generation clearance at resellers — the single best Apple buying window.",
+      "Apple's certified refurbished store carries the same warranty as new at real markdowns — the only direct discount channel.",
+      "Education pricing works year-round for students and educators and stacks with the back-to-school promo.",
+    ],
+    faqs: [
+      {
+        q: "Does Apple ever have sales?",
+        a: "Almost never — the Apple Store holds list price except for the annual Black Friday gift-card promo and the back-to-school education bundle. Real discounts happen at authorized resellers and in Apple's certified refurbished store.",
+      },
+      {
+        q: "Where are the best Apple deals?",
+        a: "Amazon, Best Buy, B&H, Adorama, and Costco carry the real markdowns — especially on previous-generation models right after a new launch. Apple's own refurbished store is the only direct discount channel.",
+      },
+      {
+        q: "Is Apple refurbished worth it?",
+        a: "Yes — certified refurbished units carry the same one-year warranty and AppleCare eligibility as new, at meaningful markdowns. For most buyers it beats paying list price.",
+      },
+    ],
+  },
+
+  wayfair: {
+    slug: "wayfair",
+    name: "Wayfair",
+    retailers: ["wayfair"],
+    network: "impact",
+    programStatus: "joinable",
+    category: "Home & Furniture",
+    tagline: "Way Day and the open-box outlet — furniture's perpetual-sale machine, decoded.",
+    about: [
+      "Wayfair runs a perpetual-sale model similar to online course providers: list prices are inflated reference points, and the site is effectively always running a promotion. That doesn't mean every price is good — it means you should judge Wayfair prices against competitors, not against the site's own strikethrough. The genuinely deal-worthy moments are Way Day (the brand's flagship sale event), end-of-season clearance, and the open-box section, where returned furniture sells at real markdowns.",
+      "Wayfair's house brands are where the catalog's real value lives: the dozens of Wayfair-owned labels (Andover Mills, Mercury Row, Three Posts, etc.) are private-label furniture manufactured to hit price points, and their 'sale' prices are effectively the regular prices. The quality is reasonable for the price tier but not premium — set expectations accordingly. Filtering by review count and rating matters more here than on curated furniture sites because quality variance across the catalog is high.",
+      "Delivery economics change the real price comparison: free-shipping thresholds, and the fact that large furniture ships via scheduled freight on bigger items, mean the sticker price isn't the comparison point — delivered price is. Wayfair Professional (free business account) unlocks additional pricing tiers for anyone who can qualify, and the rewards/credit-card program adds a percentage back on purchases.",
+    ],
+    tips: [
+      "Judge Wayfair prices against competitors, not the strikethrough — the site is perpetually 'on sale' by design.",
+      "Way Day and end-of-season clearance are the genuine deal events; open-box is the year-round sleeper channel.",
+      "House brands are private-label price-point furniture — filter by reviews and rating since quality varies widely.",
+      "Compare delivered price, not sticker — freight and shipping terms change the real cost on large items.",
+    ],
+    faqs: [
+      {
+        q: "Is Wayfair always on sale?",
+        a: "Effectively yes — list prices are reference points and promotions run continuously. The real deal events are Way Day, seasonal clearance, and the open-box section; otherwise compare the checkout price against competitors.",
+      },
+      {
+        q: "What is Way Day?",
+        a: "Wayfair's flagship annual sale event — the deepest legitimate discounts of the year across the catalog, including premium brands that rarely discount otherwise.",
+      },
+      {
+        q: "Is Wayfair furniture good quality?",
+        a: "It varies widely — the catalog spans budget private-label to mid-range brands. Filter by review count and rating, and check dimensions carefully; value at the low end is real but it's price-tier furniture.",
+      },
+    ],
+  },
+
+  sephora: {
+    slug: "sephora",
+    name: "Sephora",
+    retailers: ["sephora"],
+    network: "impact",
+    programStatus: "joinable",
+    category: "Beauty",
+    tagline: "The Savings Event is the real sale — everything else is points math.",
+    about: [
+      "Sephora's deal structure is unusually honest about its rhythm: the brand rarely discounts outside its two or three major annual Savings Events, when Beauty Insider members get tiered percentage discounts (the Rouge tier gets the highest). Almost everything else in the 'deals' space is value-set math — limited-edition kits and holiday sets that bundle full-size products at below the sum of their individual prices. Learning to spot genuine value sets versus repackaged samples is the core Sephora deal skill.",
+      "The Beauty Insider program is the backbone: points accumulate per dollar and convert to rewards — deluxe samples or cash-value discounts at higher tiers. The point-multiplier events (2x-4x points on specific categories or brands) are effectively deferred discounts if you redeem strategically. Rouge-tier early access matters during Savings Events because popular sets sell out — shopping in the first hours of Rouge access is a real advantage, not a marketing gimmick.",
+      "The sale section exists but it's mostly end-of-line shades and discontinued sets — worth a look but rarely the deepest value. Free-shipping thresholds and the generous sample-per-order policy (choose samples at checkout) add marginal value to every order. The honest summary: buy during Savings Events at your tier's discount, buy value sets when the math beats the individual prices, and let points accumulate for the multiplier windows.",
+    ],
+    tips: [
+      "The Savings Events (spring and holiday) are the only real sales — plan major purchases around your Beauty Insider tier's discount window.",
+      "Value sets beat individual prices when the math works — check the per-ounce cost against buying the products separately.",
+      "Point-multiplier events are deferred discounts — shop during them and redeem strategically.",
+      "Rouge early access matters on popular sets — they genuinely sell out before general access opens.",
+    ],
+    faqs: [
+      {
+        q: "When does Sephora have sales?",
+        a: "Two to three major Beauty Insider Savings Events per year (spring and holiday are the big ones) with tiered discounts by membership level. Outside those, 'deals' are mostly value sets and the clearance section.",
+      },
+      {
+        q: "Is Sephora Beauty Insider worth it?",
+        a: "Yes — it's free and the points, birthday gift, and Savings Event tiered discounts are real value. The program rewards frequency; occasional shoppers still benefit from the sale-tier access.",
+      },
+      {
+        q: "Are Sephora value sets actually a deal?",
+        a: "When the math works — genuine value sets bundle full-size products below their combined individual prices. Check the per-ounce cost; some 'sets' are mostly deluxe samples repackaged.",
+      },
+    ],
+  },
+
+  petsmart: {
+    slug: "petsmart",
+    name: "PetSmart",
+    retailers: ["petsmart"],
+    network: "impact",
+    programStatus: "joinable",
+    category: "Pet Supplies",
+    tagline: "Treats points and same-day pickup math — beating the sticker at the pet store.",
+    about: [
+      "PetSmart's deal architecture centers on the Treats rewards program: points per dollar, member-exclusive pricing on tagged items throughout the store, and periodic bonus-point events that effectively discount future purchases. The member prices are the first thing to notice — a non-trivial share of the store's everyday pricing is only available to Treats members, making the free account essentially mandatory for regular shoppers.",
+      "Autoship and repeat-delivery promotions put PetSmart in competition with Chewy and Amazon on consumables: first-autoship discounts run deep (the promotional first-order percentage is the real draw), and the ongoing autoship discount plus Treats points can beat single-purchase pricing on food and litter. Buying online for in-store pickup adds periodic promo-code discounts — PetSmart runs 'buy online, pick up in store' percentage promos that don't apply to walk-in purchases.",
+      "The clearance rhythm follows seasonality: holiday and seasonal items clear steeply after the event, and food approaching rotation dates gets marked down in-store. Services (grooming, training, boarding) run their own promotional calendar — bundled service packages and first-visit discounts are the standard deal format. For big consumable purchases, comparing PetSmart's autoship-plus-Treats math against Chewy's autoship discount is the honest way to pick between them.",
+    ],
+    tips: [
+      "Treats membership is effectively mandatory — a large share of store pricing is member-only.",
+      "First-autoship discounts are the deepest single deal — use them on your biggest consumable order.",
+      "Buy-online-pickup-in-store promos discount orders that walk-in purchases can't get — check for codes before shopping in person.",
+      "Compare autoship + Treats math against Chewy on recurring consumables — the winner varies by product.",
+    ],
+    faqs: [
+      {
+        q: "Is PetSmart Treats worth joining?",
+        a: "Yes — it's free and a significant share of in-store pricing is member-only, plus points convert to discounts and services. Not joining means paying more on most trips.",
+      },
+      {
+        q: "Is PetSmart or Chewy cheaper?",
+        a: "It depends on the product — compare PetSmart's autoship + Treats points total against Chewy's autoship price on the specific items you buy. PetSmart adds same-day pickup as an advantage; Chewy often wins on shipped heavy consumables.",
+      },
+      {
+        q: "Does PetSmart price match?",
+        a: "PetSmart has historically matched select competitor prices including its own online pricing in-store — check current policy details at the register, and note that online-order pickup promos often beat the walk-in price anyway.",
+      },
+    ],
+  },
+
+  staples: {
+    slug: "staples",
+    name: "Staples",
+    retailers: ["staples"],
+    network: "impact",
+    programStatus: "joinable",
+    category: "Office Supplies",
+    tagline: "Rewards, coupons, and the clearance corner — office supplies at real discounts.",
+    about: [
+      "Staples' deal mechanics are built on three pillars: Easy Rewards (points per dollar with member pricing), the constant rotation of category coupons, and the clearance section which clears deeper than most office retailers. The Easy Rewards program is the foundation — member pricing applies across the store and points convert to rewards certificates, making the free account the entry requirement for real pricing.",
+      "Coupon culture is strong at Staples: weekly category coupons (percentage off tech accessories, dollars off furniture) rotate constantly and are the main lever on big-ticket purchases like chairs and monitors. Stacking rules are stricter than HP's but category coupons plus already-sale prices produce the good effective discounts. The 'buy online, pick up in store' channel occasionally carries exclusive promo codes worth checking before any in-store trip.",
+      "Back-to-school season is Staples' Super Bowl — loss-leader pricing on supplies (paper, pens, folders at near-cost) draws volume, and it's the single best window for stocking up on basics. For furniture and tech, the clearance and refurbished sections carry deeper markdowns than the weekly sales. Ink and toner economics deserve their own comparison: Staples' private-label ink undercuts OEM cartridges substantially, and rewards sometimes apply to them — a real saving for regular printers.",
+    ],
+    tips: [
+      "Easy Rewards is the entry requirement — member pricing and points certificates apply on top of everything else.",
+      "Weekly category coupons are the lever on chairs, monitors, and furniture — check for an applicable code before big-ticket purchases.",
+      "Back-to-school season brings loss-leader pricing on supply basics — the best stocking-up window of the year.",
+      "Staples-brand ink undercuts OEM cartridges substantially — run the comparison before buying name-brand toner.",
+    ],
+    faqs: [
+      {
+        q: "Is Staples Easy Rewards worth it?",
+        a: "Yes — free membership unlocks member pricing store-wide and points convert to reward certificates. It's the baseline for getting real prices at Staples.",
+      },
+      {
+        q: "When is the best time to buy office supplies?",
+        a: "Back-to-school season (July-September) for basics — loss-leader pricing on paper, pens, and supplies. Furniture and tech deals rotate weekly via category coupons and clearance.",
+      },
+      {
+        q: "Does Staples do price matching?",
+        a: "Staples has a price-match policy against select competitors — check current terms, and stack the comparison with an applicable category coupon for the best effective price.",
+      },
+    ],
+  },
+
+  nordstrom: {
+    slug: "nordstrom",
+    name: "Nordstrom",
+    retailers: ["nordstrom"],
+    network: "rakuten",
+    programStatus: "joinable",
+    category: "Fashion",
+    tagline: "Anniversary Sale is the event — the rest of the year is Nordy Club and Rack math.",
+    about: [
+      "Nordstrom's discount calendar centers on one genuinely important event: the Anniversary Sale, which is structurally different from every other retailer's sale — it's new-season merchandise marked down before the season, not clearance of old stock. That inversion makes it the real buying window for fall wardrobes. Everything else on the calendar (Half-Yearly sales, Designer Clearance) follows the normal end-of-season pattern and is good but less unusual.",
+      "The Nordy Club rewards program is straightforward value: points per dollar converting to Nordstrom Notes, with member tiers unlocking early Anniversary Sale access — which matters because the best items genuinely sell out during the early-access window. Nordstrom cardholders get the highest tier of access and extra points days; for regular Nordstrom shoppers the card math is favorable, for occasional shoppers the free Club membership is the right tier.",
+      "Nordstrom Rack is the off-price arm and operates as a separate discount channel — Nordstrom merchandise flows there at markdowns alongside purpose-bought off-price inventory. Clear the Rack events add extra percentages off clearance, producing the deepest effective prices in the Nordstrom ecosystem. For deal purposes: Anniversary Sale for new-season, end-of-season sales for current-season, Rack for the deepest everyday discounts on the same brands.",
+    ],
+    tips: [
+      "Anniversary Sale is the real event — new-season items discounted before the season starts, which inverts the normal clearance model.",
+      "Nordy Club early access matters — the best Anniversary items sell out before general access opens.",
+      "Clear the Rack events at Nordstrom Rack add extra percentage off clearance — the deepest ecosystem pricing.",
+      "End-of-season sales are solid but conventional — save your patience for Anniversary timing on big wardrobe purchases.",
+    ],
+    faqs: [
+      {
+        q: "What is the Nordstrom Anniversary Sale?",
+        a: "Nordstrom's flagship summer event where new fall merchandise is discounted before the season — the reverse of a normal clearance sale. It's the best buying window for new-season items; Nordy Club members get early access by tier.",
+      },
+      {
+        q: "Is the Nordy Club worth joining?",
+        a: "Yes — free membership earns points toward Nordstrom Notes and unlocks Anniversary Sale early access. The store card adds higher-tier benefits but is only worth it for regular Nordstrom shoppers.",
+      },
+      {
+        q: "Is Nordstrom Rack the same merchandise?",
+        a: "Partially — Nordstrom sends markdowns there, but the Rack also buys off-price inventory directly. Clear the Rack events (extra percentage off clearance) are the deepest discount windows.",
+      },
+    ],
+  },
+
+  home_depot: {
+    slug: "home-depot",
+    name: "Home Depot",
+    retailers: ["home_depot"],
+    network: "none",
+    programStatus: "none",
+    category: "Home Improvement",
+    tagline: "Special Buy of the Day and pro-grade timing — the orange store's real deal channels.",
+    about: [
+      "Home Depot's deal structure is more sophisticated than its big-box image suggests. The Special Buy of the Day is the flagship daily deal — rotating deep markdowns on specific categories, announced each morning online. Over that sits a layered promotional calendar: Spring Black Friday (the biggest event, timed to project season), Memorial Day/Labor Day events, and the end-of-season clearances where patio furniture, grills, and seasonal items drop steeply.",
+      "The Pro and Pro Xtra programs matter even for non-pros on large purchases — bulk pricing tiers and the paint rewards program produce real discounts. Price-match policy covers identical items at major competitors including online, which is the standard move when an item is cheaper elsewhere but you want it today. The tool-rental channel is an underpriced alternative to buying for one-off projects — a tool that costs hundreds to buy rents for tens per day.",
+      "Discounted gift cards are the power-user lever: secondary-market Home Depot gift cards sell at a discount, which stacks on top of any sale price — a reliable few-percent-off on top of everything else. Reconditioned tools (HD's refurbished channel) carry warranty at real markdowns, and open-box appliances negotiate in-store — there's actual flex at the register on floor models and dented boxes that doesn't exist online.",
+    ],
+    tips: [
+      "Special Buy of the Day rotates deep daily markdowns — check it before any significant purchase.",
+      "Spring Black Friday and end-of-season clearance are the two real deal events — time project purchases around them.",
+      "Discounted gift cards from the secondary market stack on top of sale prices — a reliable extra few percent.",
+      "Open-box appliances and floor models negotiate in-store — ask at the register; the markdown isn't online.",
+    ],
+    faqs: [
+      {
+        q: "When is the best time to buy at Home Depot?",
+        a: "Spring Black Friday for project season, end-of-season clearance for patio/grills/seasonal, and the daily Special Buy for specific categories. Discounted gift cards stack on top of any of these.",
+      },
+      {
+        q: "Does Home Depot price match?",
+        a: "Yes — identical items at major competitors including online prices, with some exclusions. It's the standard move when an item is cheaper elsewhere but you need it today.",
+      },
+      {
+        q: "Is Home Depot tool rental worth it?",
+        a: "For one-off projects, strongly — tools that cost hundreds to buy rent for tens per day. Buying makes sense only when the rental math crosses the purchase price on repeat use.",
+      },
+    ],
+  },
+
+  shein: {
+    slug: "shein",
+    name: "SHEIN",
+    retailers: ["shein"],
+    network: "impact",
+    programStatus: "joinable",
+    category: "Fashion",
+    tagline: "Ultra-fast fashion's coupon machine — the real price is always below the sticker.",
+    about: [
+      "SHEIN's pricing model is engineered so that nobody pays list price: coupon codes are permanent fixtures (the rotating percentage-off codes on the site banner, app, and email/SMS list), flash sales rotate hourly, and the points system discounts repeat purchases. The game isn't finding discounts — it's stacking them correctly: a site-wide coupon plus points redemption plus a flash-sale price produces the real bottom, which is typically 15-25% below the already-low sticker.",
+      "The coupon hierarchy matters: new-user codes are the deepest single discount, so the first order should be your biggest. Newsletter and app-exclusive codes rotate; the app carries coupons and daily check-in points that the web storefront doesn't. Points accumulate through purchases, reviews with photos, and daily check-ins — they convert to direct checkout discounts and expire, so they're use-it-or-lose-it value.",
+      "Quality expectations should match the price tier — SHEIN is ultra-fast fashion where sizing and fabric quality vary by item, and reviews with photos are the essential quality filter before ordering. Shipping thresholds and the occasional free-shipping promo change the real total on small orders. For returns, check the policy per market — it's the standard weak point of ultra-low-price fashion and worth knowing before stocking a cart.",
+    ],
+    tips: [
+      "Never pay sticker — a site-wide coupon plus points plus flash-sale pricing is the real price, typically 15-25% below listed.",
+      "Use your first-order code on a big cart — new-user discounts are the deepest single promo SHEIN offers.",
+      "The app has exclusive coupons and daily check-in points the website doesn't — worth installing if you shop regularly.",
+      "Reviews with photos are the quality filter — sizing and fabric vary item-to-item, check before ordering.",
+    ],
+    faqs: [
+      {
+        q: "How do SHEIN coupons work?",
+        a: "Codes rotate on the site banner, app, and email/SMS list — a site-wide coupon stacks with flash-sale prices and redeemable points. The new-user code is the deepest single discount, so apply it to your largest order.",
+      },
+      {
+        q: "Are SHEIN points worth collecting?",
+        a: "Yes — they convert directly to checkout discounts and accumulate through purchases, photo reviews, and app check-ins. They expire, so redeem them rather than hoarding.",
+      },
+      {
+        q: "Is SHEIN quality good?",
+        a: "It's ultra-fast fashion — quality and sizing vary by item at the price tier. Reviews with customer photos are the reliable filter; check them before ordering anything.",
+      },
+    ],
+  },
+
 };
 
 export const MERCHANT_SLUGS = Object.values(MERCHANTS).map((m) => m.slug);

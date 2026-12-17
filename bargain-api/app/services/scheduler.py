@@ -419,6 +419,7 @@ class ScanScheduler:
                                 existing.net_profit = (orig - buy) if orig else 0
                                 existing.roi = float((orig - buy) / orig) if orig and orig > 0 else 0
                                 existing.detected_at = datetime.utcnow()
+                                existing.category = deal.get("category") or existing.category
                                 db.commit()
                                 record_price_snapshot(
                                     db, deal_id, deal.get("retailer", "unknown"), buy
@@ -457,6 +458,7 @@ class ScanScheduler:
                                 is_profitable=True,
                                 status="active",
                                 detected_at=datetime.utcnow(),
+                                category=deal.get("category") or None,
                             )
                             db.add(new_deal)
                             new_deal.score = calculate_deal_score(new_deal)

@@ -671,6 +671,7 @@ async def scrape_all_deals_public(
                         existing.net_profit = (orig - buy) if orig else 0
                         existing.roi = float((orig - buy) / orig) if orig and orig > 0 else 0
                         existing.detected_at = datetime.utcnow()
+                        existing.category = deal.get("category") or existing.category
                         db.commit()
                         impact_saved += 1
                         continue
@@ -693,6 +694,7 @@ async def scrape_all_deals_public(
                         is_profitable=True,
                         status="active",
                         detected_at=datetime.utcnow(),
+                        category=deal.get("category") or None,
                     )
                     db.add(new_deal)
                     db.commit()
@@ -1226,6 +1228,7 @@ async def scrape_impact_deals_public(
                     existing.net_profit = (orig - buy) if orig else 0
                     existing.roi = float((orig - buy) / orig) if orig and orig > 0 else 0
                     existing.detected_at = datetime.utcnow()
+                    existing.category = deal.get("category") or existing.category
                     db.commit()
                     deals_saved += 1
                     continue
@@ -1260,6 +1263,7 @@ async def scrape_impact_deals_public(
                     is_profitable=True,
                     status="active",
                     detected_at=datetime.utcnow(),
+                    category=deal.get("category") or None,
                 )
                 db.add(new_deal)
                 db.commit()

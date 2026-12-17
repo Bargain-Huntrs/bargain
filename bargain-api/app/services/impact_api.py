@@ -12,6 +12,7 @@ Version: 16 (set via IR-Version header or IrVersion query param)
 """
 import asyncio
 import logging
+import re
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
@@ -263,7 +264,7 @@ async def fetch_catalogs() -> list[dict]:
         return []
 
 
-async def fetch_catalog_items(catalog_id: str, page_size: int = 50, page: int = 1) -> list[ImpactProduct]:
+async def fetch_catalog_items(catalog_id: str, page_size: int = 50, page: int = 1, query: str = "") -> list[ImpactProduct]:
     """Fetch products from a specific catalog.
 
     Args:
@@ -285,10 +286,13 @@ async def fetch_catalog_items(catalog_id: str, page_size: int = 50, page: int = 
     try:
         async with httpx.AsyncClient(timeout=30.0) as client:
             url = f"{IMPACT_API_BASE}/Mediapartners/{sid}/Catalogs/{catalog_id}/Items"
-            resp = await client.get(url, auth=auth, headers=headers, params={
+            params = {
                 "PageSize": str(page_size),
                 "Page": str(page),
-            })
+            }
+            if query:
+                params["Query"] = query
+            resp = await client.get(url, auth=auth, headers=headers, params=params)
 
             if resp.status_code != 200:
                 logger.warning(f"Impact catalog {catalog_id} items error: {resp.status_code}")
@@ -518,7 +522,9 @@ async def fetch_promo_codes() -> list[ImpactPromoCode]:
     return promos
 
 
-async def fetch_walmart_deals(min_discount: int = 15, max_products: int = 100) -> list[ImpactProduct]:
+async def fetch_walmart_deals(
+    min_discount: int = 15, max_products: int = 100, min_price: float = 15.0
+) -> list[ImpactProduct]:
     """Fetch discounted Walmart products specifically, bypassing the small-catalog cutoff.
 
     ``fetch_discounted_products`` only scans catalogs with <= 50,000 items so it can
@@ -530,38 +536,74 @@ async def fetch_walmart_deals(min_discount: int = 15, max_products: int = 100) -
     if not _is_configured():
         return []
 
-    campaigns = await fetch_campaigns()
-    walmart_campaign_ids = {
-        c.campaign_id for c in campaigns if "walmart" in c.campaign_name.lower()
-    }
-    if not walmart_campaign_ids:
-        logger.info("Impact: no Walmart campaign found (program not joined/approved yet)")
-        return []
+    # Walmart's Impact catalog head is dominated by Personal Care / Beauty /
+    # travel-toiletry SKUs — categories its program excludes or pays ~0-1% on
+    # and that our audience doesn't buy. Skip them and scan deeper so the feed
+    # reaches electronics/toys/home where commission actually exists.
+    junk_category = re.compile(
+        r"(personal care|beauty|health|baby|grocery|pharmacy|household essentials|unnav|toiletry|bath & body|fragrance|oral care)",
+        re.IGNORECASE,
+    )
 
     catalogs = await fetch_catalogs()
     walmart_catalog_ids = [
         c.get("Id") for c in catalogs
-        if str(c.get("CampaignId", "")) in walmart_campaign_ids and c.get("Id")
+        if c.get("Id") and "walmart" in (c.get("AdvertiserName", "") + c.get("CampaignName", "")).lower()
     ]
     if not walmart_catalog_ids:
-        logger.info("Impact: Walmart campaign has no product catalogs")
+        logger.info("Impact: no Walmart catalogs found (program not joined/approved yet)")
         return []
+    walmart_campaign_ids = {
+        str(c.get("CampaignId", "")) for c in catalogs
+        if "walmart" in (c.get("AdvertiserName", "") + c.get("CampaignName", "")).lower()
+    }
+
+    # Walmart exposes ~80 per-department catalogs (e.g. "07 TOYS",
+    # "3P 72 ELECTRONICS"). The first catalog (02 PERSONAL CARE) previously
+    # absorbed the entire product budget — everything we surfaced was toiletry
+    # consumables that Walmart excludes from commission or pays ~0-1% on.
+    # Restrict to departments the program actually pays on.
+    paying_departments = (
+        "media and gaming", "cameras and supplies", "toys",
+        "sporting goods", "automotive", "hardware and tools",
+        "do it yourself", "cook and dine", "patio and garden",
+        "home decor", "electronics", "furniture", "home management",
+        "wireless", "books and magazines", "pets and supplies",
+        "apparel", "shoes", "jewelry", "seasonal",
+        "arts crafts sewing", "bedding", "stationery", "accessories",
+    )
+    paying_catalog_ids = [
+        c.get("Id") for c in catalogs
+        if str(c.get("CampaignId", "")) in walmart_campaign_ids
+        and c.get("Id")
+        and any(d in (c.get("Name") or "").lower() for d in paying_departments)
+    ]
 
     discounted: list[ImpactProduct] = []
-    max_pages = 20  # up to 1,000 items per catalog (50/page) before giving up
-    for catalog_id in walmart_catalog_ids:
+    seen_ids: set = set()
+    max_pages = 3  # 150 items per department is plenty for a daily pick
+    for catalog_id in paying_catalog_ids:
         page = 1
         while page <= max_pages and len(discounted) < max_products:
             items = await fetch_catalog_items(catalog_id, page_size=50, page=page)
             if not items:
                 break
             for item in items:
+                if item.product_id in seen_ids:
+                    continue
                 if _is_localized_url(item.url):
                     continue
                 if not (item.original_price and item.price and item.original_price > item.price):
                     continue
+                # Sub-$15 third-party marketplace consumables — near-zero
+                # commission with no buyer intent.
+                if float(item.price) < min_price:
+                    continue
+                if item.category and junk_category.search(item.category):
+                    continue
                 discount = int(round((1 - float(item.price) / float(item.original_price)) * 100))
                 if discount >= min_discount:
+                    seen_ids.add(item.product_id)
                     discounted.append(item)
             page += 1
 
@@ -614,6 +656,8 @@ async def fetch_all_impact_deals() -> list[dict]:
             "retailer": _normalize_retailer(product.campaign_name),
             "network": "impact",
             "campaign_id": product.campaign_id,
+            "category": product.category,
+            "brand": product.brand,
         })
 
     if filtered_count:

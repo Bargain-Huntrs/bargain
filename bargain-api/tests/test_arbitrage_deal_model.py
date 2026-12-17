@@ -80,3 +80,34 @@ def test_failed_invoice_does_not_immediately_remove_paid_access():
     assert user.subscription_tier == "hunter"
     assert sub.status == "past_due"
     assert db.commits == 1
+
+
+def test_sms_recipients_require_verified_phone_ownership():
+    import uuid
+    from app.db.models import User
+    from app.services.notification_service import get_sms_recipients
+
+    class Q:
+        def __init__(self, rows):
+            self.rows = rows
+
+        def all(self):
+            return self.rows
+
+    class DB:
+        def __init__(self, rows):
+            self.rows = rows
+
+        def query(self, model):
+            return Q(self.rows)
+
+    base = dict(
+        subscription_tier="hunter",
+        sms_deal_alerts=True,
+        phone_number="+15550123456",
+        subscribed_niches=[],
+    )
+    verified = User(id=uuid.uuid4(), phone_verified=True, **base)
+    unverified = User(id=uuid.uuid4(), phone_verified=False, **base)
+
+    assert get_sms_recipients(DB([verified, unverified])) == ["+15550123456"]

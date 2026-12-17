@@ -504,6 +504,12 @@ def get_sms_recipients(db: Session, niche: Optional[str] = None) -> list[str]:
         if user_in_quiet_hours(u):
             continue
 
+        # SMS is tightly regulated (TCPA). A typed-in phone number is not
+        # proof of ownership/consent until Firebase verification succeeds,
+        # so unverified numbers must never receive automated deal alerts.
+        if not getattr(u, "phone_verified", False):
+            continue
+
         phone = getattr(u, "phone_number", None)
         if phone:
             recipients.append(phone)

@@ -1,6 +1,6 @@
 from sqlalchemy import Column, String, DateTime, Date, Numeric, Boolean, JSON, ForeignKey, Integer, LargeBinary, Float, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import UUID, ARRAY
-from sqlalchemy.orm import relationship
+from sqlalchemy.orm import relationship, validates
 from app.db.session import Base
 import uuid
 from datetime import datetime
@@ -254,6 +254,15 @@ class ArbitrageDeal(Base):
     alerted_at = Column(DateTime)
     archived_at = Column(DateTime, index=True)  # set when status -> archived; row deleted 90d after
     created_at = Column(DateTime, default=datetime.utcnow)
+
+    @validates("category")
+    def _clamp_category(self, key, value):
+        # Merchant feed taxonomies can be much deeper than the varchar(100)
+        # column. Preserve the useful prefix instead of losing the whole deal
+        # to a StringDataRightTruncation error at insert/update time.
+        if isinstance(value, str) and len(value) > 100:
+            return value[:100].rstrip("> ")
+        return value
 
 
 class SavedDeal(Base):

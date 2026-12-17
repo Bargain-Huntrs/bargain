@@ -37,6 +37,11 @@ export default function SignupPage() {
     setError("");
     setErrorStatus(null);
     setLoading(true);
+    if (phone.trim() && !phoneToken) {
+      setError("Verify your phone with the one-time SMS code, or clear the phone field.");
+      setLoading(false);
+      return;
+    }
     const result = await authService.register({
       email, password, referralCode,
       firstName, lastName,
@@ -146,12 +151,11 @@ export default function SignupPage() {
                   htmlFor="phone"
                   className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5"
                 >
-                  Mobile number <span className="text-zinc-400">(verification recommended)</span>
+                  Mobile number <span className="text-zinc-400">(optional, SMS-verified)</span>
                 </label>
                 <input
                   id="phone"
                   type="tel"
-                  required
                   autoComplete="tel"
                   placeholder="+15551234567"
                   value={phone}
@@ -172,7 +176,7 @@ export default function SignupPage() {
                   )
                 )}
                 <p className="mt-1.5 text-xs text-zinc-500 dark:text-zinc-600">
-                  Include country code — e.g. +1 for US. Verify with a one-time SMS code to enable SMS deal alerts.
+                  Optional. Include country code — e.g. +1 for US. Numbers are saved only after SMS verification and are used for SMS deal alerts.
                 </p>
               </div>
 

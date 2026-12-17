@@ -117,6 +117,83 @@ class TestAuthFlow:
         assert profile["email"] == "flow@test.com"
         assert profile["firstName"] == "Flow"
 
+
+    def test_register_ignores_unverified_phone_and_defers_digest(self, client, db_mock):
+        """A well-formed but unproven phone number is not stored as account PII,
+        and the marketing digest stays pending until email ownership is verified."""
+        from app.db.models import NewsletterSubscriber, User
+
+        db_mock.first_return = None  # no existing user
+        resp = client.post(
+            "/api/v1/auth/register",
+            json={
+                "email": "privacy@test.com",
+                "password": "SecretPass123!",
+                "firstName": "Privacy",
+                "lastName": "Tester",
+                "phoneNumber": "+15550001111",
+            },
+        )
+        assert resp.status_code == 200, resp.text
+        user = next(obj for obj in db_mock.added if isinstance(obj, User))
+        assert user.phone_number is None
+        assert user.phone_verified is False
+        assert resp.json()["user"]["phoneNumber"] is None
+
+        subscriber = next(obj for obj in db_mock.added if isinstance(obj, NewsletterSubscriber))
+        assert subscriber.is_active is False
+        assert subscriber.source == "account_signup_pending"
+
+    def test_register_stores_only_firebase_verified_phone(self, client, db_mock):
+        from app.db.models import User
+
+        db_mock.first_return = None
+        with patch("app.routers.auth._verify_firebase_phone_token", return_value="+15550002222"):
+            resp = client.post(
+                "/api/v1/auth/register",
+                json={
+                    "email": "verifiedphone@test.com",
+                    "password": "SecretPass123!",
+                    "firstName": "Verified",
+                    "lastName": "Phone",
+                    "phoneNumber": "+15550002222",
+                    "phoneIdToken": "firebase-token",
+                },
+            )
+        assert resp.status_code == 200, resp.text
+        user = next(obj for obj in db_mock.added if isinstance(obj, User))
+        assert user.phone_number == "+15550002222"
+        assert user.phone_verified is True
+
+    def test_verify_email_activates_pending_account_digest(self, client, db_mock):
+        from app.db.models import NewsletterSubscriber, User
+        from app.routers.auth import _make_email_verify_token
+
+        user = User(
+            email="digest@test.com",
+            hashed_password="x",
+            first_name="Digest",
+            last_name="Tester",
+            is_active=True,
+        )
+        user.id = uuid.uuid4()
+        subscriber = NewsletterSubscriber(
+            email="digest@test.com",
+            source="account_signup_pending",
+            is_active=False,
+        )
+        db_mock.first_return = user
+        db_mock.first_return_for(NewsletterSubscriber, subscriber)
+
+        resp = client.post(
+            "/api/v1/auth/verify-email",
+            json={"token": _make_email_verify_token(user.id)},
+        )
+        assert resp.status_code == 200, resp.text
+        assert user.email_verified is True
+        assert subscriber.is_active is True
+        assert subscriber.source == "account_signup"
+
     def test_login_wrong_password(self, client, db_mock):
         """Login with incorrect credentials returns 401."""
         # First register to get a user with a known password hash

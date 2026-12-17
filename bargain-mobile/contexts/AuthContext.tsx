@@ -20,7 +20,6 @@ interface SignUpFields {
   password: string;
   firstName: string;
   lastName: string;
-  phoneNumber: string;
 }
 
 interface AuthCtx {
@@ -102,7 +101,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signUp = useCallback(async (f: SignUpFields) => {
-    const u = await svcSignUp(f.email, f.password, f.firstName, f.lastName, f.phoneNumber);
+    const u = await svcSignUp(f.email, f.password, f.firstName, f.lastName);
     setUser(u);
     setToken(await getFreshToken());
     setStatus('authed');

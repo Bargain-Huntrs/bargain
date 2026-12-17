@@ -142,19 +142,18 @@ export async function signIn(email: string, password: string): Promise<SessionUs
 }
 
 /**
- * Register — bargain-api requires an E.164 phone number on signup (the site
- * verifies it via Firebase; the token is optional, so mobile signs up with a
- * valid-format number and phone_verified stays false until verified on web).
+ * Register — phone numbers are optional and are only stored after SMS
+ * verification. Mobile signup therefore collects no phone number; users can
+ * verify one later from the web dashboard for SMS alerts.
  */
 export async function signUp(
   email: string,
   password: string,
   firstName: string,
   lastName: string,
-  phoneNumber: string,
 ): Promise<SessionUser> {
   const res = await api<AuthResponse>('/api/v1/auth/register', {
-    body: { email, password, firstName, lastName, phoneNumber },
+    body: { email, password, firstName, lastName },
   });
   return storeSession(res);
 }

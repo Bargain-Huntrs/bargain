@@ -2,8 +2,8 @@
 // bargain-api's real routes:
 //   sign in → POST /api/v1/auth/login    {email, password}
 //   sign up → POST /api/v1/auth/register {email, password, firstName,
-//              lastName, phoneNumber}   (phone must be E.164 — the API
-//              enforces ^\+[1-9]\d{6,14}$ and a strong password)
+//              lastName}   (strong password enforced; phone verification
+//              happens later on web for users who want SMS alerts)
 //   forgot  → POST /api/v1/auth/forgot-password {email}
 // Guest browse is offered — the deals feed is public (app review can see it
 // without an account).
@@ -25,25 +25,12 @@ import { api } from '../services/api';
 import { BrandMark, Btn, Field, Screen } from '../components/ui';
 import { colors } from '../theme/colors';
 
-const E164 = /^\+[1-9]\d{6,14}$/;
-
-/** "555 123 4567" → "+15551234567" (US default); keeps an explicit +. */
-function toE164(raw: string): string {
-  const t = raw.trim();
-  if (t.startsWith('+')) return '+' + t.slice(1).replace(/\D/g, '');
-  const digits = t.replace(/\D/g, '');
-  if (digits.length === 10) return '+1' + digits;
-  if (digits.length === 11 && digits.startsWith('1')) return '+' + digits;
-  return '+' + digits;
-}
-
 export default function Login() {
   const router = useRouter();
   const { signIn, signUp } = useAuth();
   const [mode, setMode] = useState<'in' | 'up'>('in');
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
-  const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -68,10 +55,6 @@ export default function Login() {
         setError('First and last name are required.');
         return;
       }
-      if (!E164.test(toE164(phone))) {
-        setError('Enter a valid phone number (e.g. +1 555 123 4567).');
-        return;
-      }
       if (
         password.length < 8 ||
         !/[A-Z]/.test(password) ||
@@ -92,7 +75,6 @@ export default function Login() {
           password,
           firstName: firstName.trim(),
           lastName: lastName.trim(),
-          phoneNumber: toE164(phone),
         });
       }
       router.replace('/(tabs)');
@@ -160,17 +142,6 @@ export default function Login() {
                   <Field label="Last name" value={lastName} onChangeText={setLastName} textContentType="familyName" />
                 </View>
               </View>
-              <Field
-                label="Phone"
-                value={phone}
-                onChangeText={setPhone}
-                placeholder="+1 555 123 4567"
-                autoCapitalize="none"
-                autoCorrect={false}
-                keyboardType="phone-pad"
-                textContentType="telephoneNumber"
-                hint="Required by BargainHuntrs accounts — E.164 format."
-              />
             </>
           )}
 

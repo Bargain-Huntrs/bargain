@@ -55,7 +55,7 @@ class RegisterRequest(BaseModel):
     password: str
     firstName: str
     lastName: str
-    phoneNumber: str
+    phoneNumber: str | None = None
     phoneIdToken: str | None = None  # Firebase ID token proving phone ownership
     referralCode: str | None = None
 
@@ -70,7 +70,11 @@ class RegisterRequest(BaseModel):
     @field_validator("phoneNumber")
     @classmethod
     def validate_phone(cls, v):
-        v = (v or "").strip()
+        if v is None:
+            return v
+        v = v.strip()
+        if not v:
+            return None
         import re
         if not re.fullmatch(r"\+[1-9]\d{6,14}", v):
             raise ValueError("Phone number must be in E.164 format (e.g. +15551234567)")
@@ -215,8 +219,10 @@ async def register(
     if existing:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="User with this email already exists")
 
-    # Verify phone via Firebase if an ID token was provided
-    phone_number = body.phoneNumber
+    # Store a phone number only when Firebase proves ownership. Registration
+    # historically accepted any well-formed number, which polluted accounts
+    # with uncontrolled PII and created collisions with later verified owners.
+    phone_number = None
     phone_verified = False
     if body.phoneIdToken:
         verified_phone = _verify_firebase_phone_token(body.phoneIdToken)
@@ -280,17 +286,17 @@ async def register(
         )
         db.add(claim)
 
-    # Product deal digest subscription. Account notification preferences
-    # default email_deal_alerts=true; keep the newsletter table in sync so
-    # the advertised email alerts actually reach registered users. If the
-    # address previously unsubscribed, keep that suppression intact.
+    # Product deal digest subscription. The address is only proven after the
+    # email verification link is clicked, so keep the marketing row pending
+    # until verify-email activates it. If the address previously unsubscribed,
+    # do not recreate or reactivate it here.
     subscriber = db.query(NewsletterSubscriber).filter(NewsletterSubscriber.email == user.email).first()
     if not subscriber:
         db.add(NewsletterSubscriber(
             email=user.email,
             name=user.first_name,
-            source="account_signup",
-            is_active=True,
+            source="account_signup_pending",
+            is_active=False,
         ))
 
     db.commit()
@@ -372,6 +378,18 @@ async def verify_email(body: VerifyEmailRequest, db: Session = Depends(get_db)):
         raise HTTPException(status_code=400, detail="Account not found")
 
     user.email_verified = True
+
+    # The account-signup digest row is marketing email, so it stays pending
+    # until this proof of mailbox ownership. A pre-existing unsubscribe row is
+    # intentionally untouched.
+    subscriber = db.query(NewsletterSubscriber).filter(NewsletterSubscriber.email == user.email).first()
+    if subscriber and subscriber.source == "account_signup_pending" and not subscriber.is_active:
+        subscriber.is_active = True
+        subscriber.source = "account_signup"
+        subscriber.unsubscribed_at = None
+        if subscriber.subscribed_at is None:
+            subscriber.subscribed_at = datetime.utcnow()
+
     db.commit()
     return {"success": True, "message": "Email verified"}
 

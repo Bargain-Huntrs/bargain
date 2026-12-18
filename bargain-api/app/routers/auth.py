@@ -198,6 +198,33 @@ def _login_streak_transition(last_login, current_streak: int, now: datetime) -> 
     return 1, 5
 
 
+def apply_login_streak(user: User, now: datetime | None = None) -> int:
+    """Apply the daily-login streak/Aura transition to any successful login.
+
+    Password and passkey authentication must have identical gamification
+    semantics; otherwise a user who switches to passkeys silently stops
+    earning the daily streak the product advertises.
+    """
+    now = now or datetime.now(timezone.utc)
+    last_login = user.last_login_at
+    if isinstance(last_login, str):
+        try:
+            last_login = datetime.fromisoformat(last_login)
+        except Exception:
+            last_login = None
+    user.login_streak, aura_bonus = _login_streak_transition(
+        last_login,
+        user.login_streak or 0,
+        now,
+    )
+    if aura_bonus > 0:
+        user.aura_points = (user.aura_points or 0) + aura_bonus
+        from app.routers.community import _compute_aura_tier
+        user.aura_tier = _compute_aura_tier(user.aura_points)
+    user.last_login_at = now.replace(tzinfo=None)
+    return aura_bonus
+
+
 def create_access_token(user_id: str) -> str:
     expire = datetime.now(timezone.utc) + timedelta(seconds=ACCESS_TOKEN_EXPIRE_SECONDS)
     to_encode = {"sub": str(user_id), "exp": expire}
@@ -483,26 +510,7 @@ async def login(request: Request, body: LoginRequest, db: Session = Depends(get_
     # Daily login streak + Aura bonus. Compare calendar dates, not elapsed
     # 24-hour windows — a user who logs in at 11pm and again at 1am the next
     # day still logged in on consecutive days.
-    now = datetime.now(timezone.utc)
-    last_login = user.last_login_at
-    if isinstance(last_login, str):
-        try:
-            last_login = datetime.fromisoformat(last_login)
-        except Exception:
-            last_login = None
-    user.login_streak, aura_bonus = _login_streak_transition(
-        last_login,
-        user.login_streak or 0,
-        now,
-    )
-
-    if aura_bonus > 0:
-        user.aura_points = (user.aura_points or 0) + aura_bonus
-        # Recompute tier
-        from app.routers.community import _compute_aura_tier
-        user.aura_tier = _compute_aura_tier(user.aura_points)
-
-    user.last_login_at = now.replace(tzinfo=None)
+    aura_bonus = apply_login_streak(user)
     db.commit()
 
     return {

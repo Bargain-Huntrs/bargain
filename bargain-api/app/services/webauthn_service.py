@@ -39,7 +39,7 @@ from app.core.config import settings
 from app.db.models import User, WebAuthnCredential, WebAuthnChallenge
 from app.db.session import engine
 from datetime import datetime, timedelta
-from app.routers.auth import create_access_token, create_auth_session, ACCESS_TOKEN_EXPIRE_SECONDS, _user_payload
+from app.routers.auth import create_access_token, create_auth_session, ACCESS_TOKEN_EXPIRE_SECONDS, _user_payload, apply_login_streak
 
 logger = logging.getLogger(__name__)
 
@@ -190,7 +190,7 @@ def generate_authentication_options(email: str, db: Session) -> str:
     return options_to_json(options)
 
 
-def verify_authentication(credential: str, email: str, db: Session) -> dict[str, Any]:
+def verify_authentication(credential: str, email: str, db: Session, request=None) -> dict[str, Any]:
     """Verify a WebAuthn authentication response and return a JWT.
 
     Args:
@@ -245,7 +245,8 @@ def verify_authentication(credential: str, email: str, db: Session) -> dict[str,
     db.commit()
 
     access_token = create_access_token(str(user.id))
-    refresh_token = create_auth_session(db, user)
+    refresh_token = create_auth_session(db, user, request)
+    aura_bonus = apply_login_streak(user)
     db.commit()
 
     logger.info("Passkey login succeeded for user %s", user.id)
@@ -254,4 +255,6 @@ def verify_authentication(credential: str, email: str, db: Session) -> dict[str,
         "refreshToken": refresh_token,
         "expiresIn": ACCESS_TOKEN_EXPIRE_SECONDS,
         "user": _user_payload(user),
+        "auraBonus": aura_bonus,
+        "loginStreak": user.login_streak,
     }

@@ -6,7 +6,7 @@ Endpoints:
   POST /api/v1/auth/webauthn/login/start
   POST /api/v1/auth/webauthn/login/finish
 """
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, EmailStr
 from sqlalchemy.orm import Session
 from uuid import UUID
@@ -81,10 +81,10 @@ async def webauthn_login_start(body: LoginStartRequest, db: Session = Depends(ge
 
 
 @router.post("/login/finish")
-async def webauthn_login_finish(body: LoginFinishRequest, db: Session = Depends(get_db)):
+async def webauthn_login_finish(request: Request, body: LoginFinishRequest, db: Session = Depends(get_db)):
     """Complete passkey authentication and return a JWT."""
     try:
-        result = webauthn_service.verify_authentication(body.credential, body.email, db)
+        result = webauthn_service.verify_authentication(body.credential, body.email, db, request)
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc))
 

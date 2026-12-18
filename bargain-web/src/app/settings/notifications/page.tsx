@@ -69,11 +69,6 @@ const PREFERENCE_ITEMS: {
     description: "Get notified when new arbitrage deals match your niches.",
   },
   {
-    key: "push_notifications",
-    label: "Push notifications",
-    description: "Browser push alerts when deals are detected. Use the Enable button below.",
-  },
-  {
     key: "weekly_digest",
     label: "Weekly digest",
     description: "A weekly summary of notable deals and extreme markdowns.",
@@ -198,7 +193,6 @@ export default function NotificationSettingsPage() {
     const ok = await push.enable();
     if (ok) {
       setPushStatus("Push notifications enabled! Click Test to verify.");
-      setPreferences((prev) => ({ ...prev, push_notifications: true }));
     } else {
       setPushStatus("Failed to enable. Make sure you allow notifications in your browser.");
     }
@@ -207,8 +201,7 @@ export default function NotificationSettingsPage() {
 
   async function handleDisablePush() {
     await push.disable();
-    setPushStatus("Push notifications disabled.");
-    setPreferences((prev) => ({ ...prev, push_notifications: false }));
+    setPushStatus("Push notifications disabled on this browser.");
     setTimeout(() => setPushStatus(""), 3000);
   }
 
@@ -275,7 +268,8 @@ export default function NotificationSettingsPage() {
             🔔 Push Notifications
           </h2>
           <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-            Get instant deal alerts in your browser — even when you&apos;re not on the site.
+            Get instant deal alerts in this browser — even when you&apos;re not on the site.
+            Each browser or device is enabled separately.
           </p>
 
           <div className="mt-4 flex flex-wrap gap-3">
@@ -302,7 +296,7 @@ export default function NotificationSettingsPage() {
                   onClick={handleDisablePush}
                   className="rounded-xl border border-zinc-300 px-5 py-2.5 text-sm font-semibold text-zinc-700 transition-colors hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
                 >
-                  Disable
+                  Disable this browser
                 </button>
               </>
             )}

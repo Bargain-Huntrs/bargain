@@ -256,6 +256,31 @@ export async function deleteAlert(token: string, id: string): Promise<void> {
   await api(`/api/v1/alerts/${id}`, { method: 'DELETE', token });
 }
 
+// ---- referrals (authed) -----------------------------------------------------
+
+export interface ReferralStats {
+  success: boolean;
+  referral_code: string;
+  referral_link: string;
+  referral_count: number;
+  total_aura_earned: number;
+  has_claimed_referral: boolean;
+}
+
+export async function fetchReferralStats(token: string): Promise<ReferralStats> {
+  return api<ReferralStats>('/api/v1/referrals/me', { method: 'GET', token });
+}
+
+export async function claimReferral(token: string, referralCode: string): Promise<{
+  success: boolean;
+  referee_aura_bonus: number;
+}> {
+  return api('/api/v1/referrals/claim', {
+    token,
+    body: { referral_code: referralCode.trim().toUpperCase() },
+  });
+}
+
 // ---- profile (authed) ------------------------------------------------------
 
 export interface MeProfile {

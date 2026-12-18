@@ -11,6 +11,7 @@ import {
   Platform,
   Pressable,
   ScrollView,
+  Share,
   StyleSheet,
   Switch,
   Text,
@@ -20,11 +21,14 @@ import { useRouter } from 'expo-router';
 import Constants from 'expo-constants';
 import { Ionicons } from '@expo/vector-icons';
 import {
+  claimReferral,
   deleteMe,
   fetchNiches,
+  fetchReferralStats,
   updateMe,
   updateNiches,
   type Niche,
+  type ReferralStats,
 } from '../../services/api';
 import {
   biometricAvailable,
@@ -60,6 +64,11 @@ export default function Profile() {
   const [subscribed, setSubscribed] = useState<string[]>([]);
   const [nicheBusy, setNicheBusy] = useState(false);
   const [nicheErr, setNicheErr] = useState('');
+
+  const [referral, setReferral] = useState<ReferralStats | null>(null);
+  const [referralCode, setReferralCode] = useState('');
+  const [referralBusy, setReferralBusy] = useState(false);
+  const [referralMsg, setReferralMsg] = useState('');
 
   // Biometric unlock preference — only offered on devices with enrolled
   // biometrics (and binaries that actually link the native module).
@@ -122,6 +131,15 @@ export default function Profile() {
         /* prefs unreadable — hide the push row entirely */
       }
     })();
+    (async () => {
+      try {
+        const t = await freshToken();
+        if (!t) return;
+        setReferral(await fetchReferralStats(t));
+      } catch {
+        /* referrals are additive — hide the card if the route is unavailable */
+      }
+    })();
   }, [status, freshToken]);
 
   const toggleBio = async (on: boolean) => {
@@ -174,6 +192,37 @@ export default function Profile() {
       setPushMsg(e?.message || 'Test push failed.');
     } finally {
       setPushBusy(false);
+    }
+  };
+
+  const shareReferral = async () => {
+    if (!referral) return;
+    try {
+      await Share.share({
+        message: `Join me on BargainHuntrs for live discount-deal alerts: ${referral.referral_link}`,
+      });
+    } catch {
+      /* user dismissed */
+    }
+  };
+
+  const claimReferralCode = async () => {
+    const code = referralCode.trim().toUpperCase();
+    if (!code || referralBusy) return;
+    setReferralBusy(true);
+    setReferralMsg('');
+    try {
+      const t = await freshToken();
+      if (!t) throw new Error('Session expired — sign in again.');
+      const res = await claimReferral(t, code);
+      setReferralCode('');
+      setReferral(await fetchReferralStats(t));
+      setReferralMsg(`Referral applied — you earned ${res.referee_aura_bonus} Aura.`);
+      hapticOk();
+    } catch (e: any) {
+      setReferralMsg(e?.message || 'Could not apply that referral code.');
+    } finally {
+      setReferralBusy(false);
     }
   };
 
@@ -312,6 +361,47 @@ export default function Profile() {
               {user.phoneVerified ? <Chip label="Phone verified" tone="success" /> : null}
             </View>
           </View>
+
+          {/* ---- referrals ---- */}
+          {referral ? (
+            <>
+              <SectionTitle>Referrals</SectionTitle>
+              <View style={styles.referralCard}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.referralCode}>{referral.referral_code}</Text>
+                  <Text style={styles.referralSub}>
+                    {referral.referral_count} joined · {referral.total_aura_earned} Aura earned
+                  </Text>
+                </View>
+                <Btn title="Share" small tone="ghost" onPress={shareReferral} />
+              </View>
+              <Text style={styles.referralLegal}>
+                Earn 100 Aura when a friend signs up; they get 50. Aura is a non-cash community score — not money, a prize entry, or a promise of value.
+              </Text>
+              {!referral.has_claimed_referral ? (
+                <>
+                  <Field
+                    label="Have a friend's referral code?"
+                    value={referralCode}
+                    onChangeText={(v) => setReferralCode(v.toUpperCase())}
+                    placeholder="ABC123XY"
+                    autoCapitalize="characters"
+                    autoCorrect={false}
+                    maxLength={20}
+                  />
+                  <Btn
+                    title="Apply referral code"
+                    small
+                    tone="ghost"
+                    onPress={claimReferralCode}
+                    loading={referralBusy}
+                    disabled={!referralCode.trim()}
+                  />
+                </>
+              ) : null}
+              {referralMsg ? <Text style={styles.referralMsg}>{referralMsg}</Text> : null}
+            </>
+          ) : null}
 
           {/* ---- deal-alert niches ---- */}
           <SectionTitle>Deal-alert niches</SectionTitle>
@@ -466,6 +556,21 @@ const styles = StyleSheet.create({
   testPush: { alignSelf: 'flex-start', marginBottom: 6, marginLeft: 4 },
   testPushText: { color: colors.brandLight, fontSize: 13, fontWeight: '700' },
   pushMsg: { color: colors.muted, fontSize: 12, marginBottom: 10, marginLeft: 4 },
+  referralCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 12,
+  },
+  referralCode: { color: colors.brandLight, fontSize: 18, fontWeight: '800', letterSpacing: 1 },
+  referralSub: { color: colors.muted, fontSize: 12, marginTop: 3 },
+  referralMsg: { color: colors.muted, fontSize: 12, marginTop: 10 },
+  referralLegal: { color: colors.faint, fontSize: 11, lineHeight: 15, marginTop: -4, marginBottom: 12 },
   errText: { color: colors.danger, fontSize: 13, marginTop: 10 },
   dangerSub: { color: colors.muted, fontSize: 12, lineHeight: 17, marginBottom: 12 },
   deleteLink: { color: colors.muted, fontSize: 12, marginTop: 18, textDecorationLine: 'underline' },

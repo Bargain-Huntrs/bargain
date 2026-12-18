@@ -34,20 +34,35 @@ async def create_checkout_session(
     db: Session = Depends(get_db),
 ):
     """Create a Stripe Checkout session for the given plan."""
+    plan_id = body.plan_id.lower()
+    existing_tier = (current_user.subscription_tier or "free").lower()
+    has_stripe_subscription = bool(current_user.stripe_subscription_id)
+
+    if plan_id == "free" and (has_stripe_subscription or existing_tier != "free"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cancel your paid subscription from Billing instead — access continues through the paid period.",
+        )
+
+    if plan_id != "free" and (has_stripe_subscription or existing_tier != "free"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="You already have a paid subscription. Manage it from Billing instead of starting a second checkout.",
+        )
+
     try:
         result = stripe_service.create_checkout_session(
-            current_user.id, body.plan_id, db
+            current_user.id, plan_id, db
         )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
 
     if result.get("free"):
-        # Free plan — no checkout needed, update tier directly.
         current_user.subscription_tier = "free"
         db.commit()
         return {
             "success": True,
-            "plan": body.plan_id,
+            "plan": plan_id,
             "url": None,
             "message": "Activated free plan",
         }

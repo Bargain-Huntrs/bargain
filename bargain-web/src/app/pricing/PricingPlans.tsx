@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { plans, type Plan } from "./plans";
@@ -30,18 +30,43 @@ export function PricingPlans() {
   const router = useRouter();
   const [loadingPlan, setLoadingPlan] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [currentTier, setCurrentTier] = useState<string | null>(null);
+  const [isAuthed, setIsAuthed] = useState(false);
+
+  useEffect(() => {
+    if (!authService.isAuthenticated()) return;
+    setIsAuthed(true);
+    const token = authService.getToken();
+    if (!token) return;
+    fetch(`${API_URL}/api/v1/subscriptions/current`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => setCurrentTier((data?.tier || "free").toLowerCase()))
+      .catch(() => {});
+  }, []);
 
   async function handleSelect(plan: Plan) {
     setError("");
-    // Free plan never needs Stripe — just sign up / activate.
+    const authed = authService.isAuthenticated();
+
     if (plan.planId === "free") {
-      router.push("/signup");
+      if (authed) {
+        router.push(currentTier && currentTier !== "free" ? "/billing" : "/dashboard");
+      } else {
+        router.push("/signup");
+      }
+      return;
+    }
+
+    if (authed && currentTier && currentTier !== "free") {
+      router.push("/billing");
       return;
     }
 
     // Paid plans require an authenticated user so we can attach the
     // Stripe customer to their account.
-    if (!authService.isAuthenticated()) {
+    if (!authed) {
       router.push(`/login?next=/pricing`);
       return;
     }
@@ -140,7 +165,13 @@ export function PricingPlans() {
                   : "bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-200"
               }`}
             >
-              {loadingPlan === plan.name ? "Redirecting…" : plan.cta}
+              {loadingPlan === plan.name
+                ? "Redirecting…"
+                : currentTier === plan.planId
+                  ? "Current plan — manage"
+                  : isAuthed && currentTier && currentTier !== "free"
+                    ? "Manage billing"
+                    : plan.cta}
             </button>
 
             <ul className="mt-6 space-y-2.5">

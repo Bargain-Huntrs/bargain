@@ -4,6 +4,7 @@
 import React from 'react';
 import {
   ActivityIndicator,
+  Image,
   Pressable,
   StyleSheet,
   Text,
@@ -13,7 +14,6 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../theme/colors';
 
 // ---- layout ---------------------------------------------------------------
@@ -35,29 +35,17 @@ export function Screen({
 }
 
 /**
- * The brand mark — the site's logo.svg: emerald tile carrying a dark
- * "B ⚡ H" lockup (BargainHuntrs). Composed as text + flash icon so it
- * renders at any size without an image asset.
+ * The current BargainHuntrs fox brand mark. This intentionally uses the same
+ * fox asset as the production web/icons instead of the retired lightning-BH
+ * monogram.
  */
 export function BrandMark({ size = 44 }: { size?: number }) {
   return (
-    <View
-      style={[
-        styles.mark,
-        { width: size, height: size, borderRadius: size * 0.22 },
-      ]}
-    >
-      <View style={styles.markRow}>
-        <Text style={[styles.markText, { fontSize: size * 0.34 }]}>B</Text>
-        <Ionicons
-          name="flash"
-          size={size * 0.3}
-          color={colors.brandInk}
-          style={{ marginHorizontal: -size * 0.015 }}
-        />
-        <Text style={[styles.markText, { fontSize: size * 0.34 }]}>H</Text>
-      </View>
-    </View>
+    <Image
+      source={require('../assets/fox-mark.png')}
+      style={{ width: size, height: size, borderRadius: size * 0.22 }}
+      resizeMode="contain"
+    />
   );
 }
 
@@ -217,13 +205,6 @@ export function Divider() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  mark: {
-    backgroundColor: colors.brand,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  markRow: { flexDirection: 'row', alignItems: 'center' },
-  markText: { color: colors.brandInk, fontWeight: '900', includeFontPadding: false },
   sectionTitle: {
     color: colors.text,
     fontSize: 17,

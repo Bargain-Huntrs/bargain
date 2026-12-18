@@ -19,6 +19,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { fetchDeal, trackClick, type Deal } from '../../services/api';
 import { hapticOk, hapticTap } from '../../services/haptics';
 import { useAuth } from '../../contexts/AuthContext';
+import { AiVerdict } from '../../components/AiVerdict';
 import { Btn, Chip, Screen } from '../../components/ui';
 import { ago, pctOff, retailerLabel, usd } from '../../lib/format';
 import { hasResaleCompMath } from '../../lib/dealMath';
@@ -223,6 +224,7 @@ export default function DealDetail() {
           )}
 
           {clickErr ? <Text style={styles.errText}>{clickErr}</Text> : null}
+          <AiVerdict dealId={deal.id} />
           <Btn
             title={deal.buy_url ? `Get this deal at ${retailerLabel(deal.retailer)}` : 'Deal link unavailable'}
             onPress={openDeal}

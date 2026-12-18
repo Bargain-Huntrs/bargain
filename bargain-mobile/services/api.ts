@@ -281,6 +281,36 @@ export async function claimReferral(token: string, referralCode: string): Promis
   });
 }
 
+// ---- SI deal verdict (authed) -----------------------------------------------
+
+export interface AiStatus {
+  configured: boolean;
+  model: string | null;
+}
+
+export interface AiDealVerdict {
+  source: 'ai' | 'rules';
+  deal_id: string;
+  verdict: 'buy' | 'wait' | 'monitor' | 'skip';
+  confidence: number;
+  summary: string;
+  fair_price: string;
+  resale_margin: string;
+  risks: string[];
+}
+
+export async function fetchAiStatus(): Promise<AiStatus> {
+  try {
+    return await api<AiStatus>('/api/v1/ai/status', { method: 'GET' });
+  } catch {
+    return { configured: false, model: null };
+  }
+}
+
+export async function fetchAiDealVerdict(token: string, dealId: string): Promise<AiDealVerdict> {
+  return api<AiDealVerdict>(`/api/v1/ai/deal-verdict/${dealId}`, { method: 'GET', token });
+}
+
 // ---- profile (authed) ------------------------------------------------------
 
 export interface MeProfile {

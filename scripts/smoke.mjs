@@ -12,7 +12,7 @@
  *           each page pulls ~15 JS chunks.
  *
  * Writes bargain-web/.errors/smoke.json for agent self-diagnosis.
- * Uses playwright-core + system Chrome — no browser download needed.
+ * Uses playwright-core + system Brave — no browser download needed.
  */
 
 import { chromium } from 'playwright-core';
@@ -76,16 +76,13 @@ for (const route of STATUS_ROUTES) {
 }
 
 // ---------- Phase 2: browser JS-error check ----------
-console.log('\nPhase 2 — browser console/pageerror check (system Chrome)');
-const browserCandidates = [
-  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser',
-  '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
-  '/Applications/Chromium.app/Contents/MacOS/Chromium',
-];
-const browserExecutable = browserCandidates.find((candidate) => existsSync(candidate));
+console.log('\nPhase 2 — browser console/pageerror check (system Brave)');
+const braveExecutable = '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser';
+if (!existsSync(braveExecutable)) {
+  throw new Error('Brave Browser is required for the smoke test');
+}
 const browser = await chromium.launch({
-  ...(browserExecutable ? { executablePath: browserExecutable } : { channel: 'chrome' }),
+  executablePath: braveExecutable,
   args: ['--disable-blink-features=AutomationControlled'],
 });
 const browserResults = [];

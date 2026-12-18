@@ -3,18 +3,23 @@
  *  - /signup renders name/phone/email/password + Firebase OTP widget
  *  - /verify-email handles bogus token gracefully
  *  - /login renders and links to signup
- * Uses playwright-core + system Chrome — no browser download needed.
+ * Uses playwright-core + system Brave — no browser download needed.
  * Run: node scripts/auth-e2e.mjs
  */
 import { chromium } from 'playwright-core';
+import { existsSync } from 'fs';
 
 const BASE = process.env.BASE_URL || 'https://bargainhuntrs.com';
 const results = [];
 const ok = (name) => { results.push({ name, ok: true }); console.log(`✓ ${name}`); };
 const fail = (name, why) => { results.push({ name, ok: false, why }); console.log(`✗ ${name} — ${why}`); };
 
+const braveExecutable = '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser';
+if (!existsSync(braveExecutable)) {
+  throw new Error('Brave Browser is required for the auth E2E test');
+}
 const browser = await chromium.launch({
-  channel: 'chrome',
+  executablePath: braveExecutable,
   args: ['--disable-blink-features=AutomationControlled'],
 });
 const ctx = await browser.newContext({
@@ -62,6 +67,12 @@ try {
   const regBody = await regResp.json().catch(() => ({}));
   if (regResp.status() === 200 && regBody.user?.firstName === 'E2E' && regBody.user?.phoneNumber === '+15550105555') {
     ok(`register stores name+phone (emailVerified=${regBody.user.emailVerified}, phoneVerified=${regBody.user.phoneVerified})`);
+    const apiBase = process.env.API_BASE_URL || 'https://api.bargainhuntrs.com';
+    const cleanup = await fetch(`${apiBase}/api/v1/auth/me`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${regBody.accessToken}` },
+    }).catch(() => null);
+    cleanup?.ok ? ok('E2E registration cleanup deletes test account') : fail('E2E registration cleanup', `status=${cleanup?.status ?? 'request failed'}`);
   } else {
     fail('register response', `status=${regResp.status()} body=${JSON.stringify(regBody).slice(0, 200)}`);
   }

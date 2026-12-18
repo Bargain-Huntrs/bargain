@@ -161,3 +161,25 @@ def ensure_password_reset_schema(db) -> None:
         db.commit()
     except Exception:
         db.rollback()
+
+
+def ensure_alert_indexes(db) -> None:
+    """Composite index for the hot alert queries.
+
+    Every per-user alert check (rate-limit count, ASIN dedupe, list views,
+    unread badge) filters on user_id and reads recent rows — without this
+    index each call seq-scans the whole alerts table. Alembic 042 keeps
+    migrated environments in sync.
+    """
+    try:
+        from sqlalchemy import text
+
+        db.execute(
+            text(
+                "CREATE INDEX IF NOT EXISTS ix_alerts_user_created "
+                "ON alerts (user_id, created_at)"
+            )
+        )
+        db.commit()
+    except Exception:
+        db.rollback()

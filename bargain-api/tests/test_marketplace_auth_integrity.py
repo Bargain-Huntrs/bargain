@@ -433,3 +433,50 @@ def test_trusted_forgot_password_worker_is_rate_limited_by_end_user_ip(client, m
     ]
     assert codes[:5] == [200] * 5
     assert codes[5] == 429
+
+
+def test_deal_response_drops_non_web_feed_urls():
+    deal = _consumer_discount_deal()
+    deal.buy_url = 'javascript:alert(1)'
+    deal.image_url = 'data:text/html;base64,PHNjcmlwdD4='
+
+    resp = _deal_to_response(deal)
+
+    assert resp.buy_url is None
+    assert resp.image_url is None
+
+
+def test_deal_click_redirect_rejects_non_web_feed_url(db_mock):
+    import asyncio
+    from fastapi import HTTPException
+    from app.db.models import ArbitrageDeal
+    from app.routers.arbitrage import track_deal_click
+
+    deal = _consumer_discount_deal()
+    deal.buy_url = 'javascript:alert(1)'
+    db_mock.first_return_for(ArbitrageDeal, deal)
+
+    try:
+        asyncio.run(track_deal_click(deal_id=deal.id, db=db_mock, request=None))
+        raised = None
+    except HTTPException as exc:
+        raised = exc
+
+    assert raised is not None
+    assert raised.status_code == 400
+    assert 'valid web purchase link' in raised.detail
+
+
+def test_deal_click_redirect_allows_valid_https_feed_url(db_mock):
+    import asyncio
+    from app.db.models import ArbitrageDeal
+    from app.routers.arbitrage import track_deal_click
+
+    deal = _consumer_discount_deal()
+    deal.buy_url = 'https://example.com/deal'
+    db_mock.first_return_for(ArbitrageDeal, deal)
+
+    resp = asyncio.run(track_deal_click(deal_id=deal.id, db=db_mock, request=None))
+
+    assert resp.status_code == 302
+    assert resp.headers['location'].startswith('https://example.com/deal')

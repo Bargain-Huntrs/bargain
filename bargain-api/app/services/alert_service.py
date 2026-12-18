@@ -15,7 +15,6 @@ Deduplication: don't alert the same ASIN within 24h.
 from datetime import datetime, timedelta
 from decimal import Decimal
 from html import escape as html_escape
-from urllib.parse import urlparse
 from typing import Optional, Union
 import logging
 
@@ -27,25 +26,9 @@ from app.services.affiliate_service import amazon_product_url
 from app.db.models import Alert, ArbitrageDeal, User
 from app.services.arbitrage import ArbitrageOpportunity
 from app.services.email_service import _branded, _cta
+from app.services.url_safety import public_http_url
 
 logger = logging.getLogger(__name__)
-
-
-def public_http_url(raw: Optional[str]) -> Optional[str]:
-    """Return only absolute http(s) URLs safe for client links/email hrefs.
-
-    Alert rows are created from retailer/feed data and may persist for months,
-    so both newly created rows and legacy rows need this output boundary.
-    Rejecting non-web schemes here prevents dashboard/mobile clients from
-    rendering javascript: or otherwise unusable links as actions.
-    """
-    value = (raw or "").strip()
-    if not value or len(value) > 2048:
-        return None
-    parsed = urlparse(value)
-    if parsed.scheme in ("http", "https") and parsed.hostname:
-        return value
-    return None
 
 
 def _mailing_address_html() -> str:

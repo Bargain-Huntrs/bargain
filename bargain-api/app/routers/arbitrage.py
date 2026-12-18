@@ -27,6 +27,7 @@ from app.core.rate_limit import rate_limit_or_429, request_ip
 from app.routers.auth import get_current_user
 from app.services.affiliate_service import add_affiliate_tag, attach_click_subid, detect_retailer, is_bot_user_agent, is_broken_amazon_product_url, remediate_aggregator_url
 from app.services.price_integrity import has_comp_backed_resale_math, is_implausible_price_outlier, reference_price_for_deal
+from app.services.url_safety import public_http_url
 
 
 def _verify_cron_secret(x_cron_secret: Optional[str] = Header(None)):
@@ -2256,8 +2257,8 @@ def _deal_to_response(deal: ArbitrageDeal, db: Session = None, best_coupon: Opti
         id=str(deal.id),
         asin=deal.asin,
         title=deal.title,
-        image_url=image_url,
-        buy_url=deal.buy_url,
+        image_url=public_http_url(image_url),
+        buy_url=public_http_url(deal.buy_url),
         buy_price=float(deal.buy_price),
         sell_price=float(deal.sell_price),
         sell_platform=getattr(deal, "sell_platform", None),
@@ -2448,8 +2449,20 @@ async def short_link_redirect(
     # deal-blog link (RSS gave us no direct retailer URL), rewrite it to a
     # monetized retailer link instead of handing the click to a competitor.
     buy_url = remediate_aggregator_url(buy_url, retailer, deal.title or "")
+    buy_url = public_http_url(buy_url)
+    if not buy_url:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="This deal does not have a valid web purchase link.",
+        )
     affiliate_url = add_affiliate_tag(buy_url, retailer, deal.asin or "")
     affiliate_url = _preserve_utm_params(affiliate_url, request)
+    affiliate_url = public_http_url(affiliate_url)
+    if not affiliate_url:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="This deal does not have a valid web purchase link.",
+        )
 
     # Record the click (best-effort). Preview crawlers (Facebook/Twitter/...)
     # hit these shared links constantly — they aren't real users, so serve
@@ -2549,8 +2562,20 @@ async def track_deal_click(
 
     retailer = deal.retailer or detect_retailer(buy_url) or "amazon"
     buy_url = remediate_aggregator_url(buy_url, retailer, deal.title or "")
+    buy_url = public_http_url(buy_url)
+    if not buy_url:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="This deal does not have a valid web purchase link.",
+        )
     affiliate_url = add_affiliate_tag(buy_url, retailer, deal.asin or "")
     affiliate_url = _preserve_utm_params(affiliate_url, request)
+    affiliate_url = public_http_url(affiliate_url)
+    if not affiliate_url:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="This deal does not have a valid web purchase link.",
+        )
 
     # Record the click (best-effort -- never block the redirect on a DB
     # error). Bot/preview-crawler hits redirect but aren't logged.

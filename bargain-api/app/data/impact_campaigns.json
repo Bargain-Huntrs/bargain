@@ -95,7 +95,7 @@
   "campaign_id": "4704",
   "campaign_name": "United Airlines MileagePlus - Points.com",
   "advertiser": "Points",
-  "campaign_url": "http://www.points.com",
+  "campaign_url": "https://www.points.com",
   "tracking_link": "https://united.elfm.net/c/1208408/302886/4704",
   "deeplinking": "true",
   "deeplink_domains": [
@@ -109,7 +109,7 @@
   "campaign_id": "4705",
   "campaign_name": "Southwest Airlines Rapid Rewards - Points.com",
   "advertiser": "Points",
-  "campaign_url": "http://www.points.com",
+  "campaign_url": "https://www.points.com",
   "tracking_link": "https://swa.eyjo.net/c/1208408/302888/4705",
   "deeplinking": "true",
   "deeplink_domains": [
@@ -121,7 +121,7 @@
   "campaign_id": "4707",
   "campaign_name": "Alaska Airlines ATMOS Rewards - Points.com",
   "advertiser": "Points",
-  "campaign_url": "http://www.points.com",
+  "campaign_url": "https://www.points.com",
   "tracking_link": "https://alaska.gqco.net/c/1208408/302892/4707",
   "deeplinking": "true",
   "deeplink_domains": [
@@ -132,7 +132,7 @@
   "campaign_id": "4797",
   "campaign_name": "IHG Rewards Club - Points.com",
   "advertiser": "Points",
-  "campaign_url": "http://www.points.com",
+  "campaign_url": "https://www.points.com",
   "tracking_link": "https://ihg.hmxg.net/c/1208408/310617/4797",
   "deeplinking": "true",
   "deeplink_domains": [
@@ -144,7 +144,7 @@
   "campaign_id": "4823",
   "campaign_name": "Hilton Honors Rewards - Points.com",
   "advertiser": "Points",
-  "campaign_url": "http://www.points.com",
+  "campaign_url": "https://www.points.com",
   "tracking_link": "https://hilton.ijrn.net/c/1208408/314255/4823",
   "deeplinking": "true",
   "deeplink_domains": [
@@ -155,7 +155,7 @@
   "campaign_id": "4882",
   "campaign_name": "World of Hyatt - Points.com",
   "advertiser": "Points",
-  "campaign_url": "http://www.points.com",
+  "campaign_url": "https://www.points.com",
   "tracking_link": "https://hyatt.jewn.net/c/1208408/319067/4882",
   "deeplinking": "true",
   "deeplink_domains": [
@@ -167,7 +167,7 @@
   "campaign_id": "4883",
   "campaign_name": "JetBlue TrueBlue - Points.com",
   "advertiser": "Points",
-  "campaign_url": "http://www.points.com",
+  "campaign_url": "https://www.points.com",
   "tracking_link": "https://jetblue.jyeh.net/c/1208408/319069/4883",
   "deeplinking": "true",
   "deeplink_domains": [
@@ -178,7 +178,7 @@
   "campaign_id": "4885",
   "campaign_name": "Choice Privileges - Points.com",
   "advertiser": "Points",
-  "campaign_url": "http://www.points.com",
+  "campaign_url": "https://www.points.com",
   "tracking_link": "https://choice.mtko.net/c/1208408/319073/4885",
   "deeplinking": "true",
   "deeplink_domains": [
@@ -189,7 +189,7 @@
   "campaign_id": "4926",
   "campaign_name": "Air France KLM Flying Blue - Points.com",
   "advertiser": "Points",
-  "campaign_url": "http://www.points.com",
+  "campaign_url": "https://www.points.com",
   "tracking_link": "https://afklm.tcux.net/c/1208408/321349/4926",
   "deeplinking": "false",
   "deeplink_domains": [
@@ -200,7 +200,7 @@
   "campaign_id": "4937",
   "campaign_name": "Marriott Bonvoy - Points.com",
   "advertiser": "Points",
-  "campaign_url": "http://www.points.com",
+  "campaign_url": "https://www.points.com",
   "tracking_link": "https://marriott.pxf.io/c/1208408/321373/4937",
   "deeplinking": "true",
   "deeplink_domains": [
@@ -211,7 +211,7 @@
   "campaign_id": "5124",
   "campaign_name": "Etihad Guest - Points.com",
   "advertiser": "Points",
-  "campaign_url": "http://www.points.com",
+  "campaign_url": "https://www.points.com",
   "tracking_link": "https://etihad.vkuz.net/c/1208408/343962/5124",
   "deeplinking": "true",
   "deeplink_domains": [

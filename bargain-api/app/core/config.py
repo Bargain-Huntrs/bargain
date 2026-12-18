@@ -127,6 +127,7 @@ class Settings(BaseSettings):
     TELNYX_FROM_NUMBER: str = ""
     TELNYX_MESSAGING_PROFILE_ID: str = ""
     TELNYX_PUBLIC_KEY: str = ""
+    TELNYX_VERIFY_PROFILE_ID: str = ""
 
     # Firebase Cloud Messaging (push notifications)
     FIREBASE_PROJECT_ID: str = ""

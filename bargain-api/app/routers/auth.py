@@ -1,5 +1,6 @@
 import hashlib
 import random
+import re
 import secrets
 import string
 from datetime import datetime, timedelta, timezone
@@ -43,6 +44,12 @@ from app.db.models import (
 )
 from app.services.niche_service import get_all_niches, get_niche
 from app.services.email_service import send_welcome_email, send_password_reset_email, send_verification_email
+from app.services.telnyx_verify import (
+    TelnyxVerifyError,
+    check_sms_verification,
+    configured as telnyx_verify_configured,
+    send_sms_verification,
+)
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 security = HTTPBearer(auto_error=False)
@@ -57,7 +64,8 @@ class RegisterRequest(BaseModel):
     firstName: str | None = None
     lastName: str | None = None
     phoneNumber: str | None = None
-    phoneIdToken: str | None = None  # Firebase ID token proving phone ownership
+    phoneIdToken: str | None = None  # Firebase ID token proving phone ownership (legacy path)
+    phoneProof: str | None = None    # server-signed proof from /auth/phone/confirm (Telnyx Verify)
     referralCode: str | None = None
 
     @field_validator("firstName", "lastName")
@@ -299,8 +307,11 @@ async def register(
     # with uncontrolled PII and created collisions with later verified owners.
     phone_number = None
     phone_verified = False
-    if body.phoneIdToken:
-        verified_phone = _verify_firebase_phone_token(body.phoneIdToken)
+    if body.phoneProof or body.phoneIdToken:
+        if body.phoneProof:
+            verified_phone = _verify_phone_proof_token(body.phoneProof)
+        else:
+            verified_phone = _verify_firebase_phone_token(body.phoneIdToken)
         if not verified_phone:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Phone verification failed — please verify your number again")
         if body.phoneNumber and verified_phone != body.phoneNumber:
@@ -411,6 +422,27 @@ def _make_email_verify_token(user_id) -> str:
     )
 
 
+def _make_phone_proof_token(phone: str) -> str:
+    """Short-lived signed claim that `phone` passed Telnyx Verify. The client
+    attaches it to register/verify-phone so phone ownership is proven
+    server-side — never trust a bare phoneNumber the client typed."""
+    return jwt.encode(
+        {"phone": phone, "type": "phone_verify", "exp": datetime.now(timezone.utc) + timedelta(minutes=10)},
+        settings.SECRET_KEY,
+        algorithm=settings.ALGORITHM,
+    )
+
+
+def _verify_phone_proof_token(token: str) -> str | None:
+    try:
+        decoded = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+        if decoded.get("type") != "phone_verify":
+            return None
+        return decoded.get("phone")
+    except JWTError:
+        return None
+
+
 def _verify_firebase_phone_token(id_token: str) -> str | None:
     """Verify a Firebase ID token and return its verified E.164 phone number, or None."""
     try:
@@ -469,7 +501,62 @@ async def resend_verification(current_user: User = Depends(get_current_user)):
 
 
 class VerifyPhoneRequest(BaseModel):
-    idToken: str
+    idToken: str | None = None      # legacy Firebase Phone Auth path
+    phoneProof: str | None = None   # server-signed proof from /auth/phone/confirm
+
+
+class PhoneSendRequest(BaseModel):
+    phoneNumber: str
+
+
+class PhoneConfirmRequest(BaseModel):
+    phoneNumber: str
+    code: str
+
+
+@router.post("/phone/send")
+async def phone_send(request: Request, body: PhoneSendRequest):
+    """Start a Telnyx Verify SMS verification for an E.164 phone number.
+
+    Public by necessity (signup hasn't authenticated yet) — guarded by per-IP
+    and per-destination rate limits since every send spends real SMS money.
+    """
+    rate_limit_or_429("auth-phone-send", request_ip(request))
+    phone = body.phoneNumber.strip()
+    if not re.match(r"^\+[1-9]\d{6,14}$", phone):
+        raise HTTPException(status_code=400, detail="Enter a valid phone number with country code (e.g. +15551234567)")
+    rate_limit_or_429("auth-phone-send-num", phone, "Too many codes sent to this number — try again later")
+    if not telnyx_verify_configured():
+        raise HTTPException(status_code=503, detail="SMS verification is temporarily unavailable")
+    try:
+        await send_sms_verification(phone)
+    except TelnyxVerifyError as e:
+        raise HTTPException(
+            status_code=502 if e.retryable else 400,
+            detail=e.detail if not e.retryable else "Couldn't send SMS — try again later",
+        )
+    return {"success": True}
+
+
+@router.post("/phone/confirm")
+async def phone_confirm(request: Request, body: PhoneConfirmRequest):
+    """Check the code Telnyx texted; on success return a short-lived signed
+    phone proof the client attaches to register/verify-phone."""
+    rate_limit_or_429("auth-phone-confirm", request_ip(request))
+    phone = body.phoneNumber.strip()
+    code = body.code.strip()
+    if not re.match(r"^\+[1-9]\d{6,14}$", phone) or not re.match(r"^\d{4,8}$", code):
+        raise HTTPException(status_code=400, detail="Wrong or expired code — request a new one")
+    try:
+        result = await check_sms_verification(phone, code)
+    except TelnyxVerifyError as e:
+        raise HTTPException(
+            status_code=502 if e.retryable else 400,
+            detail="Verification provider error — try again" if e.retryable else "Wrong or expired code — request a new one",
+        )
+    if result != "accepted":
+        raise HTTPException(status_code=400, detail="Wrong or expired code — request a new one")
+    return {"success": True, "phoneProof": _make_phone_proof_token(phone)}
 
 
 @router.post("/verify-phone")
@@ -478,8 +565,13 @@ async def verify_phone(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Verify a phone number via a Firebase Phone Auth ID token."""
-    phone = _verify_firebase_phone_token(body.idToken)
+    """Verify a phone number via a server-signed phone proof (Telnyx Verify)
+    or a legacy Firebase Phone Auth ID token."""
+    phone = None
+    if body.phoneProof:
+        phone = _verify_phone_proof_token(body.phoneProof)
+    elif body.idToken:
+        phone = _verify_firebase_phone_token(body.idToken)
     if not phone:
         raise HTTPException(status_code=400, detail="Phone verification failed — try again")
 

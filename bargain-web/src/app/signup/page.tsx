@@ -46,7 +46,7 @@ export default function SignupPage() {
       email, password, referralCode,
       firstName, lastName,
       phoneNumber: phone,
-      phoneIdToken: phoneToken ?? undefined,
+      phoneProof: phoneToken ?? undefined,
     });
     if (result.success) {
       trackSignUp("password");

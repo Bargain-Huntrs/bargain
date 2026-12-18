@@ -65,7 +65,7 @@ export interface RegisterData {
   firstName: string;
   lastName: string;
   phoneNumber: string;
-  phoneIdToken?: string;
+  phoneProof?: string;
   referralCode?: string;
 }
 
@@ -262,12 +262,46 @@ class AuthService {
     }
   }
 
-  async verifyPhone(idToken: string): Promise<AuthResponse> {
+  async sendPhoneCode(phoneNumber: string): Promise<AuthResponse> {
+    try {
+      const response = await fetchWithTimeout(`${API_URL}/api/v1/auth/phone/send`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phoneNumber }),
+      });
+      const json = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        return { success: false, error: json?.detail || "Couldn't send SMS — check the number and try again" };
+      }
+      return { success: true };
+    } catch (error) {
+      return { success: false, error: (error as Error).message };
+    }
+  }
+
+  async confirmPhoneCode(phoneNumber: string, code: string): Promise<{ success: boolean; phoneProof?: string; error?: string }> {
+    try {
+      const response = await fetchWithTimeout(`${API_URL}/api/v1/auth/phone/confirm`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phoneNumber, code }),
+      });
+      const json = await response.json().catch(() => ({}));
+      if (!response.ok || !json?.phoneProof) {
+        return { success: false, error: json?.detail || "Wrong or expired code — request a new one" };
+      }
+      return { success: true, phoneProof: json.phoneProof };
+    } catch (error) {
+      return { success: false, error: (error as Error).message };
+    }
+  }
+
+  async verifyPhone(phoneProof: string): Promise<AuthResponse> {
     try {
       const response = await fetchWithTimeout(`${API_URL}/api/v1/auth/verify-phone`, {
         method: "POST",
         headers: getAuthHeaders(),
-        body: JSON.stringify({ idToken }),
+        body: JSON.stringify({ phoneProof }),
       });
       const json = await response.json().catch(() => ({}));
       if (!response.ok) {

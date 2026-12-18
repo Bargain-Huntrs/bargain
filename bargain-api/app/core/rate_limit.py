@@ -32,6 +32,12 @@ _RATE_LIMITS: dict[str, tuple[int, int]] = {
     # reference posture in reid-api, with headroom for shared IPs (NAT).
     "auth-login": (10, 300),
     "auth-register": (10, 3600),
+    # Phone-verify endpoints spend real SMS money on every send — cap per-IP
+    # AND per-destination to blunt SMS-pumping abuse. Confirm is generous on
+    # IP (shared NATs) because Telnyx caps per-verification attempts itself.
+    "auth-phone-send": (10, 3600),
+    "auth-phone-send-num": (3, 3600),
+    "auth-phone-confirm": (20, 3600),
     # Unauthenticated endpoints that trigger an outbound email — an open
     # relay to bomb arbitrary inboxes without this.
     "forgot-password": (5, 3600),

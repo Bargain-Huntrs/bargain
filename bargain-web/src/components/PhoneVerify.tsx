@@ -1,17 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { sendPhoneCode, confirmPhoneCode, resetPhoneAuth } from "@/lib/firebase";
+import { authService } from "@/lib/authService";
 
 interface Props {
   phone: string;
-  onVerified: (idToken: string) => void;
+  onVerified: (phoneProof: string) => void;
   onError?: (msg: string) => void;
   autoSend?: boolean;
   compact?: boolean;
 }
 
-/** Firebase Phone Auth OTP flow: reCAPTCHA → SMS code → ID token. */
+/** Telnyx Verify SMS OTP flow: API sends a code → user confirms → server-signed proof. */
 export default function PhoneVerify({ phone, onVerified, onError, compact }: Props) {
   const [step, setStep] = useState<"idle" | "sending" | "sent" | "verifying" | "done">("idle");
   const [code, setCode] = useState("");
@@ -30,29 +30,23 @@ export default function PhoneVerify({ phone, onVerified, onError, compact }: Pro
     }
     setError("");
     setStep("sending");
-    try {
-      await sendPhoneCode(phone, "phone-recaptcha");
+    const r = await authService.sendPhoneCode(phone);
+    if (r.success) {
       setStep("sent");
-    } catch (e: any) {
-      resetPhoneAuth();
-      const msg = e?.code === "auth/invalid-phone-number"
-        ? "Invalid phone number"
-        : e?.code === "auth/too-many-requests"
-          ? "Too many attempts — try again later"
-          : "Couldn't send SMS — check the number and try again";
-      fail(msg);
+    } else {
+      fail(r.error || "Couldn't send SMS — check the number and try again");
     }
   };
 
   const verifyCode = async () => {
     setError("");
     setStep("verifying");
-    try {
-      const idToken = await confirmPhoneCode(code.trim());
+    const r = await authService.confirmPhoneCode(phone, code.trim());
+    if (r.success && r.phoneProof) {
       setStep("done");
-      onVerified(idToken);
-    } catch {
-      fail("Wrong code — try again");
+      onVerified(r.phoneProof);
+    } else {
+      fail(r.error || "Wrong code — try again");
     }
   };
 
@@ -92,7 +86,6 @@ export default function PhoneVerify({ phone, onVerified, onError, compact }: Pro
       )}
       {step === "sent" && <p className="text-xs text-slate-400">Code sent to {phone}</p>}
       {error && <p className="text-xs text-red-400">{error}</p>}
-      <div id="phone-recaptcha" />
     </div>
   );
 }

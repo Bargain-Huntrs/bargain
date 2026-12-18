@@ -25,6 +25,7 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.rate_limit import rate_limit_or_429
 from app.db.session import get_db
 from app.db.models import User, ArbitrageDeal, PriceSnapshot
 from app.routers.auth import get_current_user
@@ -259,6 +260,7 @@ async def deal_copilot(
     conversationally against only the real results — never invented deals.
     """
     _require_ai()
+    rate_limit_or_429("ai-copilot", f"user:{current_user.id}")
 
     deals, parsed = _search_deals_for_context(db, body.message)
     deal_refs = [_deal_ref(d) for d in deals]
@@ -333,6 +335,7 @@ async def deal_verdict(
     cached = _verdict_cache.get(cache_key)
     if cached and cached[0] > datetime.utcnow():
         return cached[1]
+    rate_limit_or_429("ai-deal-verdict", f"user:{current_user.id}")
 
     deal = db.query(ArbitrageDeal).filter(ArbitrageDeal.id == deal_id).first()
     if not deal:
@@ -452,6 +455,7 @@ async def arbitrage_advice(
 ):
     """End-to-end analysis of a flip: buy price, fees, resale estimate, risks."""
     _require_ai()
+    rate_limit_or_429("ai-arbitrage-advice", f"user:{current_user.id}")
 
     sell_price = body.sell_price
     resale_estimate = None
@@ -568,6 +572,7 @@ async def describe_listing(
     For sellers cross-posting finds — produces marketplace-ready copy.
     """
     _require_ai()
+    rate_limit_or_429("ai-describe", f"user:{current_user.id}")
 
     facts = {
         "product": body.product,

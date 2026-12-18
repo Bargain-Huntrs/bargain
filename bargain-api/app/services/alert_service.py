@@ -14,6 +14,8 @@ Deduplication: don't alert the same ASIN within 24h.
 
 from datetime import datetime, timedelta
 from decimal import Decimal
+from html import escape as html_escape
+from urllib.parse import urlparse
 from typing import Optional, Union
 import logging
 
@@ -24,8 +26,32 @@ from app.core.config import settings
 from app.services.affiliate_service import amazon_product_url
 from app.db.models import Alert, ArbitrageDeal, User
 from app.services.arbitrage import ArbitrageOpportunity
+from app.services.email_service import _branded, _cta
 
 logger = logging.getLogger(__name__)
+
+
+def public_http_url(raw: Optional[str]) -> Optional[str]:
+    """Return only absolute http(s) URLs safe for client links/email hrefs.
+
+    Alert rows are created from retailer/feed data and may persist for months,
+    so both newly created rows and legacy rows need this output boundary.
+    Rejecting non-web schemes here prevents dashboard/mobile clients from
+    rendering javascript: or otherwise unusable links as actions.
+    """
+    value = (raw or "").strip()
+    if not value or len(value) > 2048:
+        return None
+    parsed = urlparse(value)
+    if parsed.scheme in ("http", "https") and parsed.hostname:
+        return value
+    return None
+
+
+def _mailing_address_html() -> str:
+    """CAN-SPAM postal-address line when the owner configures it."""
+    address = (getattr(settings, "MAILING_ADDRESS", "") or "").strip()
+    return f"{html_escape(address)}<br />" if address else ""
 
 
 # Tier configuration: (daily_limit, delay_hours)
@@ -138,7 +164,7 @@ def _build_alert_from_opportunity(
         type=alert_type,
         title=alert_title,
         description=description,
-        source_url=buy_url or amazon_product_url(asin) or None,
+        source_url=public_http_url(buy_url) or amazon_product_url(asin) or None,
         potential_profit=Decimal(str(profit_float)) if profit_float is not None else None,
         status="pending",
     )
@@ -170,37 +196,49 @@ def _send_email(to_email: str, subject: str, html_body: str) -> bool:
 
 
 def _build_email_html(alert: Alert) -> str:
-    """Build an HTML email body for an alert."""
+    """Build a branded, escaped HTML email body for an alert.
+
+    Deal titles/descriptions originate in retailer/aggregator feeds and must
+    never become raw HTML. Likewise only http(s) source URLs may become links.
+    """
+    title = html_escape(alert.title or "BargainHuntrs deal alert")
+    description = html_escape(alert.description or "")
     profit_str = ""
     if alert.potential_profit is not None:
-        profit_str = f"<p><strong>Potential Profit:</strong> ${float(alert.potential_profit):.2f}</p>"
+        profit_str = f"<p><strong>Potential profit estimate:</strong> ${float(alert.potential_profit):.2f}. Verify live prices, fees, and demand before buying.</p>"
 
     url_link = ""
     disclosure = ""
-    if alert.source_url:
-        url_link = f'<p><a href="{alert.source_url}">View Deal</a></p>'
+    safe_url = public_http_url(alert.source_url)
+    if safe_url:
+        escaped_url = html_escape(safe_url, quote=True)
+        url_link = _cta(escaped_url, "View Deal")
         disclosure = (
-            '<p style="color:#6b7280;font-size:12px;">Deal links may be affiliate links — '
+            '<p style="color:#6b7280;font-size:12px;margin-top:4px;">Deal links may be affiliate links — '
             'BargainHuntrs may earn a commission at no extra cost to you.</p>'
         )
 
-    return f"""
-    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-        <h2 style="color: #2563eb;">{alert.title}</h2>
-        <div style="background: #f3f4f6; padding: 16px; border-radius: 8px; margin: 16px 0;">
-            <pre style="white-space: pre-wrap; font-family: Arial, sans-serif;">{alert.description}</pre>
+    preferences_url = "https://bargainhuntrs.com/settings/notifications"
+    body = f"""
+        <div style="background:#f8fafc;padding:16px;border-radius:8px;margin:4px 0 16px;">
+            <pre style="white-space:pre-wrap;font-family:Arial,sans-serif;font-size:14px;line-height:1.5;color:#1f2937;margin:0;">{description}</pre>
         </div>
         {profit_str}
         {url_link}
         {disclosure}
-        <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 24px 0;">
-        <p style="color: #6b7280; font-size: 12px;">
-            BargainHuntrs — retail price tracking and deal research<br>
-            You received this because email deal alerts are enabled on your account.
-            <a href="https://bargainhuntrs.com/settings/notifications">Turn off or change alert emails</a>.
-        </p>
-    </div>
+        <p style="color:#6b7280;font-size:13px;">Prices and availability can change quickly. Verify the live merchant price before buying.</p>
     """
+    footer = (
+        "You received this because email deal alerts are enabled on your verified BargainHuntrs account.<br />"
+        f"{_mailing_address_html()}"
+        f'<a href="{preferences_url}" style="color:#2563eb;text-decoration:underline;">Turn off or change alert emails</a>'
+    )
+    return _branded(
+        preheader="BargainHuntrs deal alert",
+        heading=title,
+        body=body,
+        footer_note=footer,
+    )
 
 
 def finish_alert_delivery(db: Session, user: User, alert: Alert) -> Alert:

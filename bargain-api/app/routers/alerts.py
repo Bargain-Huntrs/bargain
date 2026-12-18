@@ -14,7 +14,7 @@ from uuid import UUID
 from app.db.session import get_db
 from app.db.models import Alert, User
 from app.routers.auth import get_current_user
-from app.services.alert_service import send_test_alert
+from app.services.alert_service import send_test_alert, public_http_url
 from app.services.scheduler import scheduler
 
 router = APIRouter(prefix="/api/v1/alerts", tags=["alerts"])
@@ -40,7 +40,7 @@ def _alert_to_response(alert: Alert) -> AlertResponse:
         type=alert.type,
         title=alert.title,
         description=alert.description,
-        source_url=alert.source_url,
+        source_url=public_http_url(alert.source_url),
         potential_profit=float(alert.potential_profit) if alert.potential_profit else None,
         status=alert.status,
         is_read=alert.is_read if alert.is_read is not None else False,

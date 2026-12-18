@@ -18,7 +18,7 @@ from app.db.models import ArbitrageDeal, NewsletterSubscriber, User
 
 logger = logging.getLogger(__name__)
 
-FROM_EMAIL = "noreply@bargainhuntrs.com"
+FROM_EMAIL = settings.ALERT_FROM_EMAIL
 SITE_URL = "https://www.bargainhuntrs.com"
 DEALS_URL = f"{SITE_URL}/deals"
 UNSUB_URL = f"{SITE_URL}/newsletter"

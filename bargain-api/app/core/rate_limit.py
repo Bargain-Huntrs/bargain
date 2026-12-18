@@ -57,6 +57,13 @@ _RATE_LIMITS: dict[str, tuple[int, int]] = {
     "watchlist-refresh": (30, 3600),
     # Watching/unwatching deals for price-drop emails — writes one row.
     "price-alert-watch": (60, 3600),
+    # Authenticated AI endpoints spend upstream LLM tokens and may fan out to
+    # resale-comps scraping. Keep generous normal-use headroom, but prevent a
+    # single account from turning the API into a free/costly LLM proxy.
+    "ai-copilot": (20, 3600),
+    "ai-deal-verdict": (60, 3600),
+    "ai-arbitrage-advice": (20, 3600),
+    "ai-describe": (20, 3600),
 }
 
 

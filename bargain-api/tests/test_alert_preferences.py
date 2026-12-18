@@ -1,5 +1,6 @@
 """Email alert consent/preference enforcement."""
 import uuid
+from datetime import datetime
 from decimal import Decimal
 from types import SimpleNamespace
 
@@ -154,3 +155,59 @@ def test_opted_out_delayed_alert_is_suppressed_not_sent(db_mock):
     assert stats["suppressed"] == 1
     assert alert.status == "suppressed"
     send.assert_not_called()
+
+
+def test_alert_email_escapes_feed_content_and_blocks_non_http_links():
+    from unittest.mock import patch
+    from app.core.config import settings
+    from app.services.alert_service import _build_email_html
+
+    alert = Alert(
+        user_id=uuid.uuid4(),
+        type="arbitrage",
+        title='<img src=x onerror=alert(1)>',
+        description='<script>alert(1)</script>',
+        source_url='https://www.amazon.com/dp/B012345678',
+        potential_profit=Decimal('10.00'),
+        status='pending',
+    )
+    with patch.object(settings, 'MAILING_ADDRESS', '172 W Verdugo Ave, Burbank, CA 91502'):
+        html = _build_email_html(alert)
+
+    assert '&lt;img src=x onerror=alert(1)&gt;' in html
+    assert '&lt;script&gt;alert(1)&lt;/script&gt;' in html
+    assert '<script>alert(1)</script>' not in html
+    assert 'javascript:alert(1)' not in html
+    assert 'https://www.amazon.com/dp/B012345678' in html
+    assert 'https://bargainhuntrs.com/icons/icon-fox-192.png' in html
+    assert '172 W Verdugo Ave, Burbank, CA 91502' in html
+    assert 'affiliate links' in html or 'affiliate link' in html
+
+
+def test_non_http_opportunity_url_is_not_stored_on_alert(db_mock):
+    _configure_alert_query(db_mock)
+    opp = _opp()
+    opp.buy_url = 'javascript:alert(1)'
+    alert = create_alert_for_opportunity(db_mock, _user(), opp)
+    assert alert is not None
+    assert alert.source_url is not None
+    assert alert.source_url.startswith('https://')
+    assert 'javascript:' not in alert.source_url
+
+
+def test_alert_response_drops_legacy_non_http_source_url():
+    from app.routers.alerts import _alert_to_response
+
+    alert = Alert(
+        user_id=uuid.uuid4(),
+        type='arbitrage',
+        title='Legacy unsafe URL',
+        description='test',
+        source_url='javascript:alert(1)',
+        status='pending',
+        is_read=False,
+        created_at=datetime.utcnow(),
+    )
+    alert.id = uuid.uuid4()
+    response = _alert_to_response(alert)
+    assert response.source_url is None

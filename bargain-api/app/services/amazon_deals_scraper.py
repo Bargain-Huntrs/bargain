@@ -27,7 +27,7 @@ from bs4 import BeautifulSoup
 
 from app.core.config import settings
 from app.services.http_client import ScrapingClient
-from app.services.affiliate_service import add_affiliate_tag
+from app.services.affiliate_service import add_affiliate_tag, amazon_product_url, is_valid_amazon_asin
 from app.services.scraper import _parse_price
 from app.services.price_integrity import is_implausible_price_outlier
 from app.services.price_history import record_price_snapshot
@@ -60,7 +60,7 @@ class AmazonDeal:
     def __post_init__(self):
         if not self.url:
             self.url = add_affiliate_tag(
-                f"https://www.amazon.com/dp/{self.asin}", "amazon", self.asin
+                amazon_product_url(self.asin), "amazon", self.asin
             )
 
 
@@ -76,7 +76,7 @@ def _extract_asin_from_url(url: str) -> Optional[str]:
         return match.group(1)
     parsed = urlparse(url)
     params = parse_qs(parsed.query)
-    if "asin" in params:
+    if "asin" in params and is_valid_amazon_asin(params["asin"][0]):
         return params["asin"][0]
     return None
 

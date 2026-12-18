@@ -27,6 +27,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.db.models import NotificationLog, ArbitrageDeal, User, PushDeviceToken
 from app.services.arbitrage import ArbitrageOpportunity
+from app.services.affiliate_service import amazon_product_url
 
 logger = logging.getLogger(__name__)
 
@@ -82,7 +83,7 @@ class DealInfo:
             net_profit=deal.net_profit,
             roi=deal.roi,
             deal_tier=deal.deal_tier,
-            buy_url=deal.buy_url or f"https://www.amazon.com/dp/{deal.asin}",
+            buy_url=deal.buy_url or amazon_product_url(deal.asin),
             image_url=deal.image_url,
             category=deal.category,
             niche=getattr(deal, "niche", None),
@@ -407,6 +408,10 @@ async def distribute_deal(
     Returns:
         Dict of channel -> success bool
     """
+    if not deal.buy_url:
+        logger.info(f"Skipping notifications for {deal.asin} — no purchase URL")
+        return {}
+
     # Skip low-profit deals unless it's a glitch
     min_profit = Decimal(str(settings.NOTIFY_MIN_PROFIT))
     if not deal.is_glitch and deal.net_profit and deal.net_profit < min_profit:

@@ -25,7 +25,7 @@ from app.db.models import User, ArbitrageDeal, ScanRun, PriceSnapshot, Affiliate
 from app.core.config import settings
 from app.core.rate_limit import rate_limit_or_429, request_ip
 from app.routers.auth import get_current_user
-from app.services.affiliate_service import add_affiliate_tag, attach_click_subid, detect_retailer, is_bot_user_agent, remediate_aggregator_url
+from app.services.affiliate_service import add_affiliate_tag, attach_click_subid, detect_retailer, is_bot_user_agent, is_broken_amazon_product_url, remediate_aggregator_url
 from app.services.price_integrity import has_comp_backed_resale_math, is_implausible_price_outlier, reference_price_for_deal
 
 
@@ -218,6 +218,7 @@ async def list_public_deals(
         d for d in filtered
         if not _JUNK_TITLE_RE.search(d.title or "")
         and not any(h in (d.buy_url or "").lower() for h in _AGGREGATOR_HOSTS)
+        and not is_broken_amazon_product_url(d.buy_url or "")
     ]
 
     # Deduplicate by title (keep first occurrence — highest net_profit since sorted)
@@ -274,7 +275,12 @@ async def get_public_deal(
     ).filter(
         ArbitrageDeal.historical_avg > ArbitrageDeal.buy_price
     ).first()
-    if not deal or _is_fresh_glitch(deal) or _is_implausible_deal(deal):
+    if (
+        not deal
+        or _is_fresh_glitch(deal)
+        or _is_implausible_deal(deal)
+        or is_broken_amazon_product_url(deal.buy_url or "")
+    ):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Deal not found")
     return _deal_to_response(deal, db)
 
@@ -1999,7 +2005,10 @@ async def list_deals(
         query = _exclude_fresh_glitches(query)
 
     query = query.order_by((func.coalesce(ArbitrageDeal.historical_avg, ArbitrageDeal.sell_price) - ArbitrageDeal.buy_price).desc())
-    deals = query.offset(offset).limit(limit).all()
+    deals = [
+        d for d in query.offset(offset).limit(limit).all()
+        if not is_broken_amazon_product_url(d.buy_url or "")
+    ]
 
     return [_deal_to_response(d, db) for d in deals]
 
@@ -2021,6 +2030,7 @@ async def get_deal(
         not deal
         or (_is_fresh_glitch(deal) and not _is_paid_tier(tier))
         or _is_implausible_deal(deal)
+        or is_broken_amazon_product_url(deal.buy_url or "")
     ):
         raise HTTPException(status_code=404, detail="Deal not found")
     return _deal_to_response(deal, db)
@@ -2430,6 +2440,8 @@ async def short_link_redirect(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="This deal does not have a purchase link.",
         )
+    if is_broken_amazon_product_url(buy_url):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Deal not found")
 
     retailer = deal.retailer or detect_retailer(buy_url) or "amazon"
     # Aggregator-pass-through leak fix: when the stored buy_url is a raw
@@ -2532,6 +2544,8 @@ async def track_deal_click(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="This deal does not have a purchase link.",
         )
+    if is_broken_amazon_product_url(buy_url):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Deal not found")
 
     retailer = deal.retailer or detect_retailer(buy_url) or "amazon"
     buy_url = remediate_aggregator_url(buy_url, retailer, deal.title or "")

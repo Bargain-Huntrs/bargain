@@ -4,6 +4,7 @@ Appends affiliate tracking parameters to retailer URLs so the platform
 earns commission on qualifying purchases. Falls back to plain URLs if
 affiliate IDs are not configured.
 """
+import re
 import time
 import urllib.parse
 from typing import Optional
@@ -26,6 +27,32 @@ DEFAULT_UTM_CAMPAIGN = "deal_click"
 _AWIN_CACHE_TTL_SECONDS = 300
 _awin_programmes_cache: Optional[list[dict]] = None
 _awin_cache_timestamp: Optional[float] = None
+
+
+_AMAZON_ASIN_RE = re.compile(r"^[A-Z0-9]{10}$")
+_AMAZON_PRODUCT_PATH_RE = re.compile(r"^/(?:dp|gp/product)/([^/?#]+)")
+
+
+def is_valid_amazon_asin(asin: str) -> bool:
+    return bool(asin and _AMAZON_ASIN_RE.fullmatch(asin))
+
+
+def amazon_product_url(asin: str) -> str:
+    return f"https://www.amazon.com/dp/{asin}" if is_valid_amazon_asin(asin) else ""
+
+
+def is_broken_amazon_product_url(url: str) -> bool:
+    if not url:
+        return False
+    try:
+        parsed = urllib.parse.urlparse(url)
+    except ValueError:
+        return False
+    host = parsed.netloc.lower()
+    if not (host == "amazon.com" or host.endswith(".amazon.com")):
+        return False
+    match = _AMAZON_PRODUCT_PATH_RE.match(parsed.path)
+    return bool(match and not is_valid_amazon_asin(match.group(1)))
 
 
 def add_amazon_affiliate(url: str, asin: str = "") -> str:

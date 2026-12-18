@@ -17,9 +17,11 @@ from decimal import Decimal
 from typing import Optional, Union
 import logging
 
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.services.affiliate_service import amazon_product_url
 from app.db.models import Alert, ArbitrageDeal, User
 from app.services.arbitrage import ArbitrageOpportunity
 
@@ -62,7 +64,10 @@ def _recent_alert_for_asin(db: Session, user_id, asin: str) -> Optional[Alert]:
     # which contains the Amazon product URL including the ASIN.
     return db.query(Alert).filter(
         Alert.user_id == user_id,
-        Alert.source_url.ilike(f"%{asin}%"),
+        or_(
+            Alert.source_url.ilike(f"%{asin}%"),
+            Alert.description.ilike(f"%{asin}%"),
+        ),
         Alert.created_at >= cutoff,
     ).first()
 
@@ -133,7 +138,7 @@ def _build_alert_from_opportunity(
         type=alert_type,
         title=alert_title,
         description=description,
-        source_url=buy_url or f"https://www.amazon.com/dp/{asin}",
+        source_url=buy_url or amazon_product_url(asin) or None,
         potential_profit=Decimal(str(profit_float)) if profit_float is not None else None,
         status="pending",
     )

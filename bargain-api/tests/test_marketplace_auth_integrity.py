@@ -3,6 +3,7 @@ import uuid
 from datetime import datetime, timedelta
 from decimal import Decimal
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from app.routers.arbitrage import _deal_to_response
 from app.routers.auth import create_access_token
@@ -335,3 +336,85 @@ def test_push_registration_moves_same_device_token_to_current_account(client, db
     assert existing.user_id == user.id
     assert existing.platform == "web"
     assert existing.revoked_at is None
+
+
+def test_amazon_product_url_only_accepts_real_asin_shape():
+    from app.services.affiliate_service import amazon_product_url
+
+    assert amazon_product_url("B08N5WRWNW") == "https://www.amazon.com/dp/B08N5WRWNW"
+    assert amazon_product_url("40b4e6ca2ef6e136182c") == ""
+    assert amazon_product_url("impact_adorama_abc123") == ""
+
+
+def test_broken_legacy_amazon_urls_are_detected():
+    from app.services.affiliate_service import is_broken_amazon_product_url
+
+    assert is_broken_amazon_product_url("https://www.amazon.com/dp/40b4e6ca2ef6e136182c?tag=x") is True
+    assert is_broken_amazon_product_url("https://www.amazon.com/gp/product/c0e6525a484fca5478d5") is True
+    assert is_broken_amazon_product_url("https://www.amazon.com/dp/B08N5WRWNW?tag=x") is False
+    assert is_broken_amazon_product_url("https://adorama.com/product") is False
+
+
+def test_deal_notification_does_not_fabricate_amazon_link_from_hash_id():
+    from app.services.notification_service import DealInfo
+
+    deal = SimpleNamespace(
+        id=uuid.uuid4(),
+        asin="40b4e6ca2ef6e136182c",
+        title="Legacy feed row",
+        buy_price=Decimal("10.00"),
+        sell_price=Decimal("20.00"),
+        net_profit=Decimal("10.00"),
+        roi=0.5,
+        deal_tier="clearance",
+        buy_url=None,
+        image_url=None,
+        category=None,
+        niche=None,
+        retailer="adorama",
+        buy_platform="adorama",
+    )
+
+    assert DealInfo.from_deal(deal).buy_url == ""
+
+
+def test_alert_does_not_fabricate_amazon_link_from_hash_id():
+    from app.services.alert_service import create_alert_for_opportunity
+
+    user = SimpleNamespace(
+        id=uuid.uuid4(),
+        subscription_tier="pro",
+        glitch_alerts=True,
+        alert_max_per_day=0,
+    )
+    deal = SimpleNamespace(
+        asin="c0e6525a484fca5478d5",
+        title="Legacy feed row",
+        buy_price=Decimal("10.00"),
+        sell_price=Decimal("20.00"),
+        net_profit=Decimal("10.00"),
+        roi=0.5,
+        deal_tier="clearance",
+        buy_url=None,
+    )
+
+    class NoRecentAlerts:
+        def query(self, *args, **kwargs):
+            raise AssertionError("test patches dedupe/count helpers")
+
+        def add(self, obj):
+            pass
+
+        def commit(self):
+            pass
+
+        def refresh(self, obj):
+            pass
+
+
+    with patch("app.services.alert_service._recent_alert_for_asin", return_value=False), \
+         patch("app.services.alert_service._count_alerts_today", return_value=0):
+        alert = create_alert_for_opportunity(NoRecentAlerts(), user, deal)
+
+    assert alert is not None
+    assert alert.source_url is None

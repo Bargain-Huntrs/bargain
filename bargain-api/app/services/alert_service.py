@@ -171,8 +171,13 @@ def _build_email_html(alert: Alert) -> str:
         profit_str = f"<p><strong>Potential Profit:</strong> ${float(alert.potential_profit):.2f}</p>"
 
     url_link = ""
+    disclosure = ""
     if alert.source_url:
         url_link = f'<p><a href="{alert.source_url}">View Deal</a></p>'
+        disclosure = (
+            '<p style="color:#6b7280;font-size:12px;">Deal links may be affiliate links — '
+            'BargainHuntrs may earn a commission at no extra cost to you.</p>'
+        )
 
     return f"""
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
@@ -182,9 +187,12 @@ def _build_email_html(alert: Alert) -> str:
         </div>
         {profit_str}
         {url_link}
+        {disclosure}
         <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 24px 0;">
         <p style="color: #6b7280; font-size: 12px;">
-            BargainHuntrs — Arbitrage Intelligence Platform
+            BargainHuntrs — retail price tracking and deal research<br>
+            You received this because email deal alerts are enabled on your account.
+            <a href="https://bargainhuntrs.com/settings/notifications">Turn off or change alert emails</a>.
         </p>
     </div>
     """
@@ -207,6 +215,21 @@ def create_alert_for_opportunity(
     Returns:
         The created Alert record, or None if skipped (dedup/limit/delay).
     """
+    # Alert email consent/preferences are authoritative. Account creation is
+    # not proof that the mailbox owner wants automated deal mail, and toggling
+    # email alerts off must stop every message in this pipeline. Unverified
+    # addresses stay dashboard-only until ownership is confirmed.
+    if getattr(user, "email_deal_alerts", True) is False:
+        logger.info(f"Skipping alert for user {user.id} — email deal alerts disabled")
+        return None
+    if not getattr(user, "email_verified", False):
+        logger.info(f"Skipping alert email for user {user.id} — email address unverified")
+        return None
+    deal_tier = getattr(opp, "deal_tier", "arbitrage")
+    if deal_tier == "glitch" and getattr(user, "glitch_alerts", True) is False:
+        logger.info(f"Skipping glitch alert for user {user.id} — extreme-drop alerts disabled")
+        return None
+
     tier = _normalize_tier(user.subscription_tier)
     tier_config = TIER_LIMITS.get(tier, TIER_LIMITS["free"])
 
@@ -272,6 +295,65 @@ def create_alert_for_opportunity(
         logger.info(f"Alert {alert.id} created but deferred ({reason})")
 
     return alert
+
+
+def send_due_delayed_alerts(db: Session, batch_size: int = 50) -> dict:
+    """Deliver delayed alert emails whose deferral window has ended.
+
+    FREE-tier alerts are deferred for 24 hours and quiet-hours alerts until
+    the user leaves the quiet window. Without this sweeper those rows stayed
+    ``delayed`` forever even though pricing/settings promise email alerts.
+    The creation-time daily cap remains authoritative; this worker only
+    completes delivery for alerts that were already allowed into the queue.
+    """
+    now = datetime.utcnow()
+    rows = (
+        db.query(Alert, User)
+        .join(User, Alert.user_id == User.id)
+        .filter(Alert.status == "delayed")
+        .order_by(Alert.created_at.asc())
+        .limit(batch_size)
+        .all()
+    )
+
+    sent = skipped = suppressed = failed = 0
+    for alert, user in rows:
+        if not getattr(user, "is_active", False):
+            alert.status = "suppressed"
+            suppressed += 1
+            continue
+        if getattr(user, "email_deal_alerts", True) is False or not getattr(user, "email_verified", False):
+            alert.status = "suppressed"
+            suppressed += 1
+            continue
+        if alert.type == "glitch" and getattr(user, "glitch_alerts", True) is False:
+            alert.status = "suppressed"
+            suppressed += 1
+            continue
+        if user_in_quiet_hours(user):
+            skipped += 1
+            continue
+
+        tier = _normalize_tier(getattr(user, "subscription_tier", None))
+        delay_hours = TIER_LIMITS.get(tier, TIER_LIMITS["free"])["delay_hours"]
+        if delay_hours and alert.created_at and alert.created_at > now - timedelta(hours=delay_hours):
+            skipped += 1
+            continue
+
+        html = _build_email_html(alert)
+        if _send_email(user.email, alert.title, html):
+            alert.status = "sent"
+            alert.sent_at = now
+            sent += 1
+        else:
+            # Missing Resend configuration or a provider failure should not
+            # create an infinite retry storm. The dashboard row remains and
+            # the state makes clear it was logged rather than emailed.
+            alert.status = "logged"
+            failed += 1
+
+    db.commit()
+    return {"scanned": len(rows), "sent": sent, "skipped": skipped, "suppressed": suppressed, "failed": failed}
 
 
 def send_test_alert(db: Session, user: User) -> Alert:

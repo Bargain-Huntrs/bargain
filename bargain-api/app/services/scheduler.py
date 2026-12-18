@@ -61,6 +61,8 @@ class ScanScheduler:
         self._last_coupon_scrape_at: Optional[datetime] = None
         self._listing_scrape_task: Optional[asyncio.Task] = None
         self._conversion_sync_task: Optional[asyncio.Task] = None
+        self._alert_delivery_task: Optional[asyncio.Task] = None
+        self._last_alert_delivery_at: Optional[datetime] = None
 
     @property
     def is_running(self) -> bool:
@@ -91,6 +93,7 @@ class ScanScheduler:
             "last_engagement_at": self._last_engagement_at.isoformat() if self._last_engagement_at else None,
             "last_resale_reprice_at": self._last_resale_reprice_at.isoformat() if self._last_resale_reprice_at else None,
             "last_coupon_scrape_at": self._last_coupon_scrape_at.isoformat() if self._last_coupon_scrape_at else None,
+            "last_alert_delivery_at": self._last_alert_delivery_at.isoformat() if self._last_alert_delivery_at else None,
         }
 
     def _get_post_times(self) -> list[time]:
@@ -156,6 +159,8 @@ class ScanScheduler:
         self._listing_scrape_task = asyncio.create_task(self._run_listing_scrape_loop())
         # Start the Impact conversion sync loop (every 6 hours)
         self._conversion_sync_task = asyncio.create_task(self._run_conversion_sync_loop())
+        # Deliver delayed email alerts after FREE-tier delay / quiet hours
+        self._alert_delivery_task = asyncio.create_task(self._run_alert_delivery_loop())
         # Start the X engagement automation loop (every 30 minutes) if enabled
         if getattr(settings, "ENGAGEMENT_ENABLED", False):
             self._engagement_task = asyncio.create_task(self._run_engagement_loop())
@@ -191,6 +196,8 @@ class ScanScheduler:
             self._listing_scrape_task.cancel()
         if self._conversion_sync_task and not self._conversion_sync_task.done():
             self._conversion_sync_task.cancel()
+        if self._alert_delivery_task and not self._alert_delivery_task.done():
+            self._alert_delivery_task.cancel()
         self._next_scan_at = None
         logger.info("Scan scheduler stopped")
         return True
@@ -1088,6 +1095,38 @@ class ScanScheduler:
                 await asyncio.sleep(interval_hours * 3600)
             except asyncio.CancelledError:
                 logger.info("Listing scrape loop cancelled")
+                break
+
+    async def _run_alert_delivery_loop(self):
+        """Sweep delayed alert emails every 15 minutes.
+
+        Alert creation defers FREE-tier mail for 24h and suppresses mail during
+        user quiet hours. This loop is what makes that deferral real instead of
+        a permanent 'delayed' dead end.
+        """
+        from app.services.alert_service import send_due_delayed_alerts
+
+        logger.info("Delayed alert delivery loop started (every 15min)")
+        try:
+            await asyncio.sleep(45)  # let startup scans settle first
+        except asyncio.CancelledError:
+            return
+        while self._running:
+            await asyncio.sleep(0)
+            db = SessionLocal()
+            try:
+                stats = send_due_delayed_alerts(db)
+                self._last_alert_delivery_at = datetime.utcnow()
+                if stats.get("scanned"):
+                    logger.info(f"Delayed alert delivery: {stats}")
+            except Exception as e:
+                logger.error(f"Delayed alert delivery loop error: {e}", exc_info=True)
+            finally:
+                db.close()
+            try:
+                await asyncio.sleep(15 * 60)
+            except asyncio.CancelledError:
+                logger.info("Delayed alert delivery loop cancelled")
                 break
 
     async def _run_conversion_sync_loop(self):

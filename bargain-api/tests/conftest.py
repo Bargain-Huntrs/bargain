@@ -38,6 +38,9 @@ class MockQuery:
     def filter(self, *args, **kwargs):
         return self
 
+    def join(self, *args, **kwargs):
+        return self
+
     def filter_by(self, **kwargs):
         return self
 
@@ -85,7 +88,7 @@ class MockDBSession:
         self._queries_by_model = {}
         self.added = []
 
-    def query(self, model=None):
+    def query(self, model=None, *models):
         if model is None or model is User:
             return self._query
         if model not in self._queries_by_model:

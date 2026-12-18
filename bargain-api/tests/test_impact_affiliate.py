@@ -25,3 +25,11 @@ def test_template_without_query_gets_destination_parameter():
     link = create_impact_deeplink("https://example.sjv.io/c/1/2/3", "https://shop.example/item?x=1")
 
     assert parse_qs(urlsplit(link).query)["u"] == ["https://shop.example/item?x=1"]
+
+
+def test_retailer_name_does_not_match_unrelated_saas_campaign():
+    from app.services.impact_affiliate import add_impact_affiliate
+
+    url = "https://www.ebay.com/itm/1234567890"
+
+    assert add_impact_affiliate(url, "ebay") == url

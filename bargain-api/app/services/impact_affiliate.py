@@ -247,12 +247,6 @@ def _find_campaign_for_retailer(retailer: str) -> dict | None:
             if _domain_matches(domain, campaign.get("deeplink_domains", [])):
                 return campaign
 
-    # Try matching by campaign name
-    for campaign in _campaigns:
-        cname = campaign.get("campaign_name", "").lower()
-        if retailer_lower in cname or cname in retailer_lower:
-            return campaign
-
     return None
 
 

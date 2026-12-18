@@ -6,6 +6,7 @@ import { useAuth } from "@/context/AuthContext";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import DealAssistant from "@/components/DealAssistant";
+import WatchButton from "@/components/WatchButton";
 import AffiliateDisclosure from "@/components/AffiliateDisclosure";
 import {
   getPublicDeals,
@@ -20,6 +21,7 @@ import {
   getSavedDealIds,
   saveDeal,
   unsaveDeal,
+  getWatchedDealIds,
   type ArbitrageDeal,
   type Niche,
   type PricePrediction,
@@ -49,6 +51,7 @@ export default function DealsPage() {
   const [copiedDealId, setCopiedDealId] = useState<string | null>(null);
   const [claimedDealIds, setClaimedDealIds] = useState<Set<string>>(new Set());
   const [savedDealIds, setSavedDealIds] = useState<Set<string>>(new Set());
+  const [watchedDealIds, setWatchedDealIds] = useState<Set<string>>(new Set());
   const [claimingDeal, setClaimingDeal] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [filterRetailer, setFilterRetailer] = useState<string | null>(null);
@@ -130,8 +133,12 @@ export default function DealsPage() {
       getSavedDealIds(idToken)
         .then((ids) => setSavedDealIds(new Set(ids)))
         .catch(() => {});
+      getWatchedDealIds(idToken)
+        .then((ids) => setWatchedDealIds(new Set(ids)))
+        .catch(() => {});
     } else {
       setSavedDealIds(new Set());
+      setWatchedDealIds(new Set());
     }
   }, [idToken, loadStats, loadNiches]);
 
@@ -573,6 +580,10 @@ export default function DealsPage() {
                           {/* Tier badge */}
                           <div className={`absolute top-2 right-2 rounded-md px-1.5 py-0.5 text-[10px] font-bold shadow-sm ${tier.color}`}>
                             {tier.label}
+                          </div>
+                          {/* Watch bell — price-drop email alerts */}
+                          <div className="absolute bottom-2 right-9">
+                            <WatchButton dealId={deal.id} initialWatching={watchedDealIds.has(deal.id)} />
                           </div>
                           {/* Save/clip button — syncs to account across devices */}
                           <button

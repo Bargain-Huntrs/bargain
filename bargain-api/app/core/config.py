@@ -59,6 +59,9 @@ class Settings(BaseSettings):
     # Resend (Email)
     RESEND_API_KEY: str = ""
     ALERT_FROM_EMAIL: str = "alerts@bargainhuntrs.com"
+    # CAN-SPAM physical mailing address rendered in commercial email footers.
+    # Empty = not yet supplied by the owner — footer notes the gap is pending.
+    MAILING_ADDRESS: str = ""
 
     # Internal service-to-service key — lets the trusted web worker fetch
     # reset internals (_resetToken/_emailSent) for the Resend fallback path.

@@ -191,3 +191,76 @@ def send_deal_approved_email(email: str, deal_title: str, first_name: Optional[s
         footer_note="You received this email because a deal you submitted was approved.",
     )
     return _send_email(email, f"Your deal '{deal_title}' was approved!", html)
+
+
+def send_price_drop_alert_email(email: str, drops: list[dict], first_name: Optional[str] = None) -> bool:
+    """Send one batched price-drop email for a user's watched deals.
+
+    ``drops`` items: {title, deal_id, old_price, new_price, retailer}.
+    Plain facts only — no urgency/scarcity copy (owner rule).
+    """
+    if not drops:
+        return False
+    name = (first_name or "").strip() or "there"
+    site = _BRAND["site_url"]
+    manage_url = f"{site}/watching"
+
+    lines_html = []
+    lines_text = []
+    for d in drops[:20]:
+        title = html_escape(str(d.get("title") or "Watched deal"))[:160]
+        old_p = float(d.get("old_price") or 0)
+        new_p = float(d.get("new_price") or 0)
+        url = f"{site}/deals/{d.get('deal_id')}"
+        lines_html.append(
+            f'<tr><td style="padding:12px 0;border-bottom:1px solid #e2e8f0;">'
+            f'<a href="{url}" style="color:#0f172a;font-weight:600;text-decoration:none;">{title}</a>'
+            f'<div style="margin-top:4px;font-size:14px;color:#64748b;">'
+            f'Was ${old_p:.2f} &rarr; <span style="color:#059669;font-weight:700;">now ${new_p:.2f}</span>'
+            f' &middot; <a href="{url}" style="color:{_BRAND["accent"]};">view deal</a>'
+            f"</div></td></tr>"
+        )
+        lines_text.append(f"- {d.get('title')}\n  Was ${old_p:.2f} -> now ${new_p:.2f}\n  {url}")
+
+    count = len(drops)
+    subject = (
+        f"Price drop: {str(drops[0].get('title') or 'watched deal')[:60]}"
+        if count == 1
+        else f"{count} price drops on your watched deals"
+    )
+
+    address = (getattr(settings, "MAILING_ADDRESS", "") or "").strip()
+    address_html = f"{html_escape(address)}<br />" if address else ""
+    address_text = f"{address}\n" if address else ""
+
+    body = f"""
+        <p>Hi {html_escape(name)},</p>
+        <p>{'A deal you are watching' if count == 1 else 'Deals you are watching'} dropped in price:</p>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+          {''.join(lines_html)}
+        </table>
+        <p style="font-size:13px;color:#64748b;margin-top:20px;">
+          Prices come from retailer feeds and can change or go out of stock at any time —
+          verify the live merchant price before buying.
+        </p>
+        {_cta(manage_url, 'Manage Your Watched Deals')}
+    """
+    footer = (
+        f"You received this email because you are watching {'this deal' if count == 1 else 'these deals'} on BargainHuntrs.<br />"
+        f'{address_html}'
+        f'<a href="{manage_url}" style="color:{_BRAND["accent"]};text-decoration:underline;">Manage or turn off price-drop alerts</a>'
+    )
+    html = _branded(
+        preheader=f"{'1 price drop' if count == 1 else f'{count} price drops'} on your watched deals",
+        heading="Price drop alert",
+        body=body,
+        footer_note=footer,
+    )
+    text = (
+        f"Hi {name},\n\n"
+        f"{'A deal you are watching' if count == 1 else 'Deals you are watching'} dropped in price:\n\n"
+        + "\n\n".join(lines_text)
+        + f"\n\nPrices come from retailer feeds and can change or go out of stock — verify the live merchant price before buying."
+        f"\n\nManage or turn off price-drop alerts: {manage_url}\n{address_text}"
+    )
+    return _send_email(email, subject, html, text)

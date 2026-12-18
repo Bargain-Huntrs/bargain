@@ -189,6 +189,41 @@ def ensure_push_device_schema(db) -> None:
         db.rollback()
 
 
+
+def ensure_price_drop_schema(db) -> None:
+    """Price-drop alert tables + user toggle — idempotent lazy DDL.
+
+    Production's alembic ledger lags the chain, so this startup hook is the
+    authoritative apply path (same pattern as ensure_privacy_schema);
+    alembic revision 044 documents the schema for migrated environments.
+    """
+    try:
+        from app.db.models import DealWatch, PriceDropNotification
+        DealWatch.__table__.create(bind=db.get_bind(), checkfirst=True)
+        PriceDropNotification.__table__.create(bind=db.get_bind(), checkfirst=True)
+        db.commit()
+    except Exception:
+        db.rollback()
+
+    try:
+        dialect = db.bind.dialect.name if db.bind is not None else ""
+        from sqlalchemy import text
+        if dialect == "postgresql":
+            db.execute(text(
+                "ALTER TABLE users ADD COLUMN IF NOT EXISTS "
+                "price_drop_alerts_enabled BOOLEAN NOT NULL DEFAULT true"
+            ))
+        else:
+            try:
+                db.execute(text(
+                    "ALTER TABLE users ADD COLUMN price_drop_alerts_enabled BOOLEAN NOT NULL DEFAULT 1"
+                ))
+            except Exception:
+                pass  # sqlite duplicate column
+        db.commit()
+    except Exception:
+        db.rollback()
+
 def ensure_alert_indexes(db) -> None:
     """Composite index for the hot alert queries.
 

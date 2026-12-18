@@ -166,6 +166,8 @@ class ScanScheduler:
         self._alert_delivery_task = asyncio.create_task(self._run_alert_delivery_loop())
         # Refresh watchlist prices and emit target-price alerts
         self._watchlist_scan_task = asyncio.create_task(self._run_watchlist_scan_loop())
+        # Flush batched price-drop alert emails (every 15 min)
+        self._price_drop_flush_task = asyncio.create_task(self._run_price_drop_flush_loop())
         # Start the X engagement automation loop (every 30 minutes) if enabled
         if getattr(settings, "ENGAGEMENT_ENABLED", False):
             self._engagement_task = asyncio.create_task(self._run_engagement_loop())
@@ -205,6 +207,8 @@ class ScanScheduler:
             self._alert_delivery_task.cancel()
         if self._watchlist_scan_task and not self._watchlist_scan_task.done():
             self._watchlist_scan_task.cancel()
+        if getattr(self, "_price_drop_flush_task", None) and not self._price_drop_flush_task.done():
+            self._price_drop_flush_task.cancel()
         self._next_scan_at = None
         logger.info("Scan scheduler stopped")
         return True
@@ -425,6 +429,7 @@ class ScanScheduler:
                                 ArbitrageDeal.status == "active",
                             ).first()
                             if existing:
+                                previous_buy_price = existing.buy_price
                                 existing.buy_price = buy
                                 existing.sell_price = orig if orig else buy
                                 existing.historical_avg = orig if orig else buy
@@ -438,6 +443,8 @@ class ScanScheduler:
                                 record_price_snapshot(
                                     db, deal_id, deal.get("retailer", "unknown"), buy
                                 )
+                                from app.services.price_drop_service import note_price_change
+                                note_price_change(db, existing.id, previous_buy_price, buy)
                                 impact_saved += 1
                                 continue
 
@@ -1136,6 +1143,36 @@ class ScanScheduler:
                 logger.info("Delayed alert delivery loop cancelled")
                 break
 
+    async def _run_price_drop_flush_loop(self):
+        """Flush batched price-drop alert emails every 15 minutes.
+
+        Detection (at ingestion time) only writes pending rows; this loop is
+        what turns them into at-most-one-per-day batched emails per user.
+        """
+        from app.services.price_drop_service import flush_price_drop_emails
+
+        logger.info("Price-drop flush loop started (every 15min)")
+        try:
+            await asyncio.sleep(60)  # let startup scans settle first
+        except asyncio.CancelledError:
+            return
+        while self._running:
+            await asyncio.sleep(0)
+            db = SessionLocal()
+            try:
+                stats = flush_price_drop_emails(db)
+                if stats.get("users"):
+                    logger.info(f"Price-drop flush: {stats}")
+            except Exception as e:
+                logger.error(f"Price-drop flush loop error: {e}", exc_info=True)
+            finally:
+                db.close()
+            try:
+                await asyncio.sleep(15 * 60)
+            except asyncio.CancelledError:
+                logger.info("Price-drop flush loop cancelled")
+                break
+
     async def _run_watchlist_scan_loop(self):
         """Refresh due watchlist prices every hour in bounded batches."""
         from app.services.watchlist_service import scan_due_watchlist_items
@@ -1386,6 +1423,7 @@ def _save_opportunity(db, opp: ArbitrageOpportunity) -> ArbitrageDeal:
 
     if existing:
         # Update existing deal with latest data
+        previous_buy_price = existing.buy_price
         existing.buy_price = opp.buy_price
         existing.sell_price = opp.sell_price
         if opp.profit:
@@ -1397,6 +1435,8 @@ def _save_opportunity(db, opp: ArbitrageOpportunity) -> ArbitrageDeal:
         existing.detected_at = datetime.utcnow()
         db.commit()
         db.refresh(existing)
+        from app.services.price_drop_service import note_price_change
+        note_price_change(db, existing.id, previous_buy_price, opp.buy_price)
         return existing
 
     deal = ArbitrageDeal(

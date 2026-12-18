@@ -663,6 +663,7 @@ def save_deals_to_database(deals: list[AmazonDeal], db_session) -> int:
                     db_session.commit()
                 continue
             if existing:
+                previous_buy_price = existing.buy_price
                 existing.buy_price = deal.deal_price
                 existing.sell_price = deal.original_price or deal.deal_price
                 existing.historical_avg = deal.original_price
@@ -688,6 +689,8 @@ def save_deals_to_database(deals: list[AmazonDeal], db_session) -> int:
                 existing.score = calculate_deal_score(existing)
                 db_session.commit()
                 record_price_snapshot(db_session, deal.asin, "amazon", deal.deal_price)
+                from app.services.price_drop_service import note_price_change
+                note_price_change(db_session, existing.id, previous_buy_price, deal.deal_price)
                 saved += 1
                 continue
 

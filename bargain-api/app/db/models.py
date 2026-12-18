@@ -64,6 +64,7 @@ class User(Base):
 
     # Notification preferences
     email_deal_alerts = Column(Boolean, default=True)
+    price_drop_alerts_enabled = Column(Boolean, default=True)  # master switch for watched-deal price-drop emails
     sms_deal_alerts = Column(Boolean, default=False)  # Hunter only
     discord_alerts = Column(Boolean, default=False)
     telegram_alerts = Column(Boolean, default=False)
@@ -347,6 +348,44 @@ class SavedDeal(Base):
     saved_at = Column(DateTime, default=datetime.utcnow)
 
     __table_args__ = (UniqueConstraint("user_id", "deal_id", name="uq_saved_deals_user_deal"),)
+
+
+class DealWatch(Base):
+    """A user watching a deal for price drops — the retention loop.
+
+    target_price NULL means "alert on any drop"; otherwise only when the
+    new price lands at or below the target.
+    """
+    __tablename__ = "deal_watches"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False, index=True)
+    deal_id = Column(UUID(as_uuid=True), ForeignKey("arbitrage_deals.id"), nullable=False, index=True)
+    target_price = Column(Numeric(10, 2))
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    __table_args__ = (UniqueConstraint("user_id", "deal_id", name="uq_deal_watches_user_deal"),)
+
+
+class PriceDropNotification(Base):
+    """One detected price drop for one watcher — the email queue.
+
+    Detection writes rows with status 'pending' at ingestion time; the flush
+    loop batches a user's pending rows into one email (max one alert email
+    per user per day) and marks them sent. Status: pending|sent|failed.
+    """
+    __tablename__ = "price_drop_notifications"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False, index=True)
+    deal_id = Column(UUID(as_uuid=True), ForeignKey("arbitrage_deals.id"), nullable=False, index=True)
+    watch_id = Column(UUID(as_uuid=True), ForeignKey("deal_watches.id"), nullable=True)
+    old_price = Column(Numeric(10, 2), nullable=False)
+    new_price = Column(Numeric(10, 2), nullable=False)
+    status = Column(String(20), default="pending", index=True)  # pending|sent|failed
+    attempts = Column(Integer, default=0)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    sent_at = Column(DateTime)
 
 
 class ScanRun(Base):

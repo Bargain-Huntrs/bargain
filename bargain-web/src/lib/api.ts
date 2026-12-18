@@ -1959,3 +1959,47 @@ export async function getDropshipPoolAiRead(token: string, poolId: string) {
 export async function getDropshipNiches(token: string) {
   return fetchWithAuth("/api/v1/dropship/niches", token) as Promise<DropshipNiche[]>;
 }
+
+// ─── Price-drop alerts (watch deals) ──────────────────────────────────────
+
+export interface WatchedDeal {
+  deal_id: string;
+  target_price: number | null;
+  created_at: string | null;
+  title: string;
+  image_url: string | null;
+  buy_price: number | null;
+  historical_avg: number | null;
+  retailer: string | null;
+  deal_status: string;
+}
+
+export async function getWatchedDeals(token: string) {
+  return fetchWithAuth("/api/v1/price-alerts/watching", token) as Promise<WatchedDeal[]>;
+}
+
+export async function getWatchedDealIds(token: string) {
+  return fetchWithAuth("/api/v1/price-alerts/watching/ids", token) as Promise<string[]>;
+}
+
+export async function watchDeal(token: string, dealId: string, targetPrice?: number) {
+  return fetchWithAuth("/api/v1/price-alerts/watch", token, {
+    method: "POST",
+    body: JSON.stringify({ deal_id: dealId, target_price: targetPrice ?? null }),
+  }) as Promise<{ watching: boolean; deal_id: string }>;
+}
+
+export async function unwatchDeal(token: string, dealId: string) {
+  await fetchWithAuth(`/api/v1/price-alerts/watch/${dealId}`, token, { method: "DELETE" });
+}
+
+export async function getPriceAlertSettings(token: string) {
+  return fetchWithAuth("/api/v1/price-alerts/settings", token) as Promise<{ enabled: boolean }>;
+}
+
+export async function setPriceAlertSettings(token: string, enabled: boolean) {
+  return fetchWithAuth("/api/v1/price-alerts/settings", token, {
+    method: "PUT",
+    body: JSON.stringify({ enabled }),
+  }) as Promise<{ enabled: boolean }>;
+}

@@ -55,6 +55,8 @@ _RATE_LIMITS: dict[str, tuple[int, int]] = {
     # use frictionless but prevent authenticated scrape amplification.
     "watchlist-add": (30, 3600),
     "watchlist-refresh": (30, 3600),
+    # Watching/unwatching deals for price-drop emails — writes one row.
+    "price-alert-watch": (60, 3600),
 }
 
 

@@ -862,6 +862,7 @@ def save_affiliate_deals_to_database(deals: list[AffiliateDeal], db_session) -> 
             if existing:
                 # Refresh existing deal (asin converges to the new scheme
                 # when matched via buy_url from an old truncated-hash row)
+                previous_buy_price = existing.buy_price
                 existing.asin = deal_id
                 if deal.deal_price:
                     existing.buy_price = buy_price
@@ -878,6 +879,9 @@ def save_affiliate_deals_to_database(deals: list[AffiliateDeal], db_session) -> 
                     existing.roi = float((sell_price - buy_price) / sell_price) if sell_price > 0 else 0
                 db_session.commit()
                 record_price_snapshot(db_session, deal_id, deal.retailer, buy_price)
+                if deal.deal_price:
+                    from app.services.price_drop_service import note_price_change
+                    note_price_change(db_session, existing.id, previous_buy_price, buy_price)
                 saved += 1
                 continue
 

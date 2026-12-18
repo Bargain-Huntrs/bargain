@@ -664,6 +664,7 @@ async def scrape_all_deals_public(
                         ArbitrageDeal.status == "active",
                     ).first()
                     if existing:
+                        previous_buy_price = existing.buy_price
                         existing.buy_price = buy
                         existing.sell_price = orig if orig else buy
                         existing.historical_avg = orig if orig else buy
@@ -674,6 +675,8 @@ async def scrape_all_deals_public(
                         existing.detected_at = datetime.utcnow()
                         existing.category = deal.get("category") or existing.category
                         db.commit()
+                        from app.services.price_drop_service import note_price_change
+                        note_price_change(db, existing.id, previous_buy_price, buy)
                         impact_saved += 1
                         continue
 
@@ -1221,6 +1224,7 @@ async def scrape_impact_deals_public(
                 ).first()
 
                 if existing:
+                    previous_buy_price = existing.buy_price
                     existing.buy_price = buy
                     existing.sell_price = orig if orig else buy
                     existing.historical_avg = orig if orig else buy
@@ -1231,6 +1235,8 @@ async def scrape_impact_deals_public(
                     existing.detected_at = datetime.utcnow()
                     existing.category = deal.get("category") or existing.category
                     db.commit()
+                    from app.services.price_drop_service import note_price_change
+                    note_price_change(db, existing.id, previous_buy_price, buy)
                     deals_saved += 1
                     continue
 
@@ -2154,6 +2160,7 @@ def _save_opportunity(db: Session, opp: ArbitrageOpportunity) -> ArbitrageDeal:
 
     if existing:
         # Update existing deal
+        previous_buy_price = existing.buy_price
         existing.buy_price = opp.buy_price
         existing.sell_price = opp.sell_price
         existing.net_profit = opp.profit.net_profit if opp.profit else None
@@ -2165,6 +2172,8 @@ def _save_opportunity(db: Session, opp: ArbitrageOpportunity) -> ArbitrageDeal:
             existing.niche = opp.niche
         db.commit()
         db.refresh(existing)
+        from app.services.price_drop_service import note_price_change
+        note_price_change(db, existing.id, previous_buy_price, opp.buy_price)
         return existing
 
     deal = ArbitrageDeal(

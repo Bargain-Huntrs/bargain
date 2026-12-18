@@ -5,6 +5,7 @@ import Link from "next/link";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import PriceHistoryChart from "@/components/PriceHistoryChart";
+import WatchButton from "@/components/WatchButton";
 import AiVerdict from "@/components/AiVerdict";
 import AffiliateDisclosure from "@/components/AffiliateDisclosure";
 import {
@@ -165,6 +166,11 @@ export default function DealPageClient({
                 ) : (
                   <p className="mt-6 text-sm text-zinc-500">No purchase link available.</p>
                 )}
+
+                {/* Price-drop watch — emails when ingestion detects a lower price */}
+                <div className="mt-3">
+                  <WatchButton dealId={deal.id} variant="full" />
+                </div>
 
                 {/* SI verdict — hidden unless SI is configured server-side */}
                 <AiVerdict dealId={deal.id} />

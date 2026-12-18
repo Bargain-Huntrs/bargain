@@ -421,6 +421,10 @@ async def seller_showcase(
         .limit(min(limit, 24))
         .all()
     )
+    real_rows = [s for s in rows if not getattr(s, "is_demo", False)]
+    demo_rows = [s for s in rows if getattr(s, "is_demo", False)]
+    visible_rows = real_rows if real_rows else demo_rows
+
     return {
         "items": [
             {
@@ -438,7 +442,7 @@ async def seller_showcase(
                 "sale_price": float(s.sale_price) if s.sale_price is not None else None,
                 "is_demo": bool(getattr(s, "is_demo", False)),
             }
-            for s in rows
+            for s in visible_rows
         ]
     }
 

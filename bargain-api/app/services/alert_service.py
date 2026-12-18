@@ -5,11 +5,13 @@ Creates Alert records in the database and sends email notifications via Resend.
 
 Subscription tier limits:
   - FREE:    5 alerts/day, 24hr delay
-  - HUSTLER: 50 alerts/day, no delay
-  - PRO:     unlimited, no delay
-  - AGENCY:  unlimited, no delay
+  - HUNTER:  20 alerts/day, no delay
+  - PRO:     50 alerts/day, no delay
+  - AGENCY:  100 alerts/day, no delay
 
-Deduplication: don't alert the same ASIN within 24h.
+Deduplication: don't alert the same ASIN within 7 days. Delayed mail older
+than 36h is treated as stale and is not sent because deal prices are time-
+sensitive.
 """
 
 from datetime import datetime, timedelta
@@ -41,10 +43,13 @@ def _mailing_address_html() -> str:
 # daily_limit of None means unlimited.
 TIER_LIMITS = {
     "free": {"daily_limit": 5, "delay_hours": 24},
-    "hunter": {"daily_limit": None, "delay_hours": 0},
-    "pro": {"daily_limit": None, "delay_hours": 0},
-    "agency": {"daily_limit": None, "delay_hours": 0},
+    "hunter": {"daily_limit": 20, "delay_hours": 0},
+    "pro": {"daily_limit": 50, "delay_hours": 0},
+    "agency": {"daily_limit": 100, "delay_hours": 0},
 }
+
+ALERT_DEDUP_WINDOW = timedelta(days=7)
+DELAYED_ALERT_MAX_AGE = timedelta(hours=36)
 
 # Valid alert types
 VALID_ALERT_TYPES = {"arbitrage", "glitch", "clearance"}
@@ -67,8 +72,8 @@ def _count_alerts_today(db: Session, user_id) -> int:
 
 
 def _recent_alert_for_asin(db: Session, user_id, asin: str) -> Optional[Alert]:
-    """Check if an alert was already created for this ASIN in the last 24h."""
-    cutoff = datetime.utcnow() - timedelta(hours=24)
+    """Check if an alert was already created for this ASIN recently."""
+    cutoff = datetime.utcnow() - ALERT_DEDUP_WINDOW
     # The ASIN is embedded in the title or description; we search by source_url
     # which contains the Amazon product URL including the ASIN.
     return db.query(Alert).filter(
@@ -181,12 +186,8 @@ def _send_email(to_email: str, subject: str, html_body: str) -> bool:
         return False
 
 
-def _build_email_html(alert: Alert) -> str:
-    """Build a branded, escaped HTML email body for an alert.
-
-    Deal titles/descriptions originate in retailer/aggregator feeds and must
-    never become raw HTML. Likewise only http(s) source URLs may become links.
-    """
+def _alert_card_html(alert: Alert, show_title: bool = False) -> str:
+    """Build the escaped per-alert content block used by single/digest email."""
     title = html_escape(alert.title or "BargainHuntrs deal alert")
     description = html_escape(alert.description or "")
     profit_str = ""
@@ -204,26 +205,66 @@ def _build_email_html(alert: Alert) -> str:
             'BargainHuntrs may earn a commission at no extra cost to you.</p>'
         )
 
-    preferences_url = "https://bargainhuntrs.com/settings/notifications"
-    body = f"""
+    title_html = (
+        f'<h2 style="font-family:Arial,sans-serif;font-size:16px;line-height:1.35;color:#111827;margin:0 0 8px;">{title}</h2>'
+        if show_title else ""
+    )
+    return f"""
+        {title_html}
         <div style="background:#f8fafc;padding:16px;border-radius:8px;margin:4px 0 16px;">
             <pre style="white-space:pre-wrap;font-family:Arial,sans-serif;font-size:14px;line-height:1.5;color:#1f2937;margin:0;">{description}</pre>
         </div>
         {profit_str}
         {url_link}
         {disclosure}
-        <p style="color:#6b7280;font-size:13px;">Prices and availability can change quickly. Verify the live merchant price before buying.</p>
     """
-    footer = (
+
+
+def _alert_email_footer() -> str:
+    preferences_url = "https://bargainhuntrs.com/settings/notifications"
+    return (
         "You received this because email deal alerts are enabled on your verified BargainHuntrs account.<br />"
         f"{_mailing_address_html()}"
         f'<a href="{preferences_url}" style="color:#2563eb;text-decoration:underline;">Turn off or change alert emails</a>'
     )
+
+
+def _build_email_html(alert: Alert) -> str:
+    """Build a branded, escaped HTML email body for one alert."""
+    title = html_escape(alert.title or "BargainHuntrs deal alert")
+    body = f"""
+        {_alert_card_html(alert)}
+        <p style="color:#6b7280;font-size:13px;">Prices and availability can change quickly. Verify the live merchant price before buying.</p>
+    """
     return _branded(
         preheader="BargainHuntrs deal alert",
         heading=title,
         body=body,
-        footer_note=footer,
+        footer_note=_alert_email_footer(),
+    )
+
+
+def _build_digest_email_html(alerts: list[Alert]) -> str:
+    """Build one escaped email containing multiple due delayed alerts.
+
+    Free-tier alerts mature in batches because the scanner runs hourly. Sending
+    one email per row turned a normal five-alert batch into five near-simultaneous
+    emails and multiplied Resend usage, so the sweeper delivers them as a digest.
+    """
+    count = len(alerts)
+    cards = "\n<hr style=\"border:none;border-top:1px solid #e5e7eb;margin:20px 0;\" />\n".join(
+        _alert_card_html(alert, show_title=True) for alert in alerts
+    )
+    body = f"""
+        <p style="color:#374151;font-size:14px;line-height:1.5;">These {count} delayed deal alerts are ready. They are grouped into one email so fresh alerts do not arrive as a rapid-fire sequence.</p>
+        {cards}
+        <p style="color:#6b7280;font-size:13px;">Prices and availability can change quickly. Verify the live merchant price before buying.</p>
+    """
+    return _branded(
+        preheader=f"{count} BargainHuntrs deal alerts",
+        heading=f"{count} BargainHuntrs deal alerts",
+        body=body,
+        footer_note=_alert_email_footer(),
     )
 
 
@@ -292,9 +333,11 @@ def create_alert_for_opportunity(
         logger.warning("Cannot create alert: no ASIN on opportunity")
         return None
 
-    # Deduplication: skip if same ASIN alerted in last 24h
+    # Deduplication: skip if same ASIN was already alerted recently. The scan
+    # often rediscovers the same long-lived retail markdowns every day; a 24h
+    # window turned that into a daily duplicate email loop.
     if _recent_alert_for_asin(db, user.id, asin):
-        logger.info(f"Skipping alert for ASIN {asin} — already alerted in last 24h")
+        logger.info(f"Skipping alert for ASIN {asin} — already alerted within dedup window")
         return None
 
     # Tier limit + personal cap: the stricter of the two wins. A personal
@@ -323,23 +366,31 @@ def send_due_delayed_alerts(db: Session, batch_size: int = 50) -> dict:
     """Deliver delayed alert emails whose deferral window has ended.
 
     FREE-tier alerts are deferred for 24 hours and quiet-hours alerts until
-    the user leaves the quiet window. Without this sweeper those rows stayed
-    ``delayed`` forever even though pricing/settings promise email alerts.
-    The creation-time daily cap remains authoritative; this worker only
-    completes delivery for alerts that were already allowed into the queue.
+    the user leaves the quiet window. Rows older than ``DELAYED_ALERT_MAX_AGE``
+    are never mailed: a two-month-old arbitrage price is stale, misleading, and
+    pure provider cost. Due rows are grouped into one digest email per user per
+    sweep so a normal batch does not become several near-simultaneous emails.
     """
     now = datetime.utcnow()
+    stale_cutoff = now - DELAYED_ALERT_MAX_AGE
     rows = (
         db.query(Alert, User)
         .join(User, Alert.user_id == User.id)
         .filter(Alert.status == "delayed")
+        .filter(Alert.created_at >= stale_cutoff)
         .order_by(Alert.created_at.asc())
         .limit(batch_size)
         .all()
     )
 
-    sent = skipped = suppressed = failed = 0
+    sent = skipped = suppressed = failed = stale_skipped = emails_sent = 0
+    deliverable: dict[object, dict] = {}
     for alert, user in rows:
+        # Keep the runtime check as well as the query filter: tests and any
+        # caller-supplied sessions must not be able to mail stale backlog rows.
+        if alert.created_at and alert.created_at < stale_cutoff:
+            stale_skipped += 1
+            continue
         if not getattr(user, "is_active", False):
             alert.status = "suppressed"
             suppressed += 1
@@ -362,20 +413,43 @@ def send_due_delayed_alerts(db: Session, batch_size: int = 50) -> dict:
             skipped += 1
             continue
 
-        html = _build_email_html(alert)
-        if _send_email(user.email, alert.title, html):
-            alert.status = "sent"
-            alert.sent_at = now
-            sent += 1
+        bucket = deliverable.setdefault(user.id, {"user": user, "alerts": []})
+        bucket["alerts"].append(alert)
+
+    for bucket in deliverable.values():
+        user = bucket["user"]
+        user_alerts = bucket["alerts"]
+        if len(user_alerts) == 1:
+            subject = user_alerts[0].title
+            html = _build_email_html(user_alerts[0])
+        else:
+            subject = f"{len(user_alerts)} BargainHuntrs deal alerts"
+            html = _build_digest_email_html(user_alerts)
+
+        if _send_email(user.email, subject, html):
+            for alert in user_alerts:
+                alert.status = "sent"
+                alert.sent_at = now
+            sent += len(user_alerts)
+            emails_sent += 1
         else:
             # Missing Resend configuration or a provider failure should not
-            # create an infinite retry storm. The dashboard row remains and
-            # the state makes clear it was logged rather than emailed.
-            alert.status = "logged"
-            failed += 1
+            # create an infinite retry storm. The dashboard rows remain and the
+            # state makes clear they were logged rather than emailed.
+            for alert in user_alerts:
+                alert.status = "logged"
+            failed += len(user_alerts)
 
     db.commit()
-    return {"scanned": len(rows), "sent": sent, "skipped": skipped, "suppressed": suppressed, "failed": failed}
+    return {
+        "scanned": len(rows),
+        "sent": sent,
+        "skipped": skipped,
+        "suppressed": suppressed,
+        "failed": failed,
+        "stale_skipped": stale_skipped,
+        "emails_sent": emails_sent,
+    }
 
 
 def send_test_alert(db: Session, user: User) -> Alert:

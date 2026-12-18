@@ -211,3 +211,87 @@ def test_alert_response_drops_legacy_non_http_source_url():
     alert.id = uuid.uuid4()
     response = _alert_to_response(alert)
     assert response.source_url is None
+
+
+def test_due_delayed_alerts_are_batched_into_one_digest_email(db_mock):
+    from datetime import datetime, timedelta
+    from unittest.mock import patch
+    from app.services.alert_service import send_due_delayed_alerts
+
+    user = _user(subscription_tier="free")
+    alerts = []
+    for index in range(2):
+        alert = Alert(
+            user_id=user.id,
+            type="arbitrage",
+            title=f"Digest deal {index}",
+            description=f"digest test {index}",
+            status="delayed",
+            created_at=datetime.utcnow() - timedelta(hours=25),
+        )
+        alert.id = uuid.uuid4()
+        alerts.append(alert)
+    db_mock.all_return_for(Alert, [(alert, user) for alert in alerts])
+
+    with patch("app.services.alert_service._send_email", return_value=True) as send:
+        stats = send_due_delayed_alerts(db_mock)
+
+    assert stats["sent"] == 2
+    assert stats["emails_sent"] == 1
+    assert send.call_count == 1
+    subject = send.call_args.args[1]
+    html = send.call_args.args[2]
+    assert subject == "2 BargainHuntrs deal alerts"
+    assert "Digest deal 0" in html
+    assert "Digest deal 1" in html
+    assert all(alert.status == "sent" for alert in alerts)
+
+
+def test_stale_delayed_alert_backlog_is_never_mailed(db_mock):
+    from datetime import datetime, timedelta
+    from unittest.mock import patch
+    from app.services.alert_service import send_due_delayed_alerts
+
+    user = _user(subscription_tier="free")
+    alert = Alert(
+        user_id=user.id,
+        type="arbitrage",
+        title="Very old deal",
+        description="stale backlog",
+        status="delayed",
+        created_at=datetime.utcnow() - timedelta(days=60),
+    )
+    alert.id = uuid.uuid4()
+    db_mock.all_return_for(Alert, [(alert, user)])
+
+    with patch("app.services.alert_service._send_email", return_value=True) as send:
+        stats = send_due_delayed_alerts(db_mock)
+
+    assert stats["sent"] == 0
+    assert stats["stale_skipped"] == 1
+    assert alert.status == "delayed"
+    send.assert_not_called()
+
+
+def test_hunter_alerts_have_a_system_daily_cap(db_mock):
+    from datetime import datetime
+    from app.services.alert_service import create_alert_for_opportunity
+
+    user = _user(subscription_tier="hunter")
+    existing = []
+    for _ in range(20):
+        alert = Alert(
+            user_id=user.id,
+            type="arbitrage",
+            title="Existing alert",
+            description="existing",
+            status="sent",
+            created_at=datetime.utcnow(),
+        )
+        alert.id = uuid.uuid4()
+        existing.append(alert)
+    db_mock.first_return_for(Alert, None)
+    db_mock.all_return_for(Alert, existing)
+
+    assert create_alert_for_opportunity(db_mock, user, _opp()) is None
+    assert not any(isinstance(obj, Alert) for obj in db_mock.added)

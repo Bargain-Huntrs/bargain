@@ -252,12 +252,12 @@ async def _scrape_feed(feed: dict) -> list[PublicCoupon]:
                 code = _extract_coupon_code(full_text)
 
                 if not code:
-                    # Generate a placeholder code for deals that mention a coupon
-                    # but don't show the code (common in RSS feeds)
-                    if "coupon" in full_text.lower() or "promo" in full_text.lower():
-                        code = "SEE_SITE"
-                    else:
-                        continue
+                    # A deal that merely says "coupon" or "promo" without naming
+                    # the code is not a usable coupon. Never invent placeholder
+                    # codes (the old SEE_SITE rows were indistinguishable from
+                    # real codes in the UI); skip the item until the feed exposes
+                    # an explicit redeemable code.
+                    continue
 
                 discount_type, discount_value = _parse_discount(full_text)
 

@@ -150,8 +150,8 @@ def _build_pin_description(
     # SEO keywords that people search for on Pinterest
     keywords = []
     if discount_percent and discount_percent >= 75:
-        keywords.append("price glitch")
-        keywords.append("insane deal")
+        keywords.append("extreme price drop")
+        keywords.append("deep discount")
     elif discount_percent and discount_percent >= 50:
         keywords.append("mega sale")
         keywords.append("huge discount")
@@ -167,7 +167,7 @@ def _build_pin_description(
 
     keyword_line = " | ".join(keywords[:4])
 
-    description = f"{price_line}\n\n{keyword_line}\n\nFind more deals at BargainHuntrs.com — we scan 500+ retailers for price glitches, clearance, and discounts in real time."
+    description = f"{price_line}\n\n{keyword_line}\n\nFind more tracked deals at BargainHuntrs.com — recurring scans of major retail and affiliate deal feeds. Confirm the live merchant price before buying."
     return description[:MAX_DESCRIPTION_LENGTH]
 
 

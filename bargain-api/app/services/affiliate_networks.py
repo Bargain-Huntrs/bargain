@@ -778,6 +778,22 @@ def get_configured_networks() -> list[str]:
     return configured
 
 
+def _is_product_priced_affiliate_deal(deal: AffiliateDeal) -> bool:
+    """Only product-level affiliate offers with real prices belong in the deal feed.
+
+    Network promo-link rows often describe merchant-wide coupons ("$80-$12")
+    without a product price. Saving those as zero-dollar arbitrage deals made
+    the authenticated feed mostly unusable; they belong in coupon/promo
+    surfaces, not product deal cards.
+    """
+    return bool(
+        deal.deal_price
+        and deal.deal_price > 0
+        and deal.original_price
+        and deal.original_price > deal.deal_price
+    )
+
+
 def _affiliate_deal_key(deal: AffiliateDeal) -> str:
     """Stable dedupe identity for a network deal.
 
@@ -807,7 +823,16 @@ def save_affiliate_deals_to_database(deals: list[AffiliateDeal], db_session) -> 
     from datetime import datetime
 
     saved = 0
+    skipped_unpriced = 0
+    skipped_localized = 0
     for deal in deals:
+        if not _is_product_priced_affiliate_deal(deal):
+            skipped_unpriced += 1
+            continue
+        from app.services.impact_api import _is_non_english_title
+        if _is_non_english_title(deal.title or ""):
+            skipped_localized += 1
+            continue
         try:
             # Generate a unique ASIN-like ID from the network + retailer +
             # stable deal key. The slug is capped BEFORE the hash is appended
@@ -888,5 +913,8 @@ def save_affiliate_deals_to_database(deals: list[AffiliateDeal], db_session) -> 
             logger.warning(f"Failed to save affiliate deal ({deal.network}/{deal.retailer}): {e}")
             db_session.rollback()
 
-    logger.info(f"Saved {saved} affiliate deals to database")
+    logger.info(
+        f"Saved {saved} affiliate deals to database "
+        f"(skipped {skipped_unpriced} unpriced/non-product, {skipped_localized} localized)"
+    )
     return saved

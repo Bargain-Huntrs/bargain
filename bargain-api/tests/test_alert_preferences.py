@@ -51,18 +51,26 @@ def test_email_alert_created_for_verified_opted_in_user(db_mock):
     assert any(isinstance(obj, Alert) for obj in db_mock.added)
 
 
-def test_email_alert_disabled_prevents_alert_creation(db_mock):
+def test_email_alert_disabled_keeps_dashboard_alert_without_email(db_mock):
+    from unittest.mock import patch
+
     _configure_alert_query(db_mock)
-    alert = create_alert_for_opportunity(db_mock, _user(email_deal_alerts=False), _opp())
-    assert alert is None
-    assert not any(isinstance(obj, Alert) for obj in db_mock.added)
+    with patch("app.services.alert_service._send_email", return_value=True) as send:
+        alert = create_alert_for_opportunity(db_mock, _user(email_deal_alerts=False), _opp())
+    assert alert is not None
+    assert alert.status == "pending"
+    send.assert_not_called()
 
 
-def test_unverified_email_prevents_alert_creation(db_mock):
+def test_unverified_email_keeps_dashboard_alert_without_email(db_mock):
+    from unittest.mock import patch
+
     _configure_alert_query(db_mock)
-    alert = create_alert_for_opportunity(db_mock, _user(email_verified=False), _opp())
-    assert alert is None
-    assert not any(isinstance(obj, Alert) for obj in db_mock.added)
+    with patch("app.services.alert_service._send_email", return_value=True) as send:
+        alert = create_alert_for_opportunity(db_mock, _user(email_verified=False), _opp())
+    assert alert is not None
+    assert alert.status == "pending"
+    send.assert_not_called()
 
 
 def test_glitch_opt_out_blocks_only_glitch_alerts(db_mock):

@@ -4,18 +4,22 @@ Coupon API Router
 Endpoints for browsing, searching, scraping, and applying coupon codes.
 """
 
+import hashlib
 import os
 from decimal import Decimal
-from fastapi import APIRouter, Depends, HTTPException, Query, BackgroundTasks, status, Header
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, HTTPException, Query, BackgroundTasks, Request, status, Header
+from pydantic import BaseModel, field_validator
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 from typing import List, Optional
 from uuid import UUID
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from app.db.session import get_db
 from app.db.models import User, CouponCode, ArbitrageDeal
 from app.routers.auth import get_current_user
+from app.core.rate_limit import rate_limit_or_429, request_ip
+from app.services import impact_api
 from app.services.coupon_scraper import (
     scrape_all_coupons,
     ScrapedCoupon,
@@ -80,6 +84,91 @@ class SubmitCouponRequest(BaseModel):
     product_url: Optional[str] = None
     expires_at: Optional[str] = None  # ISO date string
 
+    @field_validator("code")
+    @classmethod
+    def valid_code(cls, v):
+        v = (v or "").strip()
+        if not v:
+            raise ValueError("Coupon code is required")
+        if len(v) > 100:
+            raise ValueError("Coupon code must be at most 100 characters")
+        if any(ch.isspace() for ch in v):
+            raise ValueError("Coupon code cannot contain whitespace")
+        return v
+
+    @field_validator("retailer")
+    @classmethod
+    def valid_retailer(cls, v):
+        v = (v or "").strip()
+        if not v:
+            raise ValueError("Retailer is required")
+        if len(v) > 100:
+            raise ValueError("Retailer must be at most 100 characters")
+        return v
+
+    @field_validator("title")
+    @classmethod
+    def valid_title(cls, v):
+        v = (v or "").strip()
+        if not v:
+            raise ValueError("Title is required")
+        if len(v) > 500:
+            raise ValueError("Title must be at most 500 characters")
+        return v
+
+    @field_validator("description")
+    @classmethod
+    def valid_description(cls, v):
+        if v is None:
+            return v
+        v = v.strip()
+        if len(v) > 5000:
+            raise ValueError("Description must be at most 5000 characters")
+        return v or None
+
+    @field_validator("discount_type")
+    @classmethod
+    def valid_discount_type(cls, v):
+        if v not in {"percentage", "fixed", "free_shipping"}:
+            raise ValueError("Discount type must be percentage, fixed, or free_shipping")
+        return v
+
+    @field_validator("discount_value", "min_purchase", "max_discount")
+    @classmethod
+    def valid_money_amount(cls, v):
+        if v is None:
+            return v
+        import math
+        if not math.isfinite(v) or v < 0 or v > 100_000:
+            raise ValueError("Discount amounts must be between 0 and 100,000")
+        return v
+
+    @field_validator("category")
+    @classmethod
+    def valid_category(cls, v):
+        if v is None:
+            return v
+        v = v.strip()
+        if len(v) > 100:
+            raise ValueError("Category must be at most 100 characters")
+        return v or None
+
+    @field_validator("product_url")
+    @classmethod
+    def valid_product_url(cls, v):
+        if v is None:
+            return v
+        v = v.strip()
+        if not v:
+            return None
+        from urllib.parse import urlparse
+        parsed = urlparse(v)
+        if parsed.scheme not in ("http", "https") or not parsed.hostname:
+            raise ValueError("Product URL must start with http:// or https://")
+        if len(v) > 1000:
+            raise ValueError("Product URL must be at most 1000 characters")
+        return v
+
 
 class AppliedCouponResponse(BaseModel):
     deal_id: str
@@ -95,6 +184,40 @@ class AppliedCouponResponse(BaseModel):
 
 # ─── Endpoints ──────────────────────────────────────────────────────────────
 
+_coupon_feedback_ensured = False
+
+
+def _ensure_coupon_feedback_schema(db: Session) -> None:
+    """Lazy dedup table for public coupon feedback (same pattern as dead reports)."""
+    global _coupon_feedback_ensured
+    if _coupon_feedback_ensured:
+        return
+    try:
+        db.execute(text(
+            """CREATE TABLE IF NOT EXISTS coupon_feedback_reports (
+                coupon_id UUID NOT NULL,
+                reporter_key VARCHAR(64) NOT NULL,
+                worked BOOLEAN NOT NULL,
+                created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+                CONSTRAINT pk_coupon_feedback_reports PRIMARY KEY (coupon_id, reporter_key)
+            )"""
+        ))
+        db.commit()
+    except Exception:
+        db.rollback()
+    _coupon_feedback_ensured = True
+
+
+def _record_coupon_feedback(db: Session, coupon_id: UUID, reporter_key: str, worked: bool) -> bool:
+    """Insert one feedback row per reporter; False means a repeat report."""
+    result = db.execute(text(
+        """INSERT INTO coupon_feedback_reports (coupon_id, reporter_key, worked)
+           VALUES (:coupon_id, :reporter_key, :worked)
+           ON CONFLICT DO NOTHING"""
+    ), {"coupon_id": str(coupon_id), "reporter_key": reporter_key, "worked": worked})
+    return getattr(result, "rowcount", 0) == 1
+
+
 @router.get("/status", response_model=dict)
 async def coupon_source_status(
     current_user: User = Depends(get_current_user),
@@ -105,12 +228,37 @@ async def coupon_source_status(
     When not configured, the coupons page should show a "coming soon"
     message instead of fake/generated codes.
     """
+    impact_configured = impact_api.is_configured()
     return {
-        "configured": is_coupon_source_configured(),
-        "source": "impact" if is_coupon_source_configured() else None,
-        "message": "Real coupons from Impact affiliate network" if is_coupon_source_configured()
-                   else "Coupon integration not yet configured. Sign up at app.impact.com to enable real promo codes.",
+        # Public RSS feeds are always a source, but they are not Impact and
+        # must not be reported as though the affiliate-network integration is
+        # active. Only explicit codes extracted from feed text are shown.
+        "configured": True,
+        "impact_configured": impact_configured,
+        "source": "impact+public_rss" if impact_configured else "public_rss",
+        "message": (
+            "Explicit coupon codes from the Impact affiliate network and public deal feeds"
+            if impact_configured
+            else "Explicit coupon codes from public deal feeds; Impact affiliate-network integration is not configured."
+        ),
     }
+
+
+# Legacy RSS ingestion briefly manufactured SEE_SITE placeholder rows for
+# feed items that mentioned a coupon without exposing the actual code. Those
+# rows are not redeemable coupon codes and must never surface as if they were.
+_PLACEHOLDER_CODES = ("SEE_SITE",)
+
+
+def _without_placeholder_coupons(query):
+    return query.filter(~CouponCode.code.in_(_PLACEHOLDER_CODES))
+
+
+def _expire_placeholder_coupons(db: Session) -> None:
+    """Disable legacy manufactured placeholders when a scrape runs."""
+    db.query(CouponCode).filter(CouponCode.code.in_(_PLACEHOLDER_CODES)).update(
+        {"status": "expired"}, synchronize_session=False
+    )
 
 
 @router.get("/public", response_model=List[CouponResponse])
@@ -123,7 +271,9 @@ async def list_public_coupons(
     db: Session = Depends(get_db),
 ):
     """Public coupon feed — no authentication required."""
-    query = db.query(CouponCode).filter(CouponCode.status == "active")
+    query = _without_placeholder_coupons(
+        db.query(CouponCode).filter(CouponCode.status == "active")
+    )
     query = query.filter(
         (CouponCode.expires_at.is_(None)) | (CouponCode.expires_at > datetime.utcnow())
     )
@@ -144,6 +294,7 @@ async def list_public_coupons(
 async def coupon_feedback(
     coupon_id: UUID,
     body: dict,
+    request: Request,
     db: Session = Depends(get_db),
 ):
     """Crowd verification: 'did this code work?' — public, no auth.
@@ -156,17 +307,38 @@ async def coupon_feedback(
     if not coupon:
         raise HTTPException(status_code=404, detail="Coupon not found")
 
+    ip = request_ip(request)
+    rate_limit_or_429("coupon-feedback", ip)
     worked = bool(body.get("worked"))
-    if worked:
-        coupon.success_count = (coupon.success_count or 0) + 1
-        coupon.verified = True
-        coupon.verified_at = datetime.utcnow()
-    else:
-        coupon.fail_count = (coupon.fail_count or 0) + 1
+
+    _ensure_coupon_feedback_schema(db)
+    reporter_key = hashlib.sha256(ip.encode("utf-8")).hexdigest()
+    try:
+        counted = _record_coupon_feedback(db, coupon_id, reporter_key, worked)
+    except Exception:
+        # Dedup infrastructure must not break public feedback; fall back to
+        # the legacy count behavior rather than returning a 500.
+        db.rollback()
+        counted = True
+
+    if counted:
+        if worked:
+            coupon.success_count = (coupon.success_count or 0) + 1
+        else:
+            coupon.fail_count = (coupon.fail_count or 0) + 1
 
     total = (coupon.success_count or 0) + (coupon.fail_count or 0)
+    success_rate = (coupon.success_count or 0) / total if total else 0
+    # "Verified" is a crowd-confidence signal, not a one-vote or admin-approval
+    # flag: require multiple positive reports and a strong success rate.
+    if (coupon.success_count or 0) >= 3 and success_rate >= 0.7:
+        coupon.verified = True
+        coupon.verified_at = datetime.utcnow()
+    elif total >= 5 and success_rate < 0.5:
+        coupon.verified = False
+        coupon.verified_at = None
     # Auto-expire: at least 5 votes and <30% success rate.
-    if total >= 5 and (coupon.success_count or 0) / total < 0.3:
+    if total >= 5 and success_rate < 0.3:
         coupon.status = "expired"
 
     db.commit()
@@ -174,6 +346,7 @@ async def coupon_feedback(
         "success_rate": round((coupon.success_count or 0) / total, 2) if total else None,
         "votes": total,
         "status": coupon.status,
+        "counted": counted,
     }
 
 
@@ -185,6 +358,7 @@ async def get_public_coupon_retailers(
     retailers = (
         db.query(CouponCode.retailer)
         .filter(CouponCode.status == "active")
+        .filter(~CouponCode.code.in_(_PLACEHOLDER_CODES))
         .distinct()
         .all()
     )
@@ -204,7 +378,7 @@ async def list_coupons(
     db: Session = Depends(get_db),
 ):
     """List coupon codes with optional filters."""
-    query = db.query(CouponCode)
+    query = _without_placeholder_coupons(db.query(CouponCode))
 
     if retailer:
         query = query.filter(CouponCode.retailer == retailer.lower())
@@ -246,6 +420,7 @@ async def search_coupons(
         query = query.filter(CouponCode.retailer == retailer.lower())
 
     query = query.filter(CouponCode.status == "active")
+    query = _without_placeholder_coupons(query)
     query = query.order_by(CouponCode.scraped_at.desc())
     coupons = query.limit(limit).all()
 
@@ -258,7 +433,13 @@ async def list_retailers(
     db: Session = Depends(get_db),
 ):
     """List all retailers that have coupons available."""
-    retailers = db.query(CouponCode.retailer).distinct().all()
+    retailers = (
+        db.query(CouponCode.retailer)
+        .filter(CouponCode.status == "active")
+        .filter(~CouponCode.code.in_(_PLACEHOLDER_CODES))
+        .distinct()
+        .all()
+    )
     return [r[0] for r in retailers if r[0]]
 
 
@@ -297,6 +478,7 @@ async def trigger_scrape_public(
             detail="Coupon scraping is not configured. Set IMPACT_ACCOUNT_SID and IMPACT_AUTH_TOKEN env vars.",
         )
 
+    _expire_placeholder_coupons(db)
     try:
         scraped_coupons = await scrape_all_coupons()
     except Exception as e:
@@ -331,6 +513,7 @@ async def trigger_scrape_public(
 async def trigger_scrape(
     background_tasks: BackgroundTasks,
     body: ScrapeRequest,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -345,6 +528,8 @@ async def trigger_scrape(
             detail="Coupon scraping is not configured. Set IMPACT_ACCOUNT_SID and IMPACT_AUTH_TOKEN env vars to fetch real promo codes from the Impact affiliate network.",
         )
 
+    rate_limit_or_429("coupon-scrape", request_ip(request))
+    _expire_placeholder_coupons(db)
     try:
         scraped_coupons = await scrape_all_coupons(retailers=body.retailers)
     except Exception as e:
@@ -513,6 +698,7 @@ async def find_best_coupons_for_deal_public(
 @router.post("/submit", response_model=CouponResponse, status_code=201)
 async def submit_coupon(
     body: SubmitCouponRequest,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -521,9 +707,14 @@ async def submit_coupon(
     User-submitted coupons are stored with status='pending' and require
     admin approval before they appear in the public feed.
     """
-    # Basic validation
-    if not body.code.strip() or not body.retailer.strip() or not body.title.strip():
-        raise HTTPException(status_code=400, detail="Code, retailer, and title are required")
+    rate_limit_or_429("coupon-submit", f"user:{current_user.id}")
+
+    if body.discount_type == "percentage" and not (0 < body.discount_value <= 100):
+        raise HTTPException(status_code=400, detail="Percentage discounts must be greater than 0 and at most 100")
+    if body.discount_type == "fixed" and body.discount_value <= 0:
+        raise HTTPException(status_code=400, detail="Fixed discounts must be greater than 0")
+    if body.discount_type == "free_shipping" and body.discount_value != 0:
+        raise HTTPException(status_code=400, detail="Free-shipping coupons must use a discount value of 0")
 
     # Check for duplicate (same code + retailer) — reject if already active
     existing = db.query(CouponCode).filter(
@@ -538,6 +729,8 @@ async def submit_coupon(
     if body.expires_at:
         try:
             expires_at = datetime.fromisoformat(body.expires_at.replace("Z", "+00:00"))
+            if expires_at.tzinfo is not None:
+                expires_at = expires_at.astimezone(timezone.utc).replace(tzinfo=None)
         except ValueError:
             raise HTTPException(status_code=400, detail="Invalid expires_at format. Use ISO 8601.")
 
@@ -582,8 +775,6 @@ async def approve_coupon(
         raise HTTPException(status_code=400, detail=f"Coupon is not pending (status: {coupon.status})")
 
     coupon.status = "active"
-    coupon.verified = True
-    coupon.verified_at = datetime.utcnow()
     db.commit()
     db.refresh(coupon)
     return _coupon_to_response(coupon)

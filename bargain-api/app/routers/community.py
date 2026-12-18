@@ -56,17 +56,68 @@ class SubmitDealRequest(BaseModel):
             raise ValueError("Field cannot be empty")
         return v.strip()
 
-    @field_validator("url")
+    @field_validator("url", "image_url")
     @classmethod
     def must_be_https(cls, v):
         """Reject javascript:, data:, and other unsafe URL schemes to prevent XSS."""
+        if v is None:
+            return v
+        v = v.strip()
+        if not v:
+            return None
         from urllib.parse import urlparse
         parsed = urlparse(v)
         if parsed.scheme not in ("http", "https"):
             raise ValueError("URL must start with http:// or https://")
         if not parsed.hostname:
             raise ValueError("URL must have a valid hostname")
+        if len(v) > 1000:
+            raise ValueError("URL must be at most 1000 characters")
         return v
+
+    @field_validator("title")
+    @classmethod
+    def title_length(cls, v):
+        if len(v) > 500:
+            raise ValueError("Title must be at most 500 characters")
+        return v
+
+    @field_validator("retailer")
+    @classmethod
+    def retailer_length(cls, v):
+        if len(v) > 100:
+            raise ValueError("Retailer must be at most 100 characters")
+        return v
+
+    @field_validator("original_price", "sale_price")
+    @classmethod
+    def sane_price(cls, v):
+        if v is None:
+            return v
+        import math
+        if not math.isfinite(v) or v < 0 or v > 1_000_000:
+            raise ValueError("Price must be between 0 and 1,000,000")
+        return v
+
+    @field_validator("category")
+    @classmethod
+    def category_length(cls, v):
+        if v is None:
+            return v
+        v = v.strip()
+        if len(v) > 100:
+            raise ValueError("Category must be at most 100 characters")
+        return v or None
+
+    @field_validator("description")
+    @classmethod
+    def description_length(cls, v):
+        if v is None:
+            return v
+        v = v.strip()
+        if len(v) > 5000:
+            raise ValueError("Description must be at most 5000 characters")
+        return v or None
 
 
 class VoteRequest(BaseModel):
@@ -142,10 +193,22 @@ def _deal_to_response(deal: UserSubmittedDeal, user_vote: Optional[int] = None) 
 @router.post("/deals/submit", status_code=status.HTTP_201_CREATED)
 async def submit_deal(
     body: SubmitDealRequest,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     """Submit a community deal. Awards 10 Aura points."""
+    _rate_limit_or_429("community-deal-submit", _rate_key(request, current_user))
+    if (
+        body.original_price is not None
+        and body.sale_price is not None
+        and body.original_price > 0
+        and body.sale_price > body.original_price
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Sale price cannot be higher than the original price",
+        )
     # Check for duplicate URL
     existing = db.query(UserSubmittedDeal).filter(
         UserSubmittedDeal.url == body.url,
@@ -287,6 +350,22 @@ async def get_community_deal(
 
 # ─── Vote on a Deal ───────────────────────────────────────────────────────────
 
+def _vote_aura_effect(vote: Optional[int]) -> int:
+    """Submitter Aura effect of one active vote."""
+    if vote == 1:
+        return AURA_UPVOTE_RECEIVED
+    if vote == -1:
+        return -AURA_DOWNVOTE_PENALTY
+    return 0
+
+
+def _adjust_aura_points(user: User, delta: int) -> None:
+    if not delta:
+        return
+    user.aura_points = max(0, (user.aura_points or 0) + delta)
+    user.aura_tier = _compute_aura_tier(user.aura_points)
+
+
 @router.post("/deals/{deal_id}/vote")
 async def vote_deal(
     deal_id: UUID,
@@ -294,7 +373,13 @@ async def vote_deal(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Vote on a community deal. Awards 1 Aura point to voter, adjusts submitter's Aura."""
+    """Vote on a community deal, or toggle the same vote off.
+
+    Vote and Aura transitions are symmetrical: removing a vote reverses both
+    the voter participation point and the submitter effect. This prevents
+    vote/unvote cycling from minting unlimited Aura or leaving phantom Aura
+    on the submitter.
+    """
     deal = db.query(UserSubmittedDeal).filter(UserSubmittedDeal.id == deal_id).first()
     if not deal:
         raise HTTPException(status_code=404, detail="Deal not found")
@@ -305,70 +390,60 @@ async def vote_deal(
     if deal.user_id == current_user.id:
         raise HTTPException(status_code=400, detail="Cannot vote on your own deal")
 
-    # Check existing vote
     existing = db.query(DealVote).filter(
         DealVote.deal_id == deal_id,
         DealVote.user_id == current_user.id,
     ).first()
 
-    if existing:
-        if existing.vote == body.vote:
-            # Same vote — remove it (toggle off)
-            db.delete(existing)
-            if body.vote == 1:
-                deal.upvotes = max(0, (deal.upvotes or 0) - 1)
-            else:
-                deal.downvotes = max(0, (deal.downvotes or 0) - 1)
-            deal.score = (deal.upvotes or 0) - (deal.downvotes or 0)
-            db.commit()
-            db.refresh(deal)
-            return {
-                "success": True,
-                "action": "removed",
-                "upvotes": deal.upvotes,
-                "downvotes": deal.downvotes,
-                "score": deal.score,
-            }
+    old_vote = existing.vote if existing else 0
+    voter_delta = 0
+
+    if existing and existing.vote == body.vote:
+        # Same vote — remove it (toggle off)
+        db.delete(existing)
+        new_vote = 0
+        voter_delta = -AURA_VOTE_BONUS
+        action = "removed"
+        if body.vote == 1:
+            deal.upvotes = max(0, (deal.upvotes or 0) - 1)
         else:
-            # Change vote
-            old_vote = existing.vote
-            existing.vote = body.vote
-            if body.vote == 1:
-                deal.upvotes = (deal.upvotes or 0) + 1
-                deal.downvotes = max(0, (deal.downvotes or 0) - 1)
-            else:
-                deal.downvotes = (deal.downvotes or 0) + 1
-                deal.upvotes = max(0, (deal.upvotes or 0) - 1)
-            deal.score = (deal.upvotes or 0) - (deal.downvotes or 0)
+            deal.downvotes = max(0, (deal.downvotes or 0) - 1)
+    elif existing:
+        # Change vote — no additional participation point.
+        existing.vote = body.vote
+        new_vote = body.vote
+        action = "voted"
+        if body.vote == 1:
+            deal.upvotes = (deal.upvotes or 0) + 1
+            deal.downvotes = max(0, (deal.downvotes or 0) - 1)
+        else:
+            deal.downvotes = (deal.downvotes or 0) + 1
+            deal.upvotes = max(0, (deal.upvotes or 0) - 1)
     else:
         # New vote
-        vote = DealVote(deal_id=deal_id, user_id=current_user.id, vote=body.vote)
-        db.add(vote)
+        db.add(DealVote(deal_id=deal_id, user_id=current_user.id, vote=body.vote))
+        new_vote = body.vote
+        voter_delta = AURA_VOTE_BONUS
+        action = "voted"
         if body.vote == 1:
             deal.upvotes = (deal.upvotes or 0) + 1
         else:
             deal.downvotes = (deal.downvotes or 0) + 1
-        deal.score = (deal.upvotes or 0) - (deal.downvotes or 0)
 
-        # Award Aura to voter for participating
-        current_user.aura_points = (current_user.aura_points or 0) + AURA_VOTE_BONUS
-        current_user.aura_tier = _compute_aura_tier(current_user.aura_points)
+    deal.score = (deal.upvotes or 0) - (deal.downvotes or 0)
+    _adjust_aura_points(current_user, voter_delta)
 
-    # Adjust submitter's Aura based on vote
     submitter = db.query(User).filter(User.id == deal.user_id).first()
     if submitter:
-        if body.vote == 1:
-            submitter.aura_points = (submitter.aura_points or 0) + AURA_UPVOTE_RECEIVED
-        else:
-            submitter.aura_points = max(0, (submitter.aura_points or 0) - AURA_DOWNVOTE_PENALTY)
-        submitter.aura_tier = _compute_aura_tier(submitter.aura_points)
+        submitter_delta = _vote_aura_effect(new_vote) - _vote_aura_effect(old_vote)
+        _adjust_aura_points(submitter, submitter_delta)
 
     db.commit()
     db.refresh(deal)
 
     return {
         "success": True,
-        "action": "voted",
+        "action": action,
         "upvotes": deal.upvotes,
         "downvotes": deal.downvotes,
         "score": deal.score,
@@ -397,46 +472,66 @@ async def moderate_deal(
     if body.status not in ("approved", "rejected"):
         raise HTTPException(status_code=400, detail="Status must be 'approved' or 'rejected'")
 
+    was_approved = deal.status == "approved"
     deal.status = body.status
     deal.reviewed_by = current_user.id
     deal.reviewed_at = datetime.utcnow()
 
     if body.status == "rejected":
         deal.rejection_reason = body.rejection_reason
+        # Rejecting a previously approved submission must remove it from the
+        # public deal feed as well; otherwise moderation state diverges.
+        if deal.promoted_deal_id:
+            promoted_deal = db.query(ArbitrageDeal).filter(
+                ArbitrageDeal.id == deal.promoted_deal_id
+            ).first()
+            if promoted_deal:
+                promoted_deal.status = "archived"
+        if was_approved:
+            submitter = db.query(User).filter(User.id == deal.user_id).first()
+            if submitter:
+                _adjust_aura_points(submitter, -AURA_DEAL_APPROVED)
     else:
-        # Award bonus Aura to submitter for approved deal
+        # Award bonus Aura to submitter only on the pending → approved
+        # transition; repeated moderation clicks must not mint extra points.
         submitter = db.query(User).filter(User.id == deal.user_id).first()
-        if submitter:
-            submitter.aura_points = (submitter.aura_points or 0) + AURA_DEAL_APPROVED
-            submitter.aura_tier = _compute_aura_tier(submitter.aura_points)
+        if submitter and not was_approved:
+            _adjust_aura_points(submitter, AURA_DEAL_APPROVED)
             # Send approval email
             send_deal_approved_email(submitter.email, deal.title, submitter.first_name)
 
-        # Create an ArbitrageDeal so the community deal appears in the main /deals feed
+        # Create or update the promoted ArbitrageDeal so the community deal
+        # appears once in the main /deals feed. Re-approval must not duplicate
+        # inventory, and edits/reapproval after rejection reactivate the row.
         buy_price = deal.sale_price or deal.original_price or Decimal("0")
         sell_price = deal.original_price or deal.sale_price or Decimal("0")
         niche = deal.category if deal.category and deal.category in NICHE_KEYS else None
 
-        promoted_deal = ArbitrageDeal(
-            asin=f"community_{deal.id}",
-            title=deal.title,
-            image_url=deal.image_url,
-            buy_url=deal.url,
-            buy_platform="community",
-            retailer=deal.retailer,
-            deal_source="online",
-            buy_price=buy_price,
-            sell_price=sell_price,
-            historical_avg=deal.original_price,
-            deal_tier="clearance",
-            is_profitable=True,
-            status="active",
-            category=deal.category,
-            niche=niche,
-        )
-        db.add(promoted_deal)
+        promoted_deal = None
+        if deal.promoted_deal_id:
+            promoted_deal = db.query(ArbitrageDeal).filter(
+                ArbitrageDeal.id == deal.promoted_deal_id
+            ).first()
+        if promoted_deal is None:
+            promoted_deal = ArbitrageDeal(asin=f"community_{deal.id}")
+            db.add(promoted_deal)
+
+        promoted_deal.title = deal.title
+        promoted_deal.image_url = deal.image_url
+        promoted_deal.buy_url = deal.url
+        promoted_deal.buy_platform = "community"
+        promoted_deal.retailer = deal.retailer
+        promoted_deal.deal_source = "online"
+        promoted_deal.buy_price = buy_price
+        promoted_deal.sell_price = sell_price
+        promoted_deal.historical_avg = deal.original_price
+        promoted_deal.deal_tier = "clearance"
+        promoted_deal.is_profitable = True
+        promoted_deal.status = "active"
+        promoted_deal.category = deal.category
+        promoted_deal.niche = niche
         promoted_deal.score = calculate_deal_score(promoted_deal)
-        db.flush()  # Populate promoted_deal.id
+        db.flush()  # Populate promoted_deal.id on first approval
         deal.promoted_deal_id = promoted_deal.id
 
     db.commit()
@@ -798,6 +893,26 @@ class ThreadCreateRequest(BaseModel):
             raise ValueError("Price out of range")
         return v
 
+    @field_validator("body")
+    @classmethod
+    def thread_body_length(cls, v):
+        if v is None:
+            return v
+        v = v.strip()
+        if len(v) > 10000:
+            raise ValueError("Description must be at most 10000 characters")
+        return v or None
+
+    @field_validator("author_name")
+    @classmethod
+    def author_name_length(cls, v):
+        if v is None:
+            return v
+        v = v.strip()
+        if len(v) > 120:
+            raise ValueError("Display name must be at most 120 characters")
+        return v or None
+
 
 class CommentCreateRequest(BaseModel):
     body: str
@@ -825,6 +940,8 @@ def _thread_voter_key(user: Optional[User], voter_id: Optional[str]) -> str:
     vid = (voter_id or "").strip()
     if not vid:
         raise HTTPException(status_code=400, detail="voter_id is required when not signed in")
+    if len(vid) > 200:
+        raise HTTPException(status_code=400, detail="voter_id is too long")
     return f"anon:{vid}"
 
 
@@ -980,6 +1097,7 @@ async def create_thread_comment(
 async def vote_deal_thread(
     thread_id: UUID,
     body: ThreadVoteRequest,
+    request: Request,
     user: Optional[User] = Depends(get_optional_user),
     db: Session = Depends(get_db),
 ):
@@ -993,6 +1111,7 @@ async def vote_deal_thread(
     if not thread:
         raise HTTPException(status_code=404, detail="Thread not found")
 
+    _rate_limit_or_429("thread-vote", _rate_key(request, user))
     voter = _thread_voter_key(user, body.voter_id)
     existing = db.query(DealThreadVote).filter(
         DealThreadVote.thread_id == thread_id,

@@ -1,7 +1,7 @@
 """Seller portal endpoints — verified sellers submit coupons and price drops."""
 import logging
 from decimal import Decimal
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -19,18 +19,66 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/v1/seller", tags=["seller"])
 
 
+def _clean_required(value: str, max_length: int, label: str) -> str:
+    value = (value or "").strip()
+    if not value:
+        raise ValueError(f"{label} cannot be empty")
+    if len(value) > max_length:
+        raise ValueError(f"{label} must be at most {max_length} characters")
+    return value
+
+
+def _clean_optional(value: Optional[str], max_length: int, label: str) -> Optional[str]:
+    if value is None:
+        return None
+    value = value.strip()
+    if len(value) > max_length:
+        raise ValueError(f"{label} must be at most {max_length} characters")
+    return value or None
+
+
+def _validate_http_url(value: str, label: str = "URL") -> str:
+    from urllib.parse import urlparse
+
+    parsed = urlparse(value)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        raise ValueError(f"{label} must start with http:// or https:// and have a valid hostname")
+    if len(value) > 1000:
+        raise ValueError(f"{label} must be at most 1000 characters")
+    return value
+
+
+def _validate_finite_price(value: float) -> float:
+    import math
+
+    if value is None or not math.isfinite(value) or value <= 0 or value > 1_000_000:
+        raise ValueError("Price must be a finite amount greater than 0 and at most 1,000,000")
+    return value
+
+
+
+def _naive_utc(value: Optional[datetime]) -> Optional[datetime]:
+    """Normalize aware datetimes for the timestamp-without-time-zone columns."""
+    if value is not None and value.tzinfo is not None:
+        return value.astimezone(timezone.utc).replace(tzinfo=None)
+    return value
+
+
 # ─── Request Models ────────────────────────────────────────────────────────────
 
 class ApplySellerRequest(BaseModel):
     store_name: str
     website: str
 
-    @field_validator("store_name", "website")
+    @field_validator("store_name")
     @classmethod
-    def not_empty(cls, v):
-        if not v or not v.strip():
-            raise ValueError("Field cannot be empty")
-        return v.strip()
+    def valid_store_name(cls, v):
+        return _clean_required(v, 200, "Store name")
+
+    @field_validator("website")
+    @classmethod
+    def valid_website(cls, v):
+        return _validate_http_url(_clean_required(v, 1000, "Website"), "Website")
 
 
 class SubmitCouponRequest(BaseModel):
@@ -44,12 +92,53 @@ class SubmitCouponRequest(BaseModel):
     category: Optional[str] = None
     description: Optional[str] = None
 
-    @field_validator("title", "url", "retailer", "coupon_code")
+    @field_validator("title")
     @classmethod
-    def not_empty(cls, v):
-        if not v or not v.strip():
-            raise ValueError("Field cannot be empty")
-        return v.strip()
+    def valid_title(cls, v):
+        return _clean_required(v, 500, "Title")
+
+    @field_validator("url")
+    @classmethod
+    def valid_url(cls, v):
+        return _validate_http_url(_clean_required(v, 1000, "URL"))
+
+    @field_validator("retailer")
+    @classmethod
+    def valid_retailer(cls, v):
+        return _clean_required(v, 100, "Retailer")
+
+    @field_validator("coupon_code")
+    @classmethod
+    def valid_coupon_code(cls, v):
+        v = _clean_required(v, 100, "Coupon code")
+        if any(ch.isspace() for ch in v):
+            raise ValueError("Coupon code cannot contain whitespace")
+        return v
+
+    @field_validator("discount_type")
+    @classmethod
+    def valid_discount_type(cls, v):
+        if v not in {"percentage", "fixed", "free_shipping"}:
+            raise ValueError("Discount type must be percentage, fixed, or free_shipping")
+        return v
+
+    @field_validator("discount_value")
+    @classmethod
+    def valid_discount_value(cls, v):
+        import math
+        if v is None or not math.isfinite(v) or v < 0 or v > 100_000:
+            raise ValueError("Discount value out of range")
+        return v
+
+    @field_validator("category")
+    @classmethod
+    def valid_category(cls, v):
+        return _clean_optional(v, 100, "Category")
+
+    @field_validator("description")
+    @classmethod
+    def valid_description(cls, v):
+        return _clean_optional(v, 5000, "Description")
 
 
 class SubmitPriceDropRequest(BaseModel):
@@ -62,19 +151,41 @@ class SubmitPriceDropRequest(BaseModel):
     category: Optional[str] = None
     description: Optional[str] = None
 
-    @field_validator("title", "url", "retailer")
+    @field_validator("title")
     @classmethod
-    def not_empty(cls, v):
-        if not v or not v.strip():
-            raise ValueError("Field cannot be empty")
-        return v.strip()
+    def valid_title(cls, v):
+        return _clean_required(v, 500, "Title")
+
+    @field_validator("url")
+    @classmethod
+    def valid_url(cls, v):
+        return _validate_http_url(_clean_required(v, 1000, "URL"))
+
+    @field_validator("retailer")
+    @classmethod
+    def valid_retailer(cls, v):
+        return _clean_required(v, 100, "Retailer")
+
+    @field_validator("image_url")
+    @classmethod
+    def valid_image_url(cls, v):
+        v = _clean_optional(v, 1000, "Image URL")
+        return _validate_http_url(v, "Image URL") if v else None
 
     @field_validator("sale_price", "original_price")
     @classmethod
     def positive_price(cls, v):
-        if v is None or v <= 0:
-            raise ValueError("Price must be greater than 0")
-        return v
+        return _validate_finite_price(v)
+
+    @field_validator("category")
+    @classmethod
+    def valid_category(cls, v):
+        return _clean_optional(v, 100, "Category")
+
+    @field_validator("description")
+    @classmethod
+    def valid_description(cls, v):
+        return _clean_optional(v, 5000, "Description")
 
 
 class BulkDealItem(BaseModel):
@@ -86,6 +197,42 @@ class BulkDealItem(BaseModel):
     image_url: Optional[str] = None
     category: Optional[str] = None
     description: Optional[str] = None
+
+    @field_validator("title")
+    @classmethod
+    def valid_title(cls, v):
+        return _clean_required(v, 500, "Title")
+
+    @field_validator("url")
+    @classmethod
+    def valid_url(cls, v):
+        return _validate_http_url(_clean_required(v, 1000, "URL"))
+
+    @field_validator("retailer")
+    @classmethod
+    def valid_retailer(cls, v):
+        return _clean_required(v, 100, "Retailer")
+
+    @field_validator("image_url")
+    @classmethod
+    def valid_image_url(cls, v):
+        v = _clean_optional(v, 1000, "Image URL")
+        return _validate_http_url(v, "Image URL") if v else None
+
+    @field_validator("sale_price", "original_price")
+    @classmethod
+    def positive_price(cls, v):
+        return _validate_finite_price(v)
+
+    @field_validator("category")
+    @classmethod
+    def valid_category(cls, v):
+        return _clean_optional(v, 100, "Category")
+
+    @field_validator("description")
+    @classmethod
+    def valid_description(cls, v):
+        return _clean_optional(v, 5000, "Description")
 
 
 class BulkSubmitRequest(BaseModel):
@@ -101,6 +248,36 @@ def _require_verified_seller(user: User):
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Verified seller account required.",
         )
+
+
+
+
+def _seller_profile_payload(
+    user: User,
+    total_submissions: int = 0,
+    submission_counts: Optional[dict] = None,
+    application_status: Optional[str] = None,
+) -> dict:
+    return {
+        "is_verified_seller": bool(user.is_verified_seller),
+        "seller_store_name": user.seller_store_name,
+        "seller_website": user.seller_website,
+        "application_status": application_status,
+        "total_submissions": total_submissions,
+        "submission_counts": submission_counts or {},
+    }
+
+
+def _latest_seller_application(db: Session, user: User) -> Optional[SellerSubmission]:
+    return (
+        db.query(SellerSubmission)
+        .filter(
+            SellerSubmission.seller_id == user.id,
+            SellerSubmission.submission_type == "seller_application",
+        )
+        .order_by(desc(SellerSubmission.created_at))
+        .first()
+    )
 
 
 def _submission_to_response(sub: SellerSubmission) -> dict:
@@ -232,7 +409,10 @@ async def seller_showcase(
     _ensure_showcase_schema(db)
     rows = (
         db.query(SellerSubmission)
-        .filter(SellerSubmission.status == "approved")
+        .filter(
+            SellerSubmission.status == "approved",
+            SellerSubmission.submission_type.in_(["coupon_code", "price_drop"]),
+        )
         .order_by(
             # Demo filler sinks below real approved seller content.
             SellerSubmission.is_demo.asc(),
@@ -271,26 +451,67 @@ async def apply_as_seller(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Apply to become a verified seller. Creates a pending application
-    that must be approved by an admin before the user can post deals/coupons."""
-    current_user.is_verified_seller = False  # Pending — admin must approve
+    """Apply to become a verified seller.
+
+    The application is represented as a pending seller_submissions row so the
+    existing CRM moderation queue can approve or reject it. Seller access is
+    enabled only when an admin approves that row.
+    """
+    if current_user.is_verified_seller:
+        profile = _seller_profile_payload(current_user, application_status="approved")
+        return {
+            "success": True,
+            "status": "approved",
+            "message": "Your seller account is already approved.",
+            "profile": profile,
+            "seller_profile": profile,
+        }
+
+    existing_pending = (
+        db.query(SellerSubmission)
+        .filter(
+            SellerSubmission.seller_id == current_user.id,
+            SellerSubmission.submission_type == "seller_application",
+            SellerSubmission.status == "pending",
+        )
+        .first()
+    )
+    if existing_pending:
+        profile = _seller_profile_payload(current_user, application_status="pending")
+        return {
+            "success": True,
+            "status": "pending",
+            "message": "Your seller application is already pending review.",
+            "profile": profile,
+            "seller_profile": profile,
+        }
+
+    current_user.is_verified_seller = False
     current_user.seller_store_name = body.store_name
     current_user.seller_website = body.website
 
+    application = SellerSubmission(
+        seller_id=current_user.id,
+        submission_type="seller_application",
+        title=body.store_name,
+        url=body.website,
+        retailer="seller_application",
+        description="Seller access application",
+        status="pending",
+    )
+    db.add(application)
     db.commit()
     db.refresh(current_user)
 
     logger.info(f"User {current_user.email} applied as seller: {body.store_name} (pending approval)")
 
+    profile = _seller_profile_payload(current_user, application_status="pending")
     return {
         "success": True,
         "status": "pending",
         "message": "Your seller application has been submitted and is pending admin approval.",
-        "seller_profile": {
-            "is_verified_seller": current_user.is_verified_seller,
-            "seller_store_name": current_user.seller_store_name,
-            "seller_website": current_user.seller_website,
-        },
+        "profile": profile,
+        "seller_profile": profile,
     }
 
 
@@ -301,15 +522,14 @@ async def get_seller_profile(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Get the current user's seller profile and submission counts."""
-    _require_verified_seller(current_user)
-
+    """Get the current user's seller profile, application state, and submission counts."""
     counts = db.query(
         SellerSubmission.submission_type,
         SellerSubmission.status,
         func.count(SellerSubmission.id),
     ).filter(
         SellerSubmission.seller_id == current_user.id,
+        SellerSubmission.submission_type != "seller_application",
     ).group_by(
         SellerSubmission.submission_type, SellerSubmission.status,
     ).all()
@@ -321,15 +541,20 @@ async def get_seller_profile(
 
     total = db.query(func.count(SellerSubmission.id)).filter(
         SellerSubmission.seller_id == current_user.id,
+        SellerSubmission.submission_type != "seller_application",
     ).scalar() or 0
 
-    return {
-        "is_verified_seller": current_user.is_verified_seller,
-        "seller_store_name": current_user.seller_store_name,
-        "seller_website": current_user.seller_website,
-        "total_submissions": total,
-        "submission_counts": submission_counts,
-    }
+    application = _latest_seller_application(db, current_user)
+    application_status = (
+        "approved" if current_user.is_verified_seller else application.status if application else None
+    )
+
+    return _seller_profile_payload(
+        current_user,
+        total_submissions=total,
+        submission_counts=submission_counts,
+        application_status=application_status,
+    )
 
 
 # ─── Submit a Coupon Code ──────────────────────────────────────────────────────
@@ -343,6 +568,22 @@ async def submit_coupon(
     """Submit a coupon code. Verified sellers are auto-approved."""
     _require_verified_seller(current_user)
 
+    if body.discount_type == "percentage" and not (0 < body.discount_value <= 100):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Percentage discounts must be greater than 0 and at most 100.",
+        )
+    if body.discount_type == "fixed" and body.discount_value <= 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Fixed discounts must be greater than 0.",
+        )
+    if body.discount_type == "free_shipping" and body.discount_value != 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Free-shipping coupons must use a discount value of 0.",
+        )
+
     # Create the SellerSubmission record
     submission = SellerSubmission(
         seller_id=current_user.id,
@@ -353,7 +594,7 @@ async def submit_coupon(
         coupon_code=body.coupon_code,
         discount_type=body.discount_type,
         discount_value=Decimal(str(body.discount_value)),
-        expires_at=body.expires_at,
+        expires_at=_naive_utc(body.expires_at),
         category=body.category,
         description=body.description,
         status="approved",
@@ -374,9 +615,9 @@ async def submit_coupon(
         product_url=body.url,
         source="seller",
         source_url=body.url,
-        expires_at=body.expires_at,
-        verified=True,
-        verified_at=datetime.utcnow(),
+        expires_at=_naive_utc(body.expires_at),
+        verified=False,
+        verified_at=None,
         status="active",
     )
     db.add(coupon)
@@ -425,10 +666,16 @@ async def submit_price_drop(
             detail="Sale price must be lower than original price.",
         )
 
-    # Compute discount percentage
+    # Compute discount percentage. Seller drops enter the same public deal
+    # feed as scraper inventory, so they must clear the feed's 20% threshold.
     discount_percent = round(
         (1 - body.sale_price / body.original_price) * 100, 1
     )
+    if discount_percent < 20:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Seller price drops must be at least 20% below the original price to enter the deal feed.",
+        )
 
     # Create the SellerSubmission record
     submission = SellerSubmission(
@@ -460,6 +707,7 @@ async def submit_price_drop(
         buy_price=Decimal(str(body.sale_price)),
         sell_platform="seller",
         sell_price=Decimal(str(body.original_price)),
+        historical_avg=Decimal(str(body.original_price)),
         category=body.category,
         niche=body.category,
         is_profitable=True,
@@ -511,6 +759,11 @@ async def bulk_submit_deals(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="No deals provided.",
         )
+    if len(body.deals) > 100:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Bulk submissions are limited to 100 deals per request.",
+        )
 
     success_count = 0
     errors = []
@@ -522,6 +775,15 @@ async def bulk_submit_deals(
                     "index": idx,
                     "title": item.title,
                     "error": "Sale price must be lower than original price.",
+                })
+                continue
+
+            item_discount_percent = round((1 - item.sale_price / item.original_price) * 100, 1)
+            if item_discount_percent < 20:
+                errors.append({
+                    "index": idx,
+                    "title": item.title,
+                    "error": "Seller price drops must be at least 20% below the original price.",
                 })
                 continue
 
@@ -553,6 +815,7 @@ async def bulk_submit_deals(
                 buy_price=Decimal(str(item.sale_price)),
                 sell_platform="seller",
                 sell_price=Decimal(str(item.original_price)),
+                historical_avg=Decimal(str(item.original_price)),
                 category=item.category,
                 niche=item.category,
                 is_profitable=True,
@@ -642,7 +905,7 @@ async def deactivate_submission(
             ArbitrageDeal.id == submission.promoted_deal_id,
         ).first()
         if deal:
-            deal.status = "rejected"
+            deal.status = "archived"
 
     db.commit()
     db.refresh(submission)

@@ -12,7 +12,7 @@ logger = logging.getLogger(__name__)
 
 _BRAND = {
     "name": "BargainHuntrs",
-    "tagline": "Arbitrage Intelligence Platform.",
+    "tagline": "Retail price tracking and deal research.",
     "logo_url": "https://bargainhuntrs.com/logo-light-256.png",
     "site_url": "https://bargainhuntrs.com",
     "accent": "#2563eb",
@@ -107,21 +107,21 @@ def send_welcome_email(email: str, first_name: Optional[str] = None) -> bool:
         preheader="You're in — start finding hidden deals.",
         heading=f"Welcome, {name}",
         body=f"""
-            <p>You&apos;re in. BargainHuntrs scans 500+ retailers in real time to catch
-            pricing glitches, clearance deals, and arbitrage opportunities before
-            anyone else.</p>
+            <p>You&apos;re in. BargainHuntrs checks major retail and affiliate deal feeds
+            on a recurring schedule for extreme markdowns, clearance deals, and resale
+            opportunities when marketplace comparison data is available.</p>
             <div style="background:#f8fafc;border-radius:8px;padding:16px 20px;margin:20px 0;">
                 <p style="margin:0 0 8px;font-weight:600;color:#0f172a;">What you can do right now:</p>
                 <ul style="margin:0;padding-left:20px;line-height:1.8;">
                     <li>Browse live deals on the deal feed</li>
                     <li>Set up a watchlist for products you&apos;re tracking</li>
                     <li>Submit deals you&apos;ve found and earn Aura points</li>
-                    <li>Get daily email alerts for new deals</li>
+                    <li>Get email alerts for new deals when they are enabled on your account</li>
                 </ul>
             </div>
             {_cta('https://bargainhuntrs.com/deals', 'Start Hunting Deals')}
-            <p style="font-size:14px;color:#64748b;">Want early glitch access and priority deal alerts?
-            Upgrade to Hunter and never miss a deal.</p>
+            <p style="font-size:14px;color:#64748b;">Want earlier extreme-drop access and priority deal alerts?
+            Upgrade to Hunter for additional alert features. Always confirm the live merchant price before buying; comparison and profit figures are estimates to verify, not guarantees.</p>
         """,
         footer_note="You received this email because you signed up at bargainhuntrs.com.",
     )

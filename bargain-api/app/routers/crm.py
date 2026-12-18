@@ -21,6 +21,7 @@ from app.db.models import (
     NewsletterSubscriber,
     WaitlistEntry,
     ArbitrageDeal,
+    CouponCode,
     Alert,
     AffiliateClick,
     ReferralClaim,
@@ -339,6 +340,25 @@ def review_lead(
     row.status = "approved" if body.action == "approve" else "rejected"
     row.reviewed_by = admin.id
     row.reviewed_at = datetime.utcnow()
+    if kind == "seller" and getattr(row, "submission_type", None) == "seller_application":
+        seller = db.query(User).filter(User.id == row.seller_id).first()
+        if seller:
+            seller.is_verified_seller = body.action == "approve"
+            if body.action == "approve":
+                seller.seller_store_name = row.title
+                seller.seller_website = row.url
+    elif kind == "seller":
+        # Seller submissions auto-publish for approved sellers. CRM review must
+        # therefore move the promoted public row with the moderation decision;
+        # otherwise a rejected coupon/deal remains live in the customer feed.
+        if getattr(row, "promoted_coupon_id", None):
+            coupon = db.query(CouponCode).filter(CouponCode.id == row.promoted_coupon_id).first()
+            if coupon:
+                coupon.status = "active" if body.action == "approve" else "expired"
+        if getattr(row, "promoted_deal_id", None):
+            deal = db.query(ArbitrageDeal).filter(ArbitrageDeal.id == row.promoted_deal_id).first()
+            if deal:
+                deal.status = "active" if body.action == "approve" else "archived"
     if kind == "community" and body.action == "reject" and body.reason:
         row.rejection_reason = body.reason[:500]
     db.commit()

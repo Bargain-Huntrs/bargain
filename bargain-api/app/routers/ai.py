@@ -31,6 +31,7 @@ from app.routers.auth import get_current_user
 from app.services import llm_client
 from app.services.price_predictor import price_predictor
 from app.services.deal_scorer import calculate_deal_score
+from app.services.price_integrity import has_comp_backed_resale_math
 from app.services.profit_calculator import (
     calculate_profit,
     Platform,
@@ -64,6 +65,7 @@ def _deal_ref(deal: ArbitrageDeal) -> dict:
     discount = None
     if deal.historical_avg and deal.buy_price and deal.historical_avg > deal.buy_price:
         discount = round(float(1 - deal.buy_price / deal.historical_avg) * 100)
+    resale_math = has_comp_backed_resale_math(deal)
     return {
         "id": str(deal.id),
         "title": deal.title,
@@ -72,7 +74,8 @@ def _deal_ref(deal: ArbitrageDeal) -> dict:
         "historical_avg": float(deal.historical_avg) if deal.historical_avg else None,
         "discount_pct": discount,
         "deal_tier": deal.deal_tier,
-        "net_profit": float(deal.net_profit) if deal.net_profit else None,
+        "net_profit": float(deal.net_profit) if resale_math and deal.net_profit else None,
+        "resale_math_source": "ebay_comp" if resale_math else "none",
         "image_url": deal.image_url,
         "url": f"/deals/{deal.id}",
     }
@@ -84,9 +87,10 @@ def _deal_context(deal: ArbitrageDeal) -> dict:
         **_deal_ref(deal),
         "sell_price": float(deal.sell_price) if deal.sell_price else None,
         "sell_platform": deal.sell_platform,
-        "roi": float(deal.roi) if deal.roi else None,
-        "total_costs": float(deal.total_costs) if deal.total_costs else None,
-        "platform_fee": float(deal.platform_fee) if deal.platform_fee else None,
+        "reference_price_meaning": "marketplace_resale_comp" if has_comp_backed_resale_math(deal) else "merchant_reference_price",
+        "roi": float(deal.roi) if has_comp_backed_resale_math(deal) and deal.roi else None,
+        "total_costs": float(deal.total_costs) if has_comp_backed_resale_math(deal) and deal.total_costs else None,
+        "platform_fee": float(deal.platform_fee) if has_comp_backed_resale_math(deal) and deal.platform_fee else None,
         "bsr": deal.bsr,
         "category": deal.category,
         "niche": deal.niche,
@@ -358,9 +362,12 @@ async def deal_verdict(
     system = (
         "You are a skeptical deal analyst for a resale/arbitrage marketplace. "
         "Given structured deal data and a statistical price prediction, decide "
-        "if the deal is worth buying (to keep or to flip). Be honest — weak "
-        "margins, stale data, and crowd dead-deal reports should lower your "
-        "verdict. Reply as JSON: {\"verdict\": \"buy\"|\"wait\"|\"monitor\"|\"skip\", "
+        "if the deal is worth checking further (to keep or to flip). Be honest — weak "
+        "or missing margins, stale data, and crowd dead-deal reports should lower your "
+        "verdict. Most rows are consumer discounts, not resale opportunities: when "
+        "resale_math_source is none or reference_price_meaning is merchant_reference_price, "
+        "do not claim resale profit, ROI, or a flip margin. Never present uncertain output "
+        "as guaranteed. Reply as JSON: {\"verdict\": \"buy\"|\"wait\"|\"monitor\"|\"skip\", "
         "\"confidence\": 0-100, \"summary\": \"<2 sentences>\", "
         "\"fair_price\": \"<is the price fair vs historical/typical>\", "
         "\"resale_margin\": \"<flip margin assessment>\", "
@@ -396,14 +403,14 @@ async def deal_verdict(
         verdict = trend.get("recommendation", "monitor")
         if deal.dead_report_count and deal.dead_report_count >= 2:
             verdict = "skip"
-        elif deal.net_profit is not None and deal.net_profit <= 0 and verdict == "buy":
+        elif has_comp_backed_resale_math(deal) and deal.net_profit is not None and deal.net_profit <= 0 and verdict == "buy":
             verdict = "monitor"
         discount_txt = ""
         if deal.historical_avg and deal.buy_price and deal.historical_avg > deal.buy_price:
             pct = round(float(1 - deal.buy_price / deal.historical_avg) * 100)
-            discount_txt = f"{pct}% below its historical average (${float(deal.historical_avg):.2f})"
+            discount_txt = f"{pct}% below its tracked reference price (${float(deal.historical_avg):.2f})"
         else:
-            discount_txt = "no recorded discount vs. historical average"
+            discount_txt = "no recorded discount vs. tracked reference price"
         payload = {
             "source": "rules",
             "deal_id": cache_key,
@@ -417,8 +424,8 @@ async def deal_verdict(
             "resale_margin": (
                 f"Estimated net profit ${float(deal.net_profit):.2f} "
                 f"({float(deal.roi) * 100:.0f}% ROI) after fees."
-                if deal.net_profit and deal.roi
-                else "Resale margin data unavailable."
+                if has_comp_backed_resale_math(deal) and deal.net_profit and deal.roi
+                else "No comp-backed resale margin data; this row may only be a consumer discount."
             ),
             "risks": (
                 ["Multiple users reported this deal may be dead"]

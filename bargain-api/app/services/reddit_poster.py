@@ -138,7 +138,7 @@ def _format_deal_body(
 
     body += f"**Link:** {tagged_url}\n\n"
     body += "---\n"
-    body += "*Posted by [BargainHuntrs](https://www.bargainhuntrs.com) — real-time deal alerts and arbitrage intelligence.*"
+    body += "*Posted by [BargainHuntrs](https://www.bargainhuntrs.com) — tracked deal alerts and discount research. Confirm the live merchant price before buying.*"
 
     return body
 

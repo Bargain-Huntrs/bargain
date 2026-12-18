@@ -10,10 +10,13 @@ Covers:
 Database-dependent operations are mocked via the ``db_mock`` / ``client``
 fixtures defined in ``conftest.py``.
 """
+import asyncio
 import uuid
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import patch
+
+import pytest
 
 from decimal import Decimal
 
@@ -608,6 +611,49 @@ class TestAffiliateClickTracking:
         assert resp.json()["tracked"] is True
 
 
+    def test_non_admin_cannot_attribute_click_to_another_user(self, client, db_mock):
+        """Click attribution must come from the authenticated session, not a client-supplied user id."""
+        from app.db.models import User
+
+        user = User(
+            email="clicker@test.com",
+            hashed_password="x",
+            first_name="Click",
+            last_name="User",
+            is_active=True,
+            role="customer",
+        )
+        user.id = uuid.uuid4()
+        db_mock.first_return = user
+        token = create_access_token(str(user.id))
+
+        resp = client.post(
+            "/api/v1/affiliate/click",
+            headers={"Authorization": f"Bearer {token}"},
+            json={
+                "url": "https://example.com/deal",
+                "retailer": "example",
+                "user_id": str(uuid.uuid4()),
+            },
+        )
+        assert resp.status_code == 403, resp.text
+        assert "another user" in resp.json()["detail"]
+
+    def test_public_click_tracking_is_rate_limited(self, client):
+        from app.core.rate_limit import _RATE_LIMIT_STATE
+
+        _RATE_LIMIT_STATE.clear()
+        try:
+            payload = {"url": "https://example.com/deal", "retailer": "example"}
+            for _ in range(60):
+                resp = client.post("/api/v1/affiliate/click/public", json=payload)
+                assert resp.status_code == 200, resp.text
+            resp = client.post("/api/v1/affiliate/click/public", json=payload)
+            assert resp.status_code == 429, resp.text
+        finally:
+            _RATE_LIMIT_STATE.clear()
+
+
 class TestListingFreshness:
     """Expired auction rows must not remain visible as biddable inventory."""
 
@@ -777,3 +823,361 @@ def test_price_snapshots_dedupe_within_six_hours():
     assert record_price_snapshot(db, "item-1", "amazon", Decimal("9.00"), now=now + timedelta(hours=7))
     assert db.query(PriceSnapshot).count() == 2
     db.close()
+
+
+class TestAffiliateDealIngestQuality:
+    """Merchant-wide promo links must not enter the product deal feed as $0 rows."""
+
+    def _session(self):
+        from sqlalchemy import create_engine
+        from sqlalchemy.orm import sessionmaker
+
+        engine = create_engine("sqlite:///:memory:")
+        ArbitrageDeal.__table__.create(engine)
+        PriceSnapshot.__table__.create(engine)
+        return sessionmaker(bind=engine)()
+
+    def _deal(self, **overrides):
+        from decimal import Decimal
+        from app.services.affiliate_networks import AffiliateDeal
+
+        values = dict(
+            title="Product deal",
+            deal_url="https://example.com/click/123",
+            original_url="https://example.com/product/123",
+            retailer="stylevana",
+            network="cj",
+            deal_price=Decimal("20.00"),
+            original_price=Decimal("40.00"),
+            discount_percent=50,
+        )
+        values.update(overrides)
+        return AffiliateDeal(**values)
+
+    def test_valid_priced_affiliate_deal_saves(self):
+        from app.services.affiliate_networks import save_affiliate_deals_to_database
+
+        db = self._session()
+        assert save_affiliate_deals_to_database([self._deal()], db) == 1
+        row = db.query(ArbitrageDeal).one()
+        assert row.buy_price == Decimal("20.00")
+        assert row.sell_price == Decimal("40.00")
+        db.close()
+
+    def test_zero_price_and_no_spread_promos_do_not_save(self):
+        from decimal import Decimal
+        from app.services.affiliate_networks import save_affiliate_deals_to_database
+
+        db = self._session()
+        rows = [
+            self._deal(deal_price=None, original_price=None),
+            self._deal(deal_price=Decimal("0"), original_price=Decimal("0")),
+            self._deal(deal_price=Decimal("40"), original_price=Decimal("40")),
+        ]
+        assert save_affiliate_deals_to_database(rows, db) == 0
+        assert db.query(ArbitrageDeal).count() == 0
+        db.close()
+
+    def test_locale_prefixed_promo_does_not_save(self):
+        from app.services.affiliate_networks import save_affiliate_deals_to_database
+        from app.services.impact_api import _is_non_english_title
+
+        assert _is_non_english_title("(MX) Stylevana - Ofertas K-Beauty Hasta 20% Off")
+        db = self._session()
+        row = self._deal(title="(MX) Stylevana - Ofertas K-Beauty Hasta 20% Off")
+        assert save_affiliate_deals_to_database([row], db) == 0
+        assert db.query(ArbitrageDeal).count() == 0
+        db.close()
+
+
+def test_voucher_draws_require_explicit_official_rules_gate(monkeypatch):
+    """The cash-prize sweepstakes cannot run by default without published rules."""
+    from app.routers.gamification import _voucher_draws_enabled
+
+    monkeypatch.delenv("VOUCHER_DRAWS_ENABLED", raising=False)
+    assert _voucher_draws_enabled() is False
+    monkeypatch.setenv("VOUCHER_DRAWS_ENABLED", "false")
+    assert _voucher_draws_enabled() is False
+    monkeypatch.setenv("VOUCHER_DRAWS_ENABLED", "true")
+    assert _voucher_draws_enabled() is True
+
+
+class TestDealResponseProfitSemantics:
+    """Retail discounts are savings; only comp-backed eBay rows expose resale math."""
+
+    def _deal(self, **overrides):
+        from decimal import Decimal
+        import uuid
+
+        values = dict(
+            id=uuid.uuid4(),
+            asin="TEST123",
+            title="Deal",
+            image_url=None,
+            buy_url="https://example.com/item",
+            buy_price=Decimal("20"),
+            sell_price=Decimal("40"),
+            sell_platform=None,
+            historical_avg=Decimal("40"),
+            discrepancy=Decimal("0.50"),
+            deal_tier="clearance",
+            retailer="amazon",
+            buy_platform="amazon",
+            deal_source="online",
+            net_profit=Decimal("20"),
+            roi=Decimal("1.0"),
+            total_costs=None,
+            platform_fee=None,
+            bsr=None,
+            category=None,
+            niche=None,
+            is_profitable=True,
+            status="active",
+            detected_at=None,
+        )
+        values.update(overrides)
+        return ArbitrageDeal(**values)
+
+    def test_retail_discount_spread_is_not_exposed_as_profit(self):
+        from app.routers.arbitrage import _deal_to_response
+
+        response = _deal_to_response(self._deal())
+        assert response.sell_price == 40
+        assert response.net_profit is None
+        assert response.roi is None
+
+    def test_comp_backed_ebay_row_exposes_resale_math(self):
+        from decimal import Decimal
+        from app.routers.arbitrage import _deal_to_response
+
+        response = _deal_to_response(self._deal(
+            sell_platform="ebay",
+            platform_fee=Decimal("5"),
+            total_costs=Decimal("25"),
+            net_profit=Decimal("15"),
+            roi=Decimal("0.60"),
+        ))
+        assert response.net_profit == 15
+        assert response.roi == 0.60
+
+
+class TestSellerPortalWorkflow:
+    """Seller access is a real moderation flow, not an instant self-serve toggle."""
+
+    def _user(self, verified=False):
+        return SimpleNamespace(
+            id=uuid.uuid4(),
+            email="seller@test.com",
+            is_verified_seller=verified,
+            seller_store_name=None,
+            seller_website=None,
+        )
+
+    def test_apply_creates_pending_crm_application(self, db_mock):
+        from app.routers.seller import apply_as_seller, ApplySellerRequest
+
+        user = self._user()
+        result = asyncio.run(apply_as_seller(
+            ApplySellerRequest(store_name="Test Store", website="https://store.example"),
+            current_user=user,
+            db=db_mock,
+        ))
+
+        assert result["status"] == "pending"
+        assert result["profile"]["application_status"] == "pending"
+        application = db_mock.added[-1]
+        assert application.submission_type == "seller_application"
+        assert application.status == "pending"
+        assert user.is_verified_seller is False
+
+    def test_duplicate_pending_application_does_not_create_second_row(self, db_mock):
+        from app.routers.seller import apply_as_seller, ApplySellerRequest
+        from app.db.models import SellerSubmission
+
+        user = self._user()
+        existing = SimpleNamespace(status="pending")
+        db_mock.first_return_for(SellerSubmission, existing)
+        result = asyncio.run(apply_as_seller(
+            ApplySellerRequest(store_name="Test Store", website="https://store.example"),
+            current_user=user,
+            db=db_mock,
+        ))
+
+        assert result["status"] == "pending"
+        assert db_mock.added == []
+
+    def test_crm_approving_application_enables_seller_access(self, db_mock):
+        from app.routers.crm import review_lead, SubmissionReview
+        from app.db.models import SellerSubmission
+
+        seller = self._user()
+        application = SimpleNamespace(
+            id=uuid.uuid4(),
+            seller_id=seller.id,
+            submission_type="seller_application",
+            status="pending",
+            title="Test Store",
+            url="https://store.example",
+        )
+        admin = SimpleNamespace(id=uuid.uuid4())
+        db_mock.first_return_for(SellerSubmission, application)
+        db_mock.first_return = seller
+
+        result = review_lead(
+            "seller",
+            application.id,
+            SubmissionReview(action="approve"),
+            db=db_mock,
+            admin=admin,
+        )
+
+        assert result["status"] == "approved"
+        assert application.status == "approved"
+        assert seller.is_verified_seller is True
+        assert seller.seller_store_name == "Test Store"
+
+    def test_seller_coupon_is_not_market_verified_without_validation(self, db_mock):
+        from app.routers.seller import submit_coupon, SubmitCouponRequest
+        from app.db.models import CouponCode
+
+        user = self._user(verified=True)
+        asyncio.run(submit_coupon(
+            SubmitCouponRequest(
+                title="20% off",
+                url="https://store.example/product",
+                retailer="example",
+                coupon_code="SAVE20",
+                discount_type="percentage",
+                discount_value=20,
+            ),
+            current_user=user,
+            db=db_mock,
+        ))
+
+        coupon = next(obj for obj in db_mock.added if isinstance(obj, CouponCode))
+        assert coupon.verified is False
+        assert coupon.verified_at is None
+
+    def test_seller_price_drop_sets_public_feed_reference_price(self, db_mock):
+        from app.routers.seller import submit_price_drop, SubmitPriceDropRequest
+
+        user = self._user(verified=True)
+        asyncio.run(submit_price_drop(
+            SubmitPriceDropRequest(
+                title="Vacuum deal",
+                url="https://store.example/vacuum",
+                retailer="example",
+                original_price=100,
+                sale_price=70,
+            ),
+            current_user=user,
+            db=db_mock,
+        ))
+
+        deal = next(obj for obj in db_mock.added if isinstance(obj, ArbitrageDeal))
+        assert deal.historical_avg == Decimal("100")
+        assert deal.sell_price == Decimal("100")
+        assert deal.buy_price == Decimal("70")
+
+    def test_seller_price_drop_below_feed_threshold_is_rejected(self, db_mock):
+        from fastapi import HTTPException
+        from app.routers.seller import submit_price_drop, SubmitPriceDropRequest
+
+        user = self._user(verified=True)
+        with pytest.raises(HTTPException) as exc:
+            asyncio.run(submit_price_drop(
+                SubmitPriceDropRequest(
+                    title="Small markdown",
+                    url="https://store.example/item",
+                    retailer="example",
+                    original_price=100,
+                    sale_price=90,
+                ),
+                current_user=user,
+                db=db_mock,
+            ))
+        assert exc.value.status_code == 400
+
+
+class TestCouponVerificationSemantics:
+    """Coupon verified badges require repeated crowd evidence, not one vote."""
+
+    def _coupon(self, success_count=0, fail_count=0):
+        return SimpleNamespace(
+            id=uuid.uuid4(),
+            success_count=success_count,
+            fail_count=fail_count,
+            verified=False,
+            verified_at=None,
+            status="active",
+            code="SAVE20",
+            retailer="example",
+            title="20% off",
+            description=None,
+            discount_type="percentage",
+            discount_value=Decimal("20"),
+            min_purchase=None,
+            max_discount=None,
+            category=None,
+            product_url=None,
+            source="user",
+            source_url=None,
+            expires_at=None,
+            times_used=0,
+            scraped_at=None,
+            submitted_by=None,
+            submitted_at=None,
+        )
+
+    def _request(self):
+        return SimpleNamespace(headers={}, client=SimpleNamespace(host="coupon-test"))
+
+    def test_single_positive_report_does_not_verify_coupon(self, db_mock):
+        from app.routers.coupons import coupon_feedback
+        from app.db.models import CouponCode
+
+        coupon = self._coupon()
+        db_mock.first_return_for(CouponCode, coupon)
+        asyncio.run(coupon_feedback(coupon.id, {"worked": True}, self._request(), db_mock))
+
+        assert coupon.success_count == 1
+        assert coupon.verified is False
+
+    def test_repeated_positive_reports_verify_coupon(self, db_mock):
+        from app.routers.coupons import coupon_feedback
+        from app.db.models import CouponCode
+
+        coupon = self._coupon(success_count=2)
+        db_mock.first_return_for(CouponCode, coupon)
+        asyncio.run(coupon_feedback(coupon.id, {"worked": True}, self._request(), db_mock))
+
+        assert coupon.success_count == 3
+        assert coupon.verified is True
+        assert coupon.verified_at is not None
+
+    def test_negative_consensus_removes_verified_badge(self, db_mock):
+        from app.routers.coupons import coupon_feedback
+        from app.db.models import CouponCode
+
+        coupon = self._coupon(success_count=2, fail_count=3)
+        coupon.verified = True
+        db_mock.first_return_for(CouponCode, coupon)
+        asyncio.run(coupon_feedback(coupon.id, {"worked": False}, self._request(), db_mock))
+
+        assert coupon.verified is False
+        assert coupon.verified_at is None
+
+    def test_admin_approval_moderates_without_verifying(self, db_mock):
+        from app.routers.coupons import approve_coupon
+        from app.db.models import CouponCode
+
+        coupon = self._coupon()
+        coupon.status = "pending"
+        db_mock.first_return_for(CouponCode, coupon)
+        from app.db.models import User
+        admin = User(role="admin")
+        asyncio.run(approve_coupon(coupon.id, current_user=admin, db=db_mock))
+
+        assert coupon.status == "active"
+        assert coupon.verified is False
+        assert coupon.verified_at is None

@@ -1,5 +1,6 @@
 """Gamification endpoints: community stats, voucher draws, and login streaks."""
 import logging
+import os
 import random
 from datetime import datetime, date, timedelta
 from typing import List, Optional
@@ -17,6 +18,17 @@ from app.routers.community import AURA_TIERS, _compute_aura_tier
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1/gamification", tags=["gamification"])
+
+
+def _voucher_draws_enabled() -> bool:
+    """Prize draws stay disabled until official sweepstakes rules are approved.
+
+    Aura is fine as a non-cash reputation score, but a monthly $100 prize draw
+    cannot run or be promoted without published eligibility, no-purchase-entry,
+    odds, prize-fulfillment, tax, and dispute rules. Set VOUCHER_DRAWS_ENABLED=true
+    only after those rules are live and approved.
+    """
+    return os.getenv("VOUCHER_DRAWS_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
 
 
 # ─── Community Stats ──────────────────────────────────────────────────────────
@@ -143,6 +155,11 @@ async def run_voucher_draw(
     """
     if current_user.role != "admin":
         raise HTTPException(status_code=403, detail="Admin access required")
+    if not _voucher_draws_enabled():
+        raise HTTPException(
+            status_code=403,
+            detail="Voucher prize draws are disabled until official sweepstakes rules are approved and published.",
+        )
 
     # Current month in YYYY-MM format
     current_month = datetime.utcnow().strftime("%Y-%m")

@@ -16,6 +16,7 @@ from app.db.session import get_db
 from app.db.models import AffiliateClick, ArbitrageDeal, User
 from app.routers.auth import get_current_user
 from app.services.affiliate_networks import fetch_awin_programmes
+from app.core.rate_limit import rate_limit_or_429, request_ip
 from app.services.affiliate_service import (
     add_affiliate_tag,
     attach_click_subid,
@@ -118,14 +119,20 @@ async def track_click(
     # Resolve deal_id only when it points at a real deal row.
     deal_id_uuid = _existing_deal_id(body.deal_id, db)
 
-    user_id_uuid = None
+    user_id_uuid = current_user.id
     if body.user_id:
+        if not current_user.is_admin:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Cannot attribute clicks to another user",
+            )
         try:
             user_id_uuid = UUID(str(body.user_id))
         except (ValueError, TypeError):
-            user_id_uuid = None
-    if user_id_uuid is None:
-        user_id_uuid = current_user.id
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Invalid user_id",
+            )
 
     tracked = False
     if not is_bot_user_agent(request.headers.get("user-agent", "")):
@@ -187,6 +194,8 @@ async def track_click_public(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="URL must have a valid hostname",
         )
+
+    rate_limit_or_429("affiliate-click-public", request_ip(request))
 
     retailer = body.retailer or detect_retailer(url)
     asin = body.asin or ""

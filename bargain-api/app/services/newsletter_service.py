@@ -7,11 +7,12 @@ subscribers. Falls back to console logging when RESEND_API_KEY is unset.
 import logging
 from datetime import datetime, timedelta
 from decimal import Decimal
+from types import SimpleNamespace
 from typing import Optional
 
 from app.core.config import settings
 from app.db.session import SessionLocal
-from app.db.models import ArbitrageDeal, NewsletterSubscriber
+from app.db.models import ArbitrageDeal, NewsletterSubscriber, User
 
 logger = logging.getLogger(__name__)
 
@@ -163,6 +164,7 @@ def _render_deal_card(deal: ArbitrageDeal) -> str:
           </div>
           {profit_str}
           <a href="{url}" style="display:inline-block;margin-top:10px;background:#10b981;color:#fff;font-size:13px;font-weight:700;padding:10px 20px;border-radius:8px;text-decoration:none;">Shop Now</a>
+          <p style="margin:8px 0 0;font-size:11px;line-height:1.4;color:#71717a;">Affiliate link — BargainHuntrs may earn a commission at no extra cost to you.</p>
         </div>
       </div>
     </div>"""
@@ -224,7 +226,7 @@ def _render_digest_html(deals, subscriber: NewsletterSubscriber, is_weekly: bool
           <!-- Footer -->
           <div style="border-top:1px solid #27272a;padding:24px 0;text-align:center;">
             <p style="color:#71717a;font-size:12px;line-height:1.6;margin:0 0 8px;">
-              BargainHuntrs -- Arbitrage Intelligence Platform<br>
+              BargainHuntrs -- retail price tracking and deal research<br>
               You received this email because you subscribed to our deal digest.
             </p>
             <a href="{unsub_link}" style="color:#52525b;font-size:12px;text-decoration:underline;">Unsubscribe</a>
@@ -238,6 +240,40 @@ def _render_digest_html(deals, subscriber: NewsletterSubscriber, is_weekly: bool
 def _get_active_subscribers(db):
     """Return all active newsletter subscribers."""
     return db.query(NewsletterSubscriber).filter(NewsletterSubscriber.is_active == True).all()
+
+
+def _get_weekly_recipients(db):
+    """Return deduplicated weekly-digest recipients.
+
+    The weekly digest has two opt-in surfaces that historically diverged:
+    the public newsletter list and the account-level ``weekly_digest``
+    preference. The account preference was decorative because only the public
+    newsletter table was queried. Treat either surface as opt-in, dedupe by
+    email, and require account users to have verified control of the address
+    before sending automated email.
+    """
+    recipients: dict[str, str | None] = {}
+    for sub in _get_active_subscribers(db):
+        recipients[(sub.email or "").lower()] = sub.name
+
+    users = db.query(User).filter(
+        User.is_active == True,
+        User.weekly_digest == True,
+        User.email_verified == True,
+    ).all()
+    for user in users:
+        # Keep the eligibility rule in Python as well as SQL: this is an
+        # automated marketing/product email path and must fail closed if a
+        # caller/test double ever bypasses the query filters.
+        if not user.is_active or not user.weekly_digest or not user.email_verified:
+            continue
+        email = (user.email or "").lower()
+        if not email:
+            continue
+        if email not in recipients or not recipients[email]:
+            recipients[email] = user.first_name or user.display_name or None
+
+    return [SimpleNamespace(email=email, name=name) for email, name in recipients.items()]
 
 
 def send_daily_digest() -> int:
@@ -279,7 +315,7 @@ def send_weekly_digest() -> int:
             logger.info("No deals found for weekly digest -- skipping")
             return 0
 
-        subscribers = _get_active_subscribers(db)
+        subscribers = _get_weekly_recipients(db)
         if not subscribers:
             logger.info("No active subscribers for weekly digest")
             return 0
@@ -324,8 +360,8 @@ def send_newsletter_confirmation(email: str, name: Optional[str] = None, api_bas
           <h2 style="color:#fafafa;font-size:20px;margin:0 0 16px;">Hey {display_name},</h2>
           <p style="color:#d4d4d8;font-size:15px;line-height:1.6;margin:0 0 20px;">
             Someone (hopefully you) asked to get the BargainHuntrs deal digest at this
-            address. Click below to confirm -- top deals, pricing glitches, and clearance
-            finds delivered every morning.
+            address. Click below to confirm -- tracked deals, extreme markdowns, and clearance
+            finds in our email digests.
           </p>
           <div style="text-align:center;margin:28px 0;">
             <a href="{confirm_url}" style="display:inline-block;background:#10b981;color:#fff;font-size:15px;font-weight:700;padding:14px 36px;border-radius:10px;text-decoration:none;">Confirm Subscription</a>
@@ -366,17 +402,17 @@ def send_welcome_newsletter(email: str, name: Optional[str] = None) -> bool:
         <div style="padding:32px 24px;">
           <h2 style="color:#fafafa;font-size:20px;margin:0 0 16px;">Hey {display_name},</h2>
           <p style="color:#d4d4d8;font-size:15px;line-height:1.6;margin:0 0 20px;">
-            Welcome to the BargainHuntrs newsletter. Every morning you'll get the top 10 deals
-            from across 500+ retailers -- pricing glitches, clearance, and arbitrage opportunities
-            delivered straight to your inbox.
+            Welcome to the BargainHuntrs newsletter. Our digest emails highlight tracked deals
+            from major retail and affiliate deal feeds -- extreme markdowns, clearance, and resale
+            opportunities when comparison data is available.
           </p>
           <div style="background:#18181b;border:1px solid #27272a;border-radius:10px;padding:20px;margin:20px 0;">
             <p style="color:#a1a1aa;font-size:13px;margin:0 0 8px;text-transform:uppercase;letter-spacing:1px;font-weight:700;">What you get:</p>
             <ul style="color:#d4d4d8;font-size:14px;line-height:2;margin:0;padding-left:20px;">
-              <li>Daily digest of the top 10 deals</li>
-              <li>Weekly roundup of the 20 best deals</li>
-              <li>Early access to pricing glitches</li>
-              <li>Exclusive deals not on the public feed</li>
+              <li>Daily digest of tracked deals</li>
+              <li>Weekly roundup of notable discounts</li>
+              <li>Alerts when new deep discounts are detected</li>
+              <li>Reference-price context to verify before buying</li>
             </ul>
           </div>
           <div style="text-align:center;margin:28px 0;">
@@ -384,7 +420,7 @@ def send_welcome_newsletter(email: str, name: Optional[str] = None) -> bool:
           </div>
           <div style="border-top:1px solid #27272a;padding:20px 0;text-align:center;">
             <p style="color:#71717a;font-size:12px;margin:0;">
-              BargainHuntrs -- Arbitrage Intelligence Platform<br>
+              BargainHuntrs -- retail price tracking and deal research<br>
               <a href="{UNSUB_URL}?email={email}" style="color:#52525b;text-decoration:underline;">Unsubscribe</a>
             </p>
           </div>

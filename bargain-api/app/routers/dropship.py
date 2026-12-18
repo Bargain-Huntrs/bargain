@@ -516,17 +516,18 @@ def curated_feed(
 POOL_UNLOCK_WATCHERS = 25
 
 
-def _maybe_open_pool(db: Session, product: DropshipProduct, watchers: int) -> Optional[DropshipPool]:
-    """Vote-to-unlock: cross the watcher threshold → auto-open a pool.
-    MOQ scales with demonstrated demand; unit cost estimates the bulk
-    rate from single-unit wholesale (AI negotiation refines it later)."""
+def _maybe_queue_pool_review(db: Session, product: DropshipProduct, watchers: int) -> Optional[DropshipPool]:
+    """Vote-to-review: cross the watcher threshold → create a pool draft for
+    admin supplier/fulfillment review. Demand alone must not publish a
+    purchasable group buy, because MOQ, freight, title, tax, and delivery need
+    verification first."""
     if watchers < POOL_UNLOCK_WATCHERS:
         return None
     live = (
         db.query(DropshipPool)
         .filter(
             DropshipPool.product_id == product.id,
-            DropshipPool.status.in_(["open", "filled"]),
+            DropshipPool.status.in_(["draft", "pending_review", "open", "filled"]),
         )
         .first()
     )
@@ -540,12 +541,13 @@ def _maybe_open_pool(db: Session, product: DropshipProduct, watchers: int) -> Op
         target_price=product.suggested_price,
         min_price=round(float(product.suggested_price) * 0.9, 2),
         max_units_per_hunter=max(5, moq // 20),
+        status="pending_review",
         channel="amazon_fba",
         origin="us" if product.warehouse_state else "us",
         freight_mode="us_stock",
         delivery_days_max=max(product.shipping_days_max or 5, 5),
-        deal_notes=f"Unlocked by hunter demand — {watchers} watchers. "
-                   "Hunters buy and own their units; each resells on their own store.",
+        deal_notes=f"Demand threshold reached — {watchers} watchers. Pending admin "
+                   "supplier/fulfillment review before hunters can commit.",
         closes_at=datetime.utcnow() + timedelta(days=14),
     )
     db.add(pool)
@@ -559,8 +561,8 @@ def toggle_watch(
     db: Session = Depends(get_db),
 ):
     """Toggle a demand vote. Watch counts feed the AI signal that decides
-    which products graduate into pools — cross POOL_UNLOCK_WATCHERS and a
-    pool opens automatically. Free for all members."""
+    which products graduate into supplier/fulfillment review — crossing
+    POOL_UNLOCK_WATCHERS creates a pending-review pool, not a public one."""
     _ensure_tables(db)
     product = db.query(DropshipProduct).filter(DropshipProduct.id == product_id).first()
     if not product:
@@ -581,13 +583,13 @@ def toggle_watch(
         .filter(DropshipWatch.product_id == product_id)
         .scalar() or 0
     )
-    pool = _maybe_open_pool(db, product, count) if watching else None
+    pool = _maybe_queue_pool_review(db, product, count) if watching else None
     db.commit()
     return {
         "watching": watching,
         "watchers": count,
         "unlock_at": POOL_UNLOCK_WATCHERS,
-        "pool_opened": str(pool.id) if pool else None,
+        "pool_review_created": str(pool.id) if pool else None,
     }
 
 

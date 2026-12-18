@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status, Header
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, EmailStr
-from sqlalchemy import text
+from sqlalchemy import func, text
 from sqlalchemy.orm import Session
 from typing import List, Optional
 
@@ -256,19 +256,34 @@ async def confirm_subscription(token: str = Query(..., min_length=10), db: Sessi
 
 @router.post("/unsubscribe", response_model=dict)
 async def unsubscribe(body: UnsubscribeRequest, db: Session = Depends(get_db)):
-    """Remove an email from the newsletter list."""
+    """Remove an email from weekly deal-digest delivery.
+
+    The same digest audience is built from the public newsletter list and the
+    account-level ``weekly_digest`` preference. A recipient should not have to
+    discover which surface originally opted them in, so one unsubscribe action
+    disables both records for the address.
+    """
+    email = body.email.lower()
+    changed = False
+
     sub = db.query(NewsletterSubscriber).filter(
-        NewsletterSubscriber.email == body.email.lower()
+        NewsletterSubscriber.email == email
     ).first()
+    if sub and sub.is_active:
+        sub.is_active = False
+        sub.unsubscribed_at = datetime.utcnow()
+        changed = True
 
-    if not sub or not sub.is_active:
-        return {"status": "not_subscribed", "email": body.email.lower()}
+    user = db.query(User).filter(func.lower(User.email) == email).first()
+    if user and user.weekly_digest:
+        user.weekly_digest = False
+        changed = True
 
-    sub.is_active = False
-    sub.unsubscribed_at = datetime.utcnow()
+    if not changed:
+        return {"status": "not_subscribed", "email": email}
+
     db.commit()
-
-    return {"status": "unsubscribed", "email": body.email.lower()}
+    return {"status": "unsubscribed", "email": email}
 
 
 @router.get("/subscribers", response_model=List[SubscriberResponse])

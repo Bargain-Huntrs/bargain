@@ -38,6 +38,23 @@ _RATE_LIMITS: dict[str, tuple[int, int]] = {
     "newsletter-subscribe": (5, 3600),
     "waitlist-join": (5, 3600),
     "feedback-form": (5, 3600),
+    # Public click tracking is unauthenticated and writes one row per hit.
+    # Keep normal browsing frictionless while preventing raw analytics spam.
+    "affiliate-click-public": (60, 300),
+    # Community submissions/votes write rows and affect ranking/reputation.
+    "community-deal-submit": (5, 3600),
+    "thread-vote": (60, 3600),
+    # Crowd coupon votes/submissions affect public trust signals and queues.
+    "coupon-feedback": (30, 3600),
+    "coupon-submit": (10, 3600),
+    # Authenticated manual coupon refreshes fan out to third-party feeds and
+    # upsert global rows. They are useful occasionally but must not become a
+    # scrape-amplification vector.
+    "coupon-scrape": (10, 3600),
+    # Watchlist add/refresh trigger server-side retailer scrapes. Keep normal
+    # use frictionless but prevent authenticated scrape amplification.
+    "watchlist-add": (30, 3600),
+    "watchlist-refresh": (30, 3600),
 }
 
 

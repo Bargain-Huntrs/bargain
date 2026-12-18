@@ -63,6 +63,8 @@ class ScanScheduler:
         self._conversion_sync_task: Optional[asyncio.Task] = None
         self._alert_delivery_task: Optional[asyncio.Task] = None
         self._last_alert_delivery_at: Optional[datetime] = None
+        self._watchlist_scan_task: Optional[asyncio.Task] = None
+        self._last_watchlist_scan_at: Optional[datetime] = None
 
     @property
     def is_running(self) -> bool:
@@ -94,6 +96,7 @@ class ScanScheduler:
             "last_resale_reprice_at": self._last_resale_reprice_at.isoformat() if self._last_resale_reprice_at else None,
             "last_coupon_scrape_at": self._last_coupon_scrape_at.isoformat() if self._last_coupon_scrape_at else None,
             "last_alert_delivery_at": self._last_alert_delivery_at.isoformat() if self._last_alert_delivery_at else None,
+            "last_watchlist_scan_at": self._last_watchlist_scan_at.isoformat() if self._last_watchlist_scan_at else None,
         }
 
     def _get_post_times(self) -> list[time]:
@@ -161,6 +164,8 @@ class ScanScheduler:
         self._conversion_sync_task = asyncio.create_task(self._run_conversion_sync_loop())
         # Deliver delayed email alerts after FREE-tier delay / quiet hours
         self._alert_delivery_task = asyncio.create_task(self._run_alert_delivery_loop())
+        # Refresh watchlist prices and emit target-price alerts
+        self._watchlist_scan_task = asyncio.create_task(self._run_watchlist_scan_loop())
         # Start the X engagement automation loop (every 30 minutes) if enabled
         if getattr(settings, "ENGAGEMENT_ENABLED", False):
             self._engagement_task = asyncio.create_task(self._run_engagement_loop())
@@ -198,6 +203,8 @@ class ScanScheduler:
             self._conversion_sync_task.cancel()
         if self._alert_delivery_task and not self._alert_delivery_task.done():
             self._alert_delivery_task.cancel()
+        if self._watchlist_scan_task and not self._watchlist_scan_task.done():
+            self._watchlist_scan_task.cancel()
         self._next_scan_at = None
         logger.info("Scan scheduler stopped")
         return True
@@ -1127,6 +1134,33 @@ class ScanScheduler:
                 await asyncio.sleep(15 * 60)
             except asyncio.CancelledError:
                 logger.info("Delayed alert delivery loop cancelled")
+                break
+
+    async def _run_watchlist_scan_loop(self):
+        """Refresh due watchlist prices every hour in bounded batches."""
+        from app.services.watchlist_service import scan_due_watchlist_items
+
+        logger.info("Watchlist scan loop started (hourly, batches of 20)")
+        try:
+            await asyncio.sleep(75)
+        except asyncio.CancelledError:
+            return
+        while self._running:
+            await asyncio.sleep(0)
+            db = SessionLocal()
+            try:
+                stats = await scan_due_watchlist_items(db)
+                self._last_watchlist_scan_at = datetime.utcnow()
+                if stats.get("scanned"):
+                    logger.info(f"Watchlist scan: {stats}")
+            except Exception as e:
+                logger.error(f"Watchlist scan loop error: {e}", exc_info=True)
+            finally:
+                db.close()
+            try:
+                await asyncio.sleep(60 * 60)
+            except asyncio.CancelledError:
+                logger.info("Watchlist scan loop cancelled")
                 break
 
     async def _run_conversion_sync_loop(self):

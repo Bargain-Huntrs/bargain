@@ -198,6 +198,41 @@ def _build_email_html(alert: Alert) -> str:
     """
 
 
+def finish_alert_delivery(db: Session, user: User, alert: Alert) -> Alert:
+    """Apply channel preferences, quiet hours, and tier delay to a saved alert.
+
+    The alert row is the durable user-facing inbox record. Email preference
+    and verification state only control whether mail is attempted; they do
+    not erase the dashboard alert itself.
+    """
+    email_allowed = (
+        getattr(user, "email_deal_alerts", True) is not False
+        and bool(getattr(user, "email_verified", False))
+    )
+    if not email_allowed:
+        alert.status = "pending"
+        db.commit()
+        return alert
+
+    tier = _normalize_tier(getattr(user, "subscription_tier", None))
+    tier_config = TIER_LIMITS.get(tier, TIER_LIMITS["free"])
+    delay_hours = tier_config["delay_hours"]
+    in_quiet_hours = user_in_quiet_hours(user)
+
+    if delay_hours == 0 and not in_quiet_hours:
+        html = _build_email_html(alert)
+        sent = _send_email(user.email, alert.title, html)
+        if sent:
+            alert.status = "sent"
+            alert.sent_at = datetime.utcnow()
+        else:
+            alert.status = "logged"
+    else:
+        alert.status = "delayed"
+    db.commit()
+    return alert
+
+
 def create_alert_for_opportunity(
     db: Session,
     user: User,
@@ -215,16 +250,6 @@ def create_alert_for_opportunity(
     Returns:
         The created Alert record, or None if skipped (dedup/limit/delay).
     """
-    # Alert email consent/preferences are authoritative. Account creation is
-    # not proof that the mailbox owner wants automated deal mail, and toggling
-    # email alerts off must stop every message in this pipeline. Unverified
-    # addresses stay dashboard-only until ownership is confirmed.
-    if getattr(user, "email_deal_alerts", True) is False:
-        logger.info(f"Skipping alert for user {user.id} — email deal alerts disabled")
-        return None
-    if not getattr(user, "email_verified", False):
-        logger.info(f"Skipping alert email for user {user.id} — email address unverified")
-        return None
     deal_tier = getattr(opp, "deal_tier", "arbitrage")
     if deal_tier == "glitch" and getattr(user, "glitch_alerts", True) is False:
         logger.info(f"Skipping glitch alert for user {user.id} — extreme-drop alerts disabled")
@@ -258,43 +283,11 @@ def create_alert_for_opportunity(
             )
             return None
 
-    # Quiet hours: the alert still gets created (visible on the dashboard)
-    # but the email isn't sent while the user is in their quiet window.
-    in_quiet_hours = user_in_quiet_hours(user)
-
-    # Tier delay: FREE tier has 24hr delay (alert is created but email is deferred)
-    delay_hours = tier_config["delay_hours"]
-    should_send_email = delay_hours == 0 and not in_quiet_hours
-
-    # Build and save the alert
     alert = _build_alert_from_opportunity(user.id, opp)
     db.add(alert)
     db.commit()
     db.refresh(alert)
-
-    # Send email if no delay (or if we want to queue for later)
-    if should_send_email:
-        html = _build_email_html(alert)
-        sent = _send_email(user.email, alert.title, html)
-        if sent:
-            alert.status = "sent"
-            alert.sent_at = datetime.utcnow()
-            db.commit()
-            logger.info(f"Alert {alert.id} sent via email to {user.email}")
-        else:
-            # Email not sent (no API key or failure) — still keep the alert record
-            alert.status = "logged"
-            db.commit()
-            logger.info(f"Alert {alert.id} logged (email not sent)")
-    else:
-        # FREE tier 24hr delay, or the user is inside their quiet-hours
-        # window — the alert stays on the dashboard but no email goes out.
-        alert.status = "delayed"
-        db.commit()
-        reason = "quiet hours" if in_quiet_hours else "FREE tier 24hr delay"
-        logger.info(f"Alert {alert.id} created but deferred ({reason})")
-
-    return alert
+    return finish_alert_delivery(db, user, alert)
 
 
 def send_due_delayed_alerts(db: Session, batch_size: int = 50) -> dict:

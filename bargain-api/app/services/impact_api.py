@@ -113,6 +113,10 @@ def _is_non_english_title(title: str) -> bool:
     if not title:
         return False
     title_lower = title.lower()
+    # Network feeds prefix localized campaigns with explicit region tags,
+    # e.g. "(MX) Stylevana - Ofertas..." — those are not US/English deals.
+    if re.match(r"^\((?:mx|es|fr|de|it|br|pt|nl|eu|uk|ca|au)\)\s", title_lower):
+        return True
     # Strong keywords — even 1 match means non-English
     for kw in NON_ENGLISH_STRONG_KEYWORDS:
         if kw in title_lower:

@@ -45,3 +45,20 @@ def reference_price_for_deal(deal: Any) -> Any:
         or getattr(deal, "original_price", None)
         or getattr(deal, "sell_price", None)
     )
+
+
+
+def has_comp_backed_resale_math(deal: Any) -> bool:
+    """True only when profit/ROI fields came from sold-comp resale math.
+
+    Most deal rows are retail discounts: sell_price is the merchant reference
+    price and the internal spread is consumer savings, not resale profit. Only
+    eBay comp rows with fee/cost/profit/ROI fields support resale math.
+    """
+    return (
+        getattr(deal, "sell_platform", None) == "ebay"
+        and getattr(deal, "platform_fee", None) is not None
+        and getattr(deal, "total_costs", None) is not None
+        and getattr(deal, "net_profit", None) is not None
+        and getattr(deal, "roi", None) is not None
+    )

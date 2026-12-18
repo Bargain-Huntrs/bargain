@@ -111,6 +111,15 @@ class User(Base):
     referral_claims = relationship("ReferralClaim", foreign_keys="ReferralClaim.referrer_id", back_populates="referrer", cascade="all, delete-orphan")
 
     @property
+    def is_admin(self) -> bool:
+        """Role-derived admin flag used by legacy admin checks.
+
+        The canonical authorization field is users.role; do not add a
+        parallel mutable boolean or admin state can drift.
+        """
+        return (self.role or "").lower() == "admin"
+
+    @property
     def full_name(self) -> str:
         parts = [self.first_name, self.last_name]
         return " ".join(p for p in parts if p) or self.email

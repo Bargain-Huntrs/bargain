@@ -26,7 +26,7 @@ from app.core.config import settings
 from app.core.rate_limit import rate_limit_or_429, request_ip
 from app.routers.auth import get_current_user
 from app.services.affiliate_service import add_affiliate_tag, attach_click_subid, detect_retailer, is_bot_user_agent, remediate_aggregator_url
-from app.services.price_integrity import is_implausible_price_outlier, reference_price_for_deal
+from app.services.price_integrity import has_comp_backed_resale_math, is_implausible_price_outlier, reference_price_for_deal
 
 
 def _verify_cron_secret(x_cron_secret: Optional[str] = Header(None)):
@@ -114,6 +114,7 @@ class DealResponse(BaseModel):
     buy_url: Optional[str] = None
     buy_price: float
     sell_price: float
+    sell_platform: Optional[str] = None
     historical_avg: Optional[float] = None
     discrepancy: Optional[float] = None
     deal_tier: str
@@ -186,7 +187,7 @@ async def list_public_deals(
 
     # Bounded scan: dedup/language filters shrink the set, so fetch a
     # generous window instead of the whole table (was query.all() → 86s).
-    query = query.order_by(ArbitrageDeal.net_profit.desc())
+    query = query.order_by((func.coalesce(ArbitrageDeal.historical_avg, ArbitrageDeal.sell_price) - ArbitrageDeal.buy_price).desc())
     all_deals = query.limit(min(offset + limit * 6, 600)).all()
 
     filtered = [d for d in all_deals if d.historical_avg and d.buy_price]
@@ -1543,6 +1544,54 @@ async def cleanup_non_english_deals_public(
     }
 
 
+@router.post("/deals/cleanup-low-quality-affiliate/public", response_model=dict)
+async def cleanup_low_quality_affiliate_deals_public(
+    db: Session = Depends(get_db),
+    _: None = Depends(_verify_cron_secret),
+):
+    """Expire affiliate-network promo rows that are not product-level deals.
+
+    Rakuten/CJ/Awin promo links frequently describe merchant-wide coupons with
+    no product price. Rows ingested before the save-time gate have $0 prices
+    and no positive spread; they are coupon/promo data, not deal-feed items.
+    Non-English localized rows are expired as well.
+    Cron-secret gated — safe for GitHub Actions/manual maintenance.
+    """
+    from app.services.impact_api import _is_non_english_title
+
+    rows = db.query(ArbitrageDeal).filter(
+        ArbitrageDeal.status == "active",
+        ArbitrageDeal.deal_source == "affiliate",
+    ).all()
+
+    expired = 0
+    reasons = {"unpriced_or_no_spread": 0, "localized": 0}
+    for deal in rows:
+        unpriced = (
+            not deal.buy_price
+            or deal.buy_price <= 0
+            or not deal.sell_price
+            or deal.sell_price <= deal.buy_price
+        )
+        localized = _is_non_english_title(deal.title or "")
+        if unpriced or localized:
+            deal.status = "expired"
+            expired += 1
+            if unpriced:
+                reasons["unpriced_or_no_spread"] += 1
+            if localized:
+                reasons["localized"] += 1
+
+    if expired:
+        db.commit()
+
+    return {
+        "status": "success",
+        "expired": expired,
+        "reasons": reasons,
+    }
+
+
 @router.post("/deals/cleanup-duplicates/public", response_model=dict)
 async def cleanup_duplicate_deals_public(
     db: Session = Depends(get_db),
@@ -1880,7 +1929,8 @@ async def scan_for_deals(
 async def list_deals(
     tier: Optional[str] = Query(None, description="Filter by deal tier (glitch, clearance, arbitrage)"),
     niche: Optional[str] = Query(None, description="Filter by niche (electronics, tools_home_improvement, etc.)"),
-    min_profit: Optional[float] = Query(None, description="Minimum net profit"),
+    min_profit: Optional[float] = Query(None, description="Legacy minimum resale net profit"),
+    min_savings: Optional[float] = Query(None, description="Minimum tracked/reference savings"),
     retailer: Optional[str] = Query(None, description="Filter by retailer slug"),
     source: Optional[str] = Query(None, description="Filter by deal source: online, in_store, nearby"),
     limit: int = Query(50, le=200),
@@ -1896,6 +1946,8 @@ async def list_deals(
     query = db.query(ArbitrageDeal).filter(
         ArbitrageDeal.is_profitable == True,
         ArbitrageDeal.status == "active",
+        ArbitrageDeal.buy_price > 0,
+        ArbitrageDeal.sell_price > ArbitrageDeal.buy_price,
     )
     query = _exclude_implausible_price_outliers(query)
 
@@ -1906,7 +1958,17 @@ async def list_deals(
         query = query.filter(ArbitrageDeal.niche == niche)
 
     if min_profit is not None:
-        query = query.filter(ArbitrageDeal.net_profit >= Decimal(str(min_profit)))
+        # Legacy parameter: only rows with comp-backed resale math qualify.
+        query = query.filter(
+            ArbitrageDeal.net_profit >= Decimal(str(min_profit)),
+            ArbitrageDeal.sell_platform == "ebay",
+            ArbitrageDeal.platform_fee != None,
+            ArbitrageDeal.total_costs != None,
+        )
+
+    if min_savings is not None:
+        savings_expr = func.coalesce(ArbitrageDeal.historical_avg, ArbitrageDeal.sell_price) - ArbitrageDeal.buy_price
+        query = query.filter(savings_expr >= Decimal(str(min_savings)))
 
     if retailer:
         query = query.filter(ArbitrageDeal.retailer == retailer)
@@ -1930,7 +1992,7 @@ async def list_deals(
     if not _is_paid_tier(user_tier):
         query = _exclude_fresh_glitches(query)
 
-    query = query.order_by(ArbitrageDeal.net_profit.desc())
+    query = query.order_by((func.coalesce(ArbitrageDeal.historical_avg, ArbitrageDeal.sell_price) - ArbitrageDeal.buy_price).desc())
     deals = query.offset(offset).limit(limit).all()
 
     return [_deal_to_response(d, db) for d in deals]
@@ -1943,7 +2005,11 @@ async def get_deal(
     db: Session = Depends(get_db),
 ):
     """Get a specific deal by ID."""
-    deal = db.query(ArbitrageDeal).filter(ArbitrageDeal.id == deal_id).first()
+    deal = db.query(ArbitrageDeal).filter(
+        ArbitrageDeal.id == deal_id,
+        ArbitrageDeal.buy_price > 0,
+        ArbitrageDeal.sell_price > ArbitrageDeal.buy_price,
+    ).first()
     tier = (getattr(current_user, "subscription_tier", "free") or "free").lower()
     if (
         not deal
@@ -1987,22 +2053,6 @@ async def get_price_prediction(
         if s.price is not None
     ]
 
-    # If we have no snapshot history, synthesize a minimal history from the
-    # deal's own buy price / historical average so the predictor still works.
-    if len(price_history) < price_predictor.min_data_points:
-        synthetic = []
-        if deal.historical_avg and deal.buy_price:
-            avg = float(deal.historical_avg)
-            cur = float(deal.buy_price)
-            # Interpolate a few points between historical avg and current price
-            steps = price_predictor.min_data_points
-            for i in range(steps):
-                frac = i / (steps - 1)
-                synthetic.append({
-                    "timestamp": None,
-                    "price": round(avg + (cur - avg) * frac, 2),
-                })
-        price_history = synthetic
 
     current_price = float(deal.buy_price) if deal.buy_price else 0.0
     historical_avg = float(deal.historical_avg) if deal.historical_avg else 0.0
@@ -2177,6 +2227,12 @@ def _deal_to_response(deal: ArbitrageDeal, db: Session = None, best_coupon: Opti
     if best_coupon is None and db is not None:
         best_coupon = _find_best_coupon_for_deal(deal, db)
 
+    resale_math = has_comp_backed_resale_math(deal)
+    response_net_profit = float(deal.net_profit) if resale_math else None
+    response_roi = float(deal.roi) if resale_math else None
+    response_total_costs = float(deal.total_costs) if resale_math and deal.total_costs else None
+    response_platform_fee = float(deal.platform_fee) if resale_math and deal.platform_fee else None
+
     return DealResponse(
         id=str(deal.id),
         asin=deal.asin,
@@ -2185,15 +2241,16 @@ def _deal_to_response(deal: ArbitrageDeal, db: Session = None, best_coupon: Opti
         buy_url=deal.buy_url,
         buy_price=float(deal.buy_price),
         sell_price=float(deal.sell_price),
+        sell_platform=getattr(deal, "sell_platform", None),
         historical_avg=float(deal.historical_avg) if deal.historical_avg else None,
         discrepancy=float(deal.discrepancy) if deal.discrepancy else None,
         deal_tier=deal.deal_tier,
         retailer=getattr(deal, "retailer", None) or deal.buy_platform or "amazon",
         deal_source=getattr(deal, "deal_source", None) or "online",
-        net_profit=float(deal.net_profit) if deal.net_profit else None,
-        roi=float(deal.roi) if deal.roi else None,
-        total_costs=float(deal.total_costs) if deal.total_costs else None,
-        platform_fee=float(deal.platform_fee) if deal.platform_fee else None,
+        net_profit=response_net_profit,
+        roi=response_roi,
+        total_costs=response_total_costs,
+        platform_fee=response_platform_fee,
         bsr=deal.bsr,
         category=deal.category,
         niche=deal.niche,

@@ -13,8 +13,10 @@ from app.routers.community import (
     AURA_DEAL_APPROVED,
     AURA_UPVOTE_RECEIVED,
     AURA_VOTE_BONUS,
+    CommentCreateRequest,
     ModerateDealRequest,
     SubmitDealRequest,
+    ThreadCreateRequest,
     VoteRequest,
     moderate_deal,
     submit_deal,
@@ -133,3 +135,26 @@ def test_reapproval_does_not_duplicate_promotion_or_mint_aura(db_mock):
 
     asyncio.run(moderate_deal(deal.id, ModerateDealRequest(status="rejected", rejection_reason="bad link"), admin, db_mock))
     assert promoted.status == "archived"
+
+def test_public_thread_display_names_cannot_be_email_addresses():
+    with pytest.raises(ValidationError):
+        ThreadCreateRequest(
+            title="A real community deal",
+            body="Details",
+            author_name="shopper@example.com",
+            author_email="shopper@example.com",
+        )
+    with pytest.raises(ValidationError):
+        CommentCreateRequest(
+            body="Helpful comment",
+            author_name="shopper@example.com",
+        )
+
+    thread = ThreadCreateRequest(
+        title="A real community deal",
+        body="Details",
+        author_name="shopper",
+        author_email="shopper@example.com",
+    )
+    assert thread.author_name == "shopper"
+

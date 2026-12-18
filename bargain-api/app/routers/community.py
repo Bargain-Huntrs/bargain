@@ -915,6 +915,8 @@ class ThreadCreateRequest(BaseModel):
         v = v.strip()
         if len(v) > 120:
             raise ValueError("Display name must be at most 120 characters")
+        if "@" in v:
+            raise ValueError("Display name cannot contain @ or be an email address")
         return v or None
 
 
@@ -932,6 +934,19 @@ class CommentCreateRequest(BaseModel):
         if len(v) > 5000:
             raise ValueError("Comment too long")
         return v
+
+
+    @field_validator("author_name")
+    @classmethod
+    def comment_author_name_length(cls, v):
+        if v is None:
+            return v
+        v = v.strip()
+        if len(v) > 120:
+            raise ValueError("Display name must be at most 120 characters")
+        if "@" in v:
+            raise ValueError("Display name cannot contain @ or be an email address")
+        return v or None
 
 
 class ThreadVoteRequest(BaseModel):

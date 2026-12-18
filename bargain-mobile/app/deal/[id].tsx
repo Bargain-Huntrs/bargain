@@ -58,7 +58,9 @@ export default function DealDetail() {
     const lines = [
       deal.title,
       `${usd(deal.buy_price)}${off !== null ? ` (${off}% off)` : ''} at ${retailerLabel(deal.retailer)}`,
-      deal.buy_url ?? '',
+      // Share the canonical deal page, not the raw retailer URL: the page keeps
+      // the affiliate disclosure intact and the eventual click-out is tracked.
+      `https://www.bargainhuntrs.com/deals/${deal.id}`,
       'via BargainHuntrs',
     ]
       .filter(Boolean)

@@ -25,8 +25,13 @@ function ResetPasswordContent() {
       setError("Passwords don't match");
       return;
     }
-    if (password.length < 8) {
-      setError("Password must be at least 8 characters");
+    if (
+      password.length < 8 ||
+      !/[A-Z]/.test(password) ||
+      !/[a-z]/.test(password) ||
+      !/\d/.test(password)
+    ) {
+      setError("Password needs 8+ characters with upper, lower, and a number.");
       return;
     }
     setLoading(true);
@@ -82,6 +87,9 @@ function ResetPasswordContent() {
                 onChange={(e) => setPassword(e.target.value)}
                 className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-zinc-900 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50"
               />
+              <p className="mt-1.5 text-xs text-zinc-500 dark:text-zinc-600">
+                8+ characters with upper & lowercase letters and a number.
+              </p>
             </div>
             <div>
               <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">Confirm Password</label>

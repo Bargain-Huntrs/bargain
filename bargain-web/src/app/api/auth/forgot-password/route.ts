@@ -9,6 +9,15 @@ const API_URL = (
   process.env.API_INTERNAL_URL || "https://bargain-api.settleinpeace.com"
 ).replace(/\/+$/, "");
 
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 /**
  * Send a password-reset email directly via the Resend REST API.
  * fetch-based (no resend package) so it runs on Cloudflare Workers.
@@ -26,7 +35,7 @@ async function sendResetEmailDirectly(
   }
 
   const resetUrl = `https://bargainhuntrs.com/reset-password?token=${token}`;
-  const greeting = firstName ? `Hey ${firstName}` : "Hey there";
+  const greeting = firstName ? `Hey ${escapeHtml(firstName)}` : "Hey there";
   const html = `
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff;">
       <div style="background: #1f2937; padding: 24px; text-align: center; border-radius: 12px 12px 0 0;">

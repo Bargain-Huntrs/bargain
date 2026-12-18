@@ -100,6 +100,23 @@ BargainHuntrs"""
 
         assert send.call_args.args[3].startswith("Hi Ada,\n")
 
+    def test_transactional_email_brand_uses_fox_icon(self):
+        from app.services.email_service import _branded
+
+        html = _branded(body="<p>brand check</p>")
+        assert "https://bargainhuntrs.com/icons/icon-fox-192.png" in html
+        assert "logo-light-256.png" not in html
+
+    def test_verification_email_escapes_display_name_html(self):
+        from app.services.email_service import send_verification_email
+
+        with patch("app.services.email_service._send_email", return_value=True) as send:
+            assert send_verification_email("newuser@test.com", "token", '<img src=x onerror=alert(1)>') is True
+
+        html = send.call_args.args[2]
+        assert "&lt;img src=x onerror=alert(1)&gt;" in html
+        assert '<img src=x onerror=alert(1)>' not in html
+
     def test_full_auth_flow(self, client, db_mock):
         """Register, then login, then fetch profile with the JWT token."""
         # ── Step 1: Register ────────────────────────────────────────────

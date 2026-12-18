@@ -17,7 +17,7 @@ logger = logging.getLogger("uvicorn")
 _BRAND = {
     "name": "BargainHuntrs",
     "tagline": "Retail price tracking and deal research.",
-    "logo_url": "https://bargainhuntrs.com/logo-light-256.png",
+    "logo_url": "https://bargainhuntrs.com/icons/icon-fox-192.png",
     "site_url": "https://bargainhuntrs.com",
     "accent": "#2563eb",
     "header_bg": "#0f172a",
@@ -137,9 +137,13 @@ BargainHuntrs"""
     )
 
 
+def _escaped_display_name(first_name: Optional[str]) -> str:
+    return html_escape((first_name or "").strip()) or "there"
+
+
 def send_password_reset_email(email: str, reset_token: str, first_name: Optional[str] = None) -> bool:
     """Send a password reset email with a reset link."""
-    name = first_name or "there"
+    name = _escaped_display_name(first_name)
     reset_url = f"https://bargainhuntrs.com/reset-password?token={reset_token}"
     html = _branded(
         preheader="Reset your BargainHuntrs password.",
@@ -157,7 +161,7 @@ def send_password_reset_email(email: str, reset_token: str, first_name: Optional
 
 def send_verification_email(email: str, token: str, first_name: Optional[str] = None) -> bool:
     """Send an email-verification link (24h expiry)."""
-    name = first_name or "there"
+    name = _escaped_display_name(first_name)
     verify_url = f"{settings.FRONTEND_URL}/verify-email?token={token}"
     html = _branded(
         preheader="Confirm your email to activate your account.",
@@ -175,12 +179,14 @@ def send_verification_email(email: str, token: str, first_name: Optional[str] = 
 
 def send_deal_approved_email(email: str, deal_title: str, first_name: Optional[str] = None) -> bool:
     """Send an email when a user's submitted deal is approved."""
-    name = first_name or "there"
+    name = _escaped_display_name(first_name)
+    safe_title = html_escape(deal_title)
+    subject_title = " ".join(deal_title.split())[:80]
     html = _branded(
         preheader="Your submitted deal is live!",
         heading=f"Nice find, {name}!",
         body=f"""
-            <p>Your submitted deal <strong>&ldquo;{deal_title}&rdquo;</strong> has been approved
+            <p>Your submitted deal <strong>&ldquo;{safe_title}&rdquo;</strong> has been approved
             and is now live on BargainHuntrs. The community can now vote on it.</p>
             <div style="background:#ecfdf5;border-radius:8px;padding:16px;margin:20px 0;">
                 <p style="color:#059669;margin:0;font-weight:600;">+50 Aura Points awarded!</p>
@@ -190,7 +196,7 @@ def send_deal_approved_email(email: str, deal_title: str, first_name: Optional[s
         """,
         footer_note="You received this email because a deal you submitted was approved.",
     )
-    return _send_email(email, f"Your deal '{deal_title}' was approved!", html)
+    return _send_email(email, f"Your deal '{subject_title}' was approved!", html)
 
 
 def send_price_drop_alert_email(email: str, drops: list[dict], first_name: Optional[str] = None) -> bool:

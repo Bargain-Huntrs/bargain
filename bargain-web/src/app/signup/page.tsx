@@ -91,7 +91,7 @@ export default function SignupPage() {
                 Create your account
               </h1>
               <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-                Start finding arbitrage deals today
+                Start tracking retail discounts and price drops today
               </p>
             </div>
 
@@ -115,12 +115,11 @@ export default function SignupPage() {
                     htmlFor="firstName"
                     className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5"
                   >
-                    First name
+                    First name <span className="text-zinc-400 font-normal">(optional)</span>
                   </label>
                   <input
                     id="firstName"
                     type="text"
-                    required
                     autoComplete="given-name"
                     value={firstName}
                     onChange={(e) => setFirstName(e.target.value)}
@@ -132,12 +131,11 @@ export default function SignupPage() {
                     htmlFor="lastName"
                     className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5"
                   >
-                    Last name
+                    Last name <span className="text-zinc-400 font-normal">(optional)</span>
                   </label>
                   <input
                     id="lastName"
                     type="text"
-                    required
                     autoComplete="family-name"
                     value={lastName}
                     onChange={(e) => setLastName(e.target.value)}

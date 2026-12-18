@@ -53,8 +53,8 @@ REFRESH_TOKEN_EXPIRE_DAYS = 14  # 14 days (was 60)
 class RegisterRequest(BaseModel):
     email: EmailStr
     password: str
-    firstName: str
-    lastName: str
+    firstName: str | None = None
+    lastName: str | None = None
     phoneNumber: str | None = None
     phoneIdToken: str | None = None  # Firebase ID token proving phone ownership
     referralCode: str | None = None
@@ -62,9 +62,15 @@ class RegisterRequest(BaseModel):
     @field_validator("firstName", "lastName")
     @classmethod
     def validate_name(cls, v):
+        # Names are optional at signup (conversion friction) — collected
+        # progressively in settings. Empty string normalizes to None.
+        if v is None:
+            return v
         v = v.strip()
-        if not v or len(v) > 100:
-            raise ValueError("First and last name are required (max 100 chars)")
+        if not v:
+            return None
+        if len(v) > 100:
+            raise ValueError("Names must be at most 100 characters")
         return v
 
     @field_validator("phoneNumber")

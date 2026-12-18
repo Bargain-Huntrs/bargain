@@ -4,13 +4,13 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 
 export const metadata: Metadata = {
-  title: "Dropship Pools – Group Purchase Terms – BargainHuntrs",
+  title: "Dropship Pools – Draft Group Purchase Terms – BargainHuntrs",
   description:
-    "Terms for BargainHuntrs Dropship Pools — how group buys work, card authorization holds, all-or-nothing fills, inventory ownership, and resale risk.",
+    "Draft terms for BargainHuntrs Dropship Pools — group-buy purchasing is disabled pending supplier, fulfillment, tax, and legal review.",
   alternates: { canonical: "/dropship-terms" },
 };
 
-const LAST_UPDATED = "October 24, 2026";
+const LAST_UPDATED = "December 17, 2026";
 
 export default function DropshipTermsPage() {
   return (
@@ -20,11 +20,23 @@ export default function DropshipTermsPage() {
       <main className="flex-1 px-6 py-16">
         <div className="mx-auto max-w-3xl">
           <h1 className="text-3xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
-            Dropship Pools — Group Purchase Terms
+            Dropship Pools — Draft Group Purchase Terms
           </h1>
           <p className="mt-2 text-sm text-zinc-500 dark:text-zinc-500">
             Last updated: {LAST_UPDATED}
           </p>
+
+          <div className="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+            <p className="font-bold uppercase tracking-wide">Draft — not currently in effect</p>
+            <p className="mt-2">
+              Pool purchasing is disabled. BargainHuntrs does not currently accept inventory
+              commitments, collect card authorization holds, place supplier orders, or transfer
+              inventory title through Dropship Pools. This page is a preview of proposed terms
+              only and does not create any purchase right or obligation. Supplier procurement,
+              fulfillment, sales-tax, title, marketplace, and counsel review must be completed
+              before any pool can open for payment.
+            </p>
+          </div>
 
           <div className="mt-10 space-y-10 text-sm text-zinc-600 dark:text-zinc-400 leading-7">
 
@@ -209,7 +221,7 @@ export default function DropshipTermsPage() {
             <section>
               <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">9. Changes &amp; contact</h2>
               <p>
-                The current version of these terms is always posted at{" "}
+                The current draft of these proposed terms is always posted at{" "}
                 <Link href="/dropship-terms" className="font-medium text-zinc-900 dark:text-zinc-50 underline underline-offset-4">
                   bargainhuntrs.com/dropship-terms
                 </Link>

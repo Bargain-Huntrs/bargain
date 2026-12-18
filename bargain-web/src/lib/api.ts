@@ -266,6 +266,7 @@ export async function applyCouponToDeal(token: string, dealId: string, couponId:
     new_net_profit?: number;
     original_roi?: number;
     new_roi?: number;
+    resale_math_source?: "ebay_comp_backed" | "none";
   }>;
 }
 
@@ -1769,7 +1770,10 @@ export interface DropshipProduct {
   description: string | null;
   niche: string;
   supplier: string;
+  supplier_url?: string | null;
   warehouse_state: string | null;
+  is_demo?: boolean;
+  verification_status?: string;
   cost: number;
   suggested_price: number;
   est_margin_pct: number | null;
@@ -1786,7 +1790,7 @@ export interface DropshipProduct {
 
 export interface DropshipPool {
   id: string;
-  status: "open" | "filled" | "expired" | "settled";
+  status: "draft" | "pending_review" | "open" | "filled" | "expired" | "settled" | "rejected";
   product: DropshipProduct | null;
   moq_units: number;
   units_committed: number;
@@ -1808,6 +1812,9 @@ export interface DropshipPool {
   freight_mode: "us_stock" | "air" | "ocean";
   delivery_days_max: number;
   deal_notes: string | null;
+  is_demo?: boolean;
+  verification_status?: string;
+  purchases_enabled?: boolean;
   opens_at: string | null;
   closes_at: string | null;
   filled_at: string | null;
@@ -1911,6 +1918,7 @@ export async function getPoolPaymentMethod(token: string) {
   return fetchWithAuth("/api/v1/dropship/payment-method", token) as Promise<{
     has_card: boolean;
     payments_configured: boolean;
+    purchases_enabled?: boolean;
   }>;
 }
 
@@ -1931,6 +1939,8 @@ export interface DropshipPoolAiRead {
   score: number;
   narrative: string;
   ai: boolean;
+  is_demo?: boolean;
+  verification_status?: string;
   metrics: {
     margin_pct: number | null;
     fill_pct: number;

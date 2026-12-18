@@ -61,8 +61,9 @@ function SetupForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => v
   );
 }
 
-/** Modal: save a card for dropship-pool auth-holds. Nothing is charged at
- *  setup — the hold only captures if the pool fills. */
+/** Modal: save a card for dropship-pool auth-holds once pool purchasing is
+ *  enabled. Nothing is charged at setup — a hold only captures if a reviewed
+ *  pool fills. */
 export default function PoolPaymentSetup({
   token,
   onComplete,
@@ -98,7 +99,7 @@ export default function PoolPaymentSetup({
       <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl dark:bg-zinc-900">
         <div className="mb-1 flex items-start justify-between">
           <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-50">
-            Add a card for pool holds
+            Add a card for future pool holds
           </h2>
           <button
             onClick={onClose}

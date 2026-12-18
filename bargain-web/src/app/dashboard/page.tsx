@@ -83,7 +83,7 @@ const TABS: { key: TabKey; label: string; hint: string }[] = [
   { key: "bolo", label: "BOLO", hint: "Be on the lookout — we match new deals to these" },
   { key: "watchlist", label: "Watchlist", hint: "Price-tracking alerts" },
   { key: "alerts", label: "Alerts", hint: "Deal and watchlist notifications" },
-  { key: "dropship", label: "Dropship", hint: "Pool buys — commit units with other hunters at bulk rates" },
+  { key: "dropship", label: "Dropship", hint: "Deal-sheet review — purchasing disabled pending supplier/legal review" },
   { key: "tools", label: "Tools", hint: "Calculators and generators — no need to leave your HQ" },
 ];
 
@@ -1241,7 +1241,7 @@ export default function DashboardPage() {
                           <div className="mt-2 flex items-baseline justify-between text-xs text-zinc-500 dark:text-zinc-400">
                             <span>{p.units_committed}/{p.moq_units} units</span>
                             <span className="font-bold text-emerald-600 dark:text-emerald-400">
-                              {p.est_margin_pct}% margin
+                              {p.est_margin_pct}% est. margin{p.is_demo ? " · sample" : ""}
                             </span>
                           </div>
                           <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
@@ -1259,7 +1259,7 @@ export default function DashboardPage() {
                   ) : (
                     <div className="rounded-2xl border border-dashed border-zinc-300 p-10 text-center dark:border-zinc-700">
                       <p className="text-sm text-zinc-600 dark:text-zinc-400">
-                        No open pools right now — watch products in the catalog to vote the next one in.
+                        No purchasable pools are open. Supplier offers appear only after verification and legal review.
                       </p>
                     </div>
                   );
@@ -1275,7 +1275,7 @@ export default function DashboardPage() {
                         Open the Dropship board →
                       </p>
                       <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-                        Live pools, SI deal sheets, US-warehouse catalog — all in one place.
+                        Deal-sheet review, demand signals, and supplier verification status — all in one place.
                       </p>
                     </div>
                     <span className="text-2xl">📦</span>

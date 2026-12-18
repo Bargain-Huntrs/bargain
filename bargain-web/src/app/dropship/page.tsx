@@ -50,6 +50,7 @@ function PoolCard({
   committing,
   hasCard,
   onAddCard,
+  purchasesEnabled,
 }: {
   pool: DropshipPool;
   paid: boolean;
@@ -58,6 +59,7 @@ function PoolCard({
   committing: boolean;
   hasCard: boolean;
   onAddCard: () => void;
+  purchasesEnabled: boolean;
 }) {
   const [units, setUnits] = useState(1);
   const [confirming, setConfirming] = useState(false);
@@ -95,6 +97,13 @@ function PoolCard({
           {pool.status}
         </span>
       </div>
+
+      {pool.is_demo && (
+        <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
+          <span className="font-bold uppercase tracking-wide">Sample / unverified.</span>{" "}
+          Workflow illustration only — not a purchasable supplier offer.
+        </div>
+      )}
 
       {/* Progress */}
       <div className="mt-4">
@@ -150,7 +159,7 @@ function PoolCard({
             </button>
           )}
         </div>
-      ) : open ? (
+      ) : open && purchasesEnabled && !pool.is_demo ? (
         <div className="mt-4 flex items-center gap-2">
           <div className="flex items-center rounded-lg border border-zinc-300 dark:border-zinc-700">
             <button
@@ -227,6 +236,11 @@ function PoolCard({
           )}
         </div>
       ) : null}
+      {!committed && open && (!purchasesEnabled || pool.is_demo) && (
+        <div className="mt-4 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-center text-xs text-zinc-600 dark:border-zinc-800 dark:bg-zinc-800/50 dark:text-zinc-400">
+          Purchasing disabled{pool.is_demo ? " — sample deal sheets can never be purchased" : " pending supplier, fulfillment, tax, and legal review"}.
+        </div>
+      )}
       {/* AI read */}
       {paid && (
         <div className="mt-3">
@@ -285,11 +299,13 @@ function PoolCard({
       )}
       <p className="mt-2 text-center text-[10px] text-zinc-400 dark:text-zinc-500">
         {open
-          ? `Reserved now — charged only if the pool fills.${
-              pool.cash_timeline
-                ? ` Est. payout ~${pool.cash_timeline.payout_days_est}d after fill (inbound ${pool.cash_timeline.inbound_days}d + sales + ~${pool.cash_timeline.reserve_days}d marketplace reserve).`
-                : ""
-            }`
+          ? purchasesEnabled && !pool.is_demo
+            ? `Reserved now — charged only if the pool fills.${
+                pool.cash_timeline
+                  ? ` Est. payout ~${pool.cash_timeline.payout_days_est}d after fill (inbound ${pool.cash_timeline.inbound_days}d + sales + ~${pool.cash_timeline.reserve_days}d marketplace reserve).`
+                  : ""
+              }`
+            : "Deal-sheet review only — purchasing is disabled."
           : ""}
       </p>
     </div>
@@ -326,6 +342,12 @@ function ProductCard({
         <p className="mt-1.5 line-clamp-2 text-xs text-zinc-500 dark:text-zinc-400">
           {product.description}
         </p>
+      )}
+      {product.is_demo && (
+        <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
+          <span className="font-bold uppercase tracking-wide">Sample / unverified.</span>{" "}
+          Cost, stock, freight, price, and margin are illustrative — not an offer.
+        </div>
       )}
       <div className="mt-3 flex items-baseline gap-2 text-xs">
         <span className="font-bold text-zinc-900 dark:text-zinc-50">{money(product.cost)}</span>
@@ -383,6 +405,7 @@ export default function DropshipPage() {
   const [committing, setCommitting] = useState(false);
   const [busy, setBusy] = useState(true);
   const [hasCard, setHasCard] = useState(true);
+  const [purchasesEnabled, setPurchasesEnabled] = useState(false);
   const [paySetupOpen, setPaySetupOpen] = useState(false);
 
   const paid = isPaidTier(tier);
@@ -401,7 +424,10 @@ export default function DropshipPage() {
         getPoolPaymentMethod(idToken).catch(() => null),
       ]);
       setPools(poolRows);
-      if (pm) setHasCard(pm.has_card);
+      if (pm) {
+        setHasCard(pm.has_card);
+        setPurchasesEnabled(!!pm.purchases_enabled);
+      }
       if (curatedRes) setCurated({ ai: curatedRes.ai, niches: curatedRes.niches, items: curatedRes.items });
       setProducts(productRows);
       setNiches(nicheRows);
@@ -429,6 +455,10 @@ export default function DropshipPage() {
 
   async function handleCommit(pool: DropshipPool, units: number) {
     if (!idToken) return;
+    if (!purchasesEnabled || pool.is_demo) {
+      setError("Pool purchasing is disabled while supplier verification and legal review are completed.");
+      return;
+    }
     setCommitting(true);
     setError("");
     setNotice("");
@@ -518,15 +548,22 @@ export default function DropshipPage() {
             Group buying power, solo dropship economics.
           </h1>
           <p className="mt-2 max-w-2xl text-sm text-zinc-600 dark:text-zinc-400">
-            SI curates US-warehouse products and posts a deal sheet — bulk cost, target sell price,
-            estimated margin. Commit units with other hunters to hit the wholesale rate; your units
-            are yours, you resell them on your own store.
+            Review supplier deal-sheet structure and demand signals while procurement, fulfillment,
+            tax, and legal review are completed. Purchasing is disabled; no card hold or inventory
+            order can be placed from this marketplace today.
           </p>
+          {!purchasesEnabled && (
+            <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
+              <strong className="font-bold">Purchasing disabled pending review.</strong>{" "}
+              Any rows marked sample are illustrative only — supplier, stock, cost, freight,
+              resale price, and margin are not verified offers.
+            </div>
+          )}
           <div className="mt-4 grid gap-3 text-xs sm:grid-cols-3">
             {[
-              ["① Commit units", "Reserve your share of the bulk order — capped per hunter, locked once committed."],
-              ["② Pool fills", "All-or-nothing: the group rate locks when the MOQ is hit. Expired pools cost nothing."],
-              ["③ You resell", "Units are yours — flip them on your own store or marketplace at the target price."],
+              ["① Verify supplier", "Real inventory, MOQ, freight, title, tax, delivery, and seller eligibility come first."],
+              ["② Review demand", "Hunters can watch products to signal demand without paying or reserving inventory."],
+              ["③ Enable purchases later", "Only reviewed supplier offers can open for payment holds after legal approval."],
             ].map(([title, body]) => (
               <div key={title} className="rounded-xl bg-white/70 p-3 dark:bg-zinc-900/70">
                 <p className="font-bold text-zinc-900 dark:text-zinc-50">{title}</p>
@@ -540,7 +577,7 @@ export default function DropshipPage() {
         {channels.length > 0 && (
           <div className="mt-4 rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
             <p className="text-xs font-bold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
-              Where should your units sell next?
+              Which marketplace integration should ship first after review?
             </p>
             <div className="mt-3 grid gap-2 sm:grid-cols-3">
               {channels.map((c) => (
@@ -608,17 +645,17 @@ export default function DropshipPage() {
           <div className="flex items-baseline justify-between">
             <h2 className="text-lg font-black text-zinc-900 dark:text-zinc-50">Open pools</h2>
             <p className="text-xs text-zinc-500 dark:text-zinc-400">
-              {openPools.length} live · charged only on fill · resale not guaranteed
+              {openPools.length} open for review · purchasing disabled · resale not guaranteed
             </p>
           </div>
           {openPools.length === 0 ? (
             <div className="mt-3 rounded-2xl border border-dashed border-zinc-300 p-8 text-center text-sm text-zinc-500 dark:border-zinc-700 dark:text-zinc-400">
-              {busy ? "Loading pools…" : "No open pools right now — watch products below to vote the next one in."}
+              {busy ? "Loading pools…" : "No purchasable pools are open. Supplier offers will appear only after verification and legal review."}
             </div>
           ) : (
             <div className="mt-3 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
               {openPools.map((p) => (
-                <PoolCard key={p.id} pool={p} paid={paid} idToken={idToken} onCommit={handleCommit} committing={committing} hasCard={hasCard} onAddCard={() => setPaySetupOpen(true)} />
+                <PoolCard key={p.id} pool={p} paid={paid} idToken={idToken} onCommit={handleCommit} committing={committing} hasCard={hasCard} purchasesEnabled={purchasesEnabled || !!p.purchases_enabled} onAddCard={() => purchasesEnabled && setPaySetupOpen(true)} />
               ))}
             </div>
           )}
@@ -657,10 +694,10 @@ export default function DropshipPage() {
         <section className="mt-10">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-lg font-black text-zinc-900 dark:text-zinc-50">
-              US-warehouse catalog
+              Product deal-sheet catalog
             </h2>
             <p className="text-xs text-zinc-500 dark:text-zinc-400">
-              ★ Watch a product to vote it toward the next pool
+              ★ Watching is only a demand signal — it never reserves or purchases inventory
             </p>
           </div>
           <div className="mt-3 flex flex-wrap gap-1.5">
@@ -695,7 +732,7 @@ export default function DropshipPage() {
           </div>
           {!busy && products.length === 0 && (
             <p className="mt-4 text-center text-sm text-zinc-500 dark:text-zinc-400">
-              No products in this niche yet.
+              No verified supplier products are available yet.
             </p>
           )}
         </section>
@@ -707,7 +744,7 @@ export default function DropshipPage() {
           onComplete={() => {
             setPaySetupOpen(false);
             setHasCard(true);
-            setNotice("Card saved — pool holds will auto-charge only when a pool fills.");
+            setNotice("Card saved. Purchasing remains disabled until supplier and legal review are complete.");
           }}
           onClose={() => setPaySetupOpen(false)}
         />

@@ -72,9 +72,10 @@ export default function AppPrivacyPage() {
               </p>
               <p className="mt-3">
                 <strong className="text-zinc-800 dark:text-zinc-200">Payment information.</strong>{" "}
-                Subscriptions and card authorization holds (for example, Dropship pool commits) are
-                processed by Stripe. We receive payment status and the last four digits of your
-                card — we never see or store full card numbers.
+                Subscriptions are processed by Stripe. If Dropship pool purchasing is enabled in
+                the future, related card authorization holds would also be processed by Stripe.
+                We receive payment status and the last four digits of your card — we never see or
+                store full card numbers.
               </p>
             </section>
 

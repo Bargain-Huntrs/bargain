@@ -3,9 +3,9 @@ import type { Metadata } from "next";
 // Dropship pools board — the page redirects anonymous visitors to /login, so
 // it has no public content to index. Kept noindex; title helps browser UX.
 export const metadata: Metadata = {
-  title: "Dropship Pools — Group-Buy Inventory Deals",
+  title: "Dropship Pools — Supplier Deal-Sheet Review",
   description:
-    "Pool buying power with other hunters to meet supplier MOQs at group-negotiated rates — commit units, capture on fill.",
+    "Review group-buy deal-sheet structure and demand signals. Purchasing is disabled pending supplier, fulfillment, tax, and legal review.",
   robots: { index: false, follow: false },
 };
 

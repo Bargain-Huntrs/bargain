@@ -37,6 +37,7 @@ export interface AuthUser {
   nickname?: string | null;
   role?: string;
   subscriptionTier?: string;
+  subscribedNiches?: string[];
   phoneNumber?: string;
   emailVerified?: boolean;
   phoneVerified?: boolean;

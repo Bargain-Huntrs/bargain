@@ -36,9 +36,9 @@ const NAV_GROUPS: NavGroup[] = [
     label: "Dropship",
     href: "/dropship",
     children: [
-      { href: "/dropship", label: "Pool Board", desc: "Group-buy deals — commit units, hit bulk rates" },
-      { href: "/dropship", label: "US-Warehouse Catalog", desc: "SI-curated products, 2–7 day shipping" },
-      { href: "/dashboard", label: "My Pool Units", desc: "Your committed units — Hunter HQ" },
+      { href: "/dropship", label: "Pool Board", desc: "Deal-sheet review — purchasing disabled pending review" },
+      { href: "/dropship", label: "Product Catalog", desc: "Supplier verification status and demand signals" },
+      { href: "/dashboard", label: "My Pool Units", desc: "Any legacy pool reservations — Hunter HQ" },
     ],
   },
   {

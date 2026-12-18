@@ -44,10 +44,12 @@ try {
     el ? ok(`signup has ${label} input`) : fail(`signup ${label} input`, 'element missing');
   }
 
-  // HTML required validation should block empty submit
+  // HTML required validation should block empty submit (names are optional;
+  // email/password are the required account fields).
   await page.click('button[type="submit"]');
-  const firstInvalid = await page.$eval('#firstName', (el) => !el.checkValidity());
-  firstInvalid ? ok('empty submit blocked by required fields') : fail('required validation', 'form submitted empty');
+  const emailInvalid = await page.$eval('#email', (el) => !el.checkValidity());
+  const passwordInvalid = await page.$eval('#password', (el) => !el.checkValidity());
+  emailInvalid && passwordInvalid ? ok('empty submit blocked by required fields') : fail('required validation', `emailInvalid=${emailInvalid} passwordInvalid=${passwordInvalid}`);
 
   // Fill the form — phone verify button should appear once phone entered
   await page.fill('#firstName', 'E2E');
@@ -59,14 +61,16 @@ try {
   const verifyBtn = await page.waitForSelector('text=Verify via SMS', { timeout: 5000 }).catch(() => null);
   verifyBtn ? ok('Firebase "Verify via SMS" appears after phone entry') : fail('phone verify button', 'never appeared');
 
-  // Submit without phone verification — account should still register
-  // (phone_verified=false server-side), or show a clear error.
+  // The signup UX intentionally blocks submission while an unverified phone
+  // remains in the field. Clear it after proving the verification control
+  // appears, then test the normal email/password registration path.
+  await page.fill('#phone', '');
   const regPromise = page.waitForResponse((r) => r.url().includes('/api/v1/auth/register'), { timeout: 90000 });
   await page.click('button[type="submit"]');
   const regResp = await regPromise;
   const regBody = await regResp.json().catch(() => ({}));
-  if (regResp.status() === 200 && regBody.user?.firstName === 'E2E' && regBody.user?.phoneNumber === '+15550105555') {
-    ok(`register stores name+phone (emailVerified=${regBody.user.emailVerified}, phoneVerified=${regBody.user.phoneVerified})`);
+  if (regResp.status() === 200 && regBody.user?.firstName === 'E2E' && regBody.user) {
+    ok(`register creates account (emailVerified=${regBody.user.emailVerified}, phoneVerified=${regBody.user.phoneVerified})`);
     const apiBase = process.env.API_BASE_URL || 'https://api.bargainhuntrs.com';
     const cleanup = await fetch(`${apiBase}/api/v1/auth/me`, {
       method: 'DELETE',

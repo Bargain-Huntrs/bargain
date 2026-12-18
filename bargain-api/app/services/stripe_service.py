@@ -13,7 +13,7 @@ advertised differentiating features actually ship.
 from __future__ import annotations
 
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Optional
 from uuid import UUID
 
@@ -113,26 +113,72 @@ def create_checkout_session(user_id: UUID, plan_id: str, db: Session) -> dict[st
 
     customer_id = _resolve_stripe_customer(user, db)
 
+    # Stripe is authoritative for billing state. A local missed/misordered
+    # webhook must never let the same customer open a parallel paid
+    # subscription; duplicate active subscriptions cause double billing and
+    # make later webhook entitlement transitions ambiguous.
+    for stripe_status in ("active", "trialing", "past_due"):
+        existing = stripe.Subscription.list(customer=customer_id, status=stripe_status, limit=1)
+        if getattr(existing, "data", None) or (isinstance(existing, dict) and existing.get("data")):
+            raise ValueError(
+                "You already have a paid subscription in Stripe. Manage it from Billing instead of starting a second checkout."
+            )
+
+    # Reuse an already-open matching Checkout session instead of stacking
+    # payable sessions across repeat visits. This closes the non-concurrent
+    # duplicate path (user opens checkout, leaves it open, clicks upgrade
+    # again later) while the deterministic idempotency key below closes the
+    # double-click/concurrent-request path.
+    open_sessions = stripe.checkout.Session.list(customer=customer_id, status="open", limit=10)
+    open_data = getattr(open_sessions, "data", None)
+    if open_data is None and isinstance(open_sessions, dict):
+        open_data = open_sessions.get("data", [])
+    for candidate in open_data or []:
+        metadata = _stripe_value(candidate, "metadata", {}) or {}
+        if (
+            _stripe_value(candidate, "mode") == "subscription"
+            and metadata.get("user_id") == str(user_id)
+            and metadata.get("plan_id") == plan_id
+            and _stripe_value(candidate, "url")
+        ):
+            return {
+                "url": _stripe_value(candidate, "url"),
+                "session_id": _stripe_value(candidate, "id"),
+                "plan": plan_id,
+            }
+
     success_url = f"{settings.FRONTEND_URL}/billing/success?session_id={{CHECKOUT_SESSION_ID}}"
     cancel_url = f"{settings.FRONTEND_URL}/billing/cancel"
 
-    session = stripe.checkout.Session.create(
-        mode="subscription",
-        customer=customer_id,
-        line_items=[{"price": plan["stripe_price_id"], "quantity": 1}],
-        success_url=success_url,
-        cancel_url=cancel_url,
-        metadata={
+    checkout_kwargs = {
+        "mode": "subscription",
+        "customer": customer_id,
+        "line_items": [{"price": plan["stripe_price_id"], "quantity": 1}],
+        "success_url": success_url,
+        "cancel_url": cancel_url,
+        "metadata": {
             "user_id": str(user_id),
             "plan_id": plan_id,
         },
-        subscription_data={
+        "subscription_data": {
             "metadata": {
                 "user_id": str(user_id),
                 "plan_id": plan_id,
             }
         },
-    )
+    }
+
+    # Double-clicks and concurrent retries must not create two payable checkout
+    # sessions. A deterministic hourly key makes simultaneous identical creates
+    # collapse to one Stripe session; if that replayed session is expired, issue
+    # a genuinely new one rather than sending the user to a dead checkout URL.
+    hourly_key = f"checkout:{user_id}:{plan_id}:{datetime.now(timezone.utc):%Y%m%d%H}"
+    session = stripe.checkout.Session.create(**checkout_kwargs, idempotency_key=hourly_key)
+    session_status = getattr(session, "status", "open")
+    if session_status == "complete":
+        raise ValueError("That checkout was already completed. Refresh Billing to manage your subscription.")
+    if session_status != "open":
+        session = stripe.checkout.Session.create(**checkout_kwargs)
 
     return {"url": session.url, "session_id": session.id, "plan": plan_id}
 
@@ -150,6 +196,14 @@ def cancel_subscription(subscription_id: str) -> dict[str, Any]:
     }
 
 
+def _stripe_value(obj: Any, key: str, default: Any = None) -> Any:
+    """Read a field from either a StripeObject or a plain dict (tests/webhook payloads)."""
+    value = getattr(obj, key, None)
+    if value is None and isinstance(obj, dict):
+        value = obj.get(key, default)
+    return default if value is None else value
+
+
 def _sync_subscription_record(
     db: Session,
     user: User,
@@ -157,34 +211,40 @@ def _sync_subscription_record(
     plan_id: Optional[str] = None,
 ) -> Subscription:
     """Create or update the local Subscription record from a Stripe subscription."""
+    stripe_subscription_id = _stripe_value(stripe_subscription, "id")
     sub = (
         db.query(Subscription)
-        .filter(Subscription.stripe_subscription_id == stripe_subscription.id)
+        .filter(Subscription.stripe_subscription_id == stripe_subscription_id)
         .first()
     )
     if sub is None:
         sub = Subscription(
             user_id=user.id,
-            stripe_subscription_id=stripe_subscription.id,
+            stripe_subscription_id=stripe_subscription_id,
         )
         db.add(sub)
 
-    sub.status = stripe_subscription.status
+    sub.status = _stripe_value(stripe_subscription, "status")
     sub.tier = plan_id or user.subscription_tier
-    sub.cancel_at_period_end = getattr(stripe_subscription, "cancel_at_period_end", False)
-    current_period_end = getattr(stripe_subscription, "current_period_end", None)
+    sub.cancel_at_period_end = _stripe_value(stripe_subscription, "cancel_at_period_end", False)
+    current_period_end = _stripe_value(stripe_subscription, "current_period_end")
     if current_period_end:
         sub.current_period_end = datetime.utcfromtimestamp(current_period_end)
 
     # Update the user's subscription tier + subscription id. Stripe may keep
     # a subscription in past_due while dunning retries are still pending, so
     # treat that as a grace state; only hard-terminal statuses remove access.
-    status_value = getattr(stripe_subscription, "status", None) or (stripe_subscription.get("status") if isinstance(stripe_subscription, dict) else None)
+    status_value = _stripe_value(stripe_subscription, "status")
     if plan_id and status_value in ("active", "trialing", "past_due"):
         user.subscription_tier = plan_id
     elif status_value in ("canceled", "unpaid", "incomplete_expired"):
         user.subscription_tier = "free"
-    user.stripe_subscription_id = stripe_subscription.id
+    if status_value in ("active", "trialing", "past_due"):
+        user.stripe_subscription_id = stripe_subscription_id
+    elif status_value in ("canceled", "unpaid", "incomplete_expired"):
+        user.stripe_subscription_id = None
+    else:
+        user.stripe_subscription_id = stripe_subscription_id
 
     db.commit()
     db.refresh(sub)
@@ -242,18 +302,40 @@ def _handle_checkout_completed(db: Session, session: dict[str, Any]) -> None:
     # Async payment methods complete the session with payment_status='unpaid'
     # and settle later via checkout.session.async_payment_succeeded — do not
     # grant the tier before money is confirmed.
-    if session.get("payment_status") == "unpaid":
-        logger.info("Checkout session %s unpaid — awaiting async settlement", session.get("id"))
+    if session.get("payment_status") not in ("paid", "no_payment_required"):
+        logger.info(
+            "Checkout session %s not settled (payment_status=%s) — no entitlement change",
+            session.get("id"),
+            session.get("payment_status"),
+        )
         return
-    user_id = session.get("metadata", {}).get("user_id")
-    plan_id = session.get("metadata", {}).get("plan_id")
-    if not user_id:
+    if session.get("mode") != "subscription":
+        logger.info("Ignoring non-subscription checkout session %s", session.get("id"))
         return
-    user = db.query(User).filter(User.id == UUID(user_id)).first()
+
+    metadata = session.get("metadata") or {}
+    user_id = metadata.get("user_id")
+    plan_id = metadata.get("plan_id")
+    if not user_id or not plan_id:
+        return
+
+    # The webhook receives every event for the Stripe account, including any
+    # sessions created outside this app. Never let arbitrary metadata mint an
+    # unknown/disabled tier or crash the webhook into endless Stripe retries.
+    plan = SUBSCRIPTION_PLANS.get(plan_id)
+    if not plan or plan["price"] == 0 or not plan.get("checkout_enabled", True):
+        logger.warning("Ignoring checkout session %s with unsupported plan metadata %r", session.get("id"), plan_id)
+        return
+    try:
+        internal_user_id = UUID(str(user_id))
+    except (TypeError, ValueError):
+        logger.warning("Ignoring checkout session %s with invalid user metadata %r", session.get("id"), user_id)
+        return
+
+    user = db.query(User).filter(User.id == internal_user_id).first()
     if user is None:
         return
-    if plan_id:
-        user.subscription_tier = plan_id
+    user.subscription_tier = plan_id
     if session.get("customer"):
         user.stripe_customer_id = session["customer"]
     if session.get("subscription"):
@@ -268,14 +350,27 @@ def _handle_subscription_event(db: Session, sub: dict[str, Any], event_type: str
         logger.warning("No user found for Stripe customer %s", customer_id)
         return
 
-    plan_id = sub.get("metadata", {}).get("plan_id") or user.subscription_tier
     if event_type == "customer.subscription.deleted":
+        local_sub = (
+            db.query(Subscription)
+            .filter(Subscription.stripe_subscription_id == sub.get("id"))
+            .first()
+        )
+        if local_sub:
+            local_sub.status = "canceled"
+            local_sub.cancel_at_period_end = True
         user.subscription_tier = "free"
         user.stripe_subscription_id = None
         db.commit()
         return
 
-    _sync_subscription_record(db, user, sub, plan_id=plan_id)
+    # Stripe does not guarantee webhook ordering. A stale created/updated
+    # snapshot can otherwise resurrect entitlement after a deletion. Retrieve
+    # the current subscription object and sync that instead of trusting the
+    # event payload's point-in-time state.
+    latest = stripe.Subscription.retrieve(sub["id"])
+    plan_id = latest.get("metadata", {}).get("plan_id") or sub.get("metadata", {}).get("plan_id") or user.subscription_tier
+    _sync_subscription_record(db, user, latest, plan_id=plan_id)
 
 
 def _handle_invoice_payment_succeeded(db: Session, invoice: dict[str, Any]) -> None:

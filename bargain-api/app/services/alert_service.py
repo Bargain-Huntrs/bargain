@@ -48,7 +48,10 @@ TIER_LIMITS = {
     "agency": {"daily_limit": 100, "delay_hours": 0},
 }
 
-ALERT_DEDUP_WINDOW = timedelta(days=7)
+# 30 days: recurring promos (same ASIN cycling through deal cards) were
+# re-alerting on every >7d loop. Identical-price recurrences are now also
+# suppressed at insert in amazon_deals_scraper.save_deals_to_database.
+ALERT_DEDUP_WINDOW = timedelta(days=30)
 DELAYED_ALERT_MAX_AGE = timedelta(hours=36)
 
 # Valid alert types
@@ -289,7 +292,11 @@ def finish_alert_delivery(db: Session, user: User, alert: Alert) -> Alert:
     delay_hours = tier_config["delay_hours"]
     in_quiet_hours = user_in_quiet_hours(user)
 
-    if delay_hours == 0 and not in_quiet_hours:
+    # Ordinary arbitrage/clearance alerts are never one-email-per-deal, even
+    # for paid tiers. They mature into the 15-minute digest sweep. Only rare
+    # time-sensitive glitch/extreme-drop alerts use the immediate path.
+    batch_in_digest = alert.type in {"arbitrage", "clearance"}
+    if delay_hours == 0 and not in_quiet_hours and not batch_in_digest:
         html = _build_email_html(alert)
         sent = _send_email(user.email, alert.title, html)
         if sent:

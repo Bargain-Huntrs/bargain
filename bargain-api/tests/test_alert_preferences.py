@@ -295,3 +295,27 @@ def test_hunter_alerts_have_a_system_daily_cap(db_mock):
 
     assert create_alert_for_opportunity(db_mock, user, _opp()) is None
     assert not any(isinstance(obj, Alert) for obj in db_mock.added)
+
+
+def test_paid_arbitrage_alerts_are_digest_queued_not_immediate(db_mock):
+    from unittest.mock import patch
+
+    _configure_alert_query(db_mock)
+    with patch("app.services.alert_service._send_email", return_value=True) as send:
+        alert = create_alert_for_opportunity(db_mock, _user(subscription_tier="hunter"), _opp("arbitrage"))
+
+    assert alert is not None
+    assert alert.status == "delayed"
+    send.assert_not_called()
+
+
+def test_paid_glitch_alerts_remain_immediate(db_mock):
+    from unittest.mock import patch
+
+    _configure_alert_query(db_mock)
+    with patch("app.services.alert_service._send_email", return_value=True) as send:
+        alert = create_alert_for_opportunity(db_mock, _user(subscription_tier="hunter"), _opp("glitch"))
+
+    assert alert is not None
+    assert alert.status == "sent"
+    assert send.call_count == 1

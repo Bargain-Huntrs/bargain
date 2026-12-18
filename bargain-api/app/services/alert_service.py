@@ -53,6 +53,7 @@ TIER_LIMITS = {
 # suppressed at insert in amazon_deals_scraper.save_deals_to_database.
 ALERT_DEDUP_WINDOW = timedelta(days=30)
 DELAYED_ALERT_MAX_AGE = timedelta(hours=36)
+ROUTINE_DIGEST_MIN_INTERVAL = timedelta(hours=4)
 
 # Valid alert types
 VALID_ALERT_TYPES = {"arbitrage", "glitch", "clearance"}
@@ -72,6 +73,18 @@ def _count_alerts_today(db: Session, user_id) -> int:
         Alert.user_id == user_id,
         Alert.created_at >= cutoff,
     ).count()
+
+
+def _recent_routine_digest(db: Session, user_id, now: datetime) -> Optional[Alert]:
+    """Return a recently sent routine digest row if the user is in cooldown."""
+    cutoff = now - ROUTINE_DIGEST_MIN_INTERVAL
+    return db.query(Alert).filter(
+        Alert.user_id == user_id,
+        Alert.status == "sent",
+        Alert.sent_at != None,
+        Alert.sent_at >= cutoff,
+        Alert.type.in_(["arbitrage", "clearance"]),
+    ).first()
 
 
 def _recent_alert_for_asin(db: Session, user_id, asin: str) -> Optional[Alert]:
@@ -369,7 +382,7 @@ def create_alert_for_opportunity(
     return finish_alert_delivery(db, user, alert)
 
 
-def send_due_delayed_alerts(db: Session, batch_size: int = 50) -> dict:
+def send_due_delayed_alerts(db: Session, batch_size: int = 250) -> dict:
     """Deliver delayed alert emails whose deferral window has ended.
 
     FREE-tier alerts are deferred for 24 hours and quiet-hours alerts until
@@ -394,13 +407,14 @@ def send_due_delayed_alerts(db: Session, batch_size: int = 50) -> dict:
         .join(User, Alert.user_id == User.id)
         .filter(Alert.status == "delayed")
         .filter(Alert.created_at >= stale_cutoff)
-        .order_by(Alert.created_at.asc())
+        .order_by(Alert.user_id.asc(), Alert.created_at.asc())
         .limit(batch_size)
         .all()
     )
 
     sent = skipped = suppressed = failed = stale_skipped = emails_sent = 0
     deliverable: dict[object, dict] = {}
+    digest_cooldown: dict[object, bool] = {}
     for alert, user in rows:
         # Keep the runtime check as well as the query filter: tests and any
         # caller-supplied sessions must not be able to mail stale backlog rows.
@@ -426,6 +440,14 @@ def send_due_delayed_alerts(db: Session, batch_size: int = 50) -> dict:
         tier = _normalize_tier(getattr(user, "subscription_tier", None))
         delay_hours = TIER_LIMITS.get(tier, TIER_LIMITS["free"])["delay_hours"]
         if delay_hours and alert.created_at and alert.created_at > now - timedelta(hours=delay_hours):
+            skipped += 1
+            continue
+
+        if user.id not in digest_cooldown:
+            digest_cooldown[user.id] = _recent_routine_digest(db, user.id, now) is not None
+        if digest_cooldown[user.id]:
+            # Leave the rows delayed. They will ride the next digest window
+            # instead of becoming a second email minutes after the first.
             skipped += 1
             continue
 

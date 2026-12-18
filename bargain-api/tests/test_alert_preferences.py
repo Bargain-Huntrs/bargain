@@ -319,3 +319,40 @@ def test_paid_glitch_alerts_remain_immediate(db_mock):
     assert alert is not None
     assert alert.status == "sent"
     assert send.call_count == 1
+
+
+def test_recent_routine_digest_cooldown_delays_followup_email(db_mock):
+    from datetime import datetime, timedelta
+    from unittest.mock import patch
+    from app.services.alert_service import send_due_delayed_alerts
+
+    user = _user(subscription_tier="free")
+    due = Alert(
+        user_id=user.id,
+        type="arbitrage",
+        title="Next digest deal",
+        description="test",
+        status="delayed",
+        created_at=datetime.utcnow() - timedelta(hours=25),
+    )
+    due.id = uuid.uuid4()
+    recently_sent = Alert(
+        user_id=user.id,
+        type="arbitrage",
+        title="Already sent digest",
+        description="test",
+        status="sent",
+        created_at=datetime.utcnow() - timedelta(hours=30),
+        sent_at=datetime.utcnow() - timedelta(hours=1),
+    )
+    recently_sent.id = uuid.uuid4()
+    db_mock.all_return_for(Alert, [(due, user)])
+    db_mock.first_return_for(Alert, recently_sent)
+
+    with patch("app.services.alert_service._send_email", return_value=True) as send:
+        stats = send_due_delayed_alerts(db_mock)
+
+    assert stats["sent"] == 0
+    assert stats["skipped"] == 1
+    assert due.status == "delayed"
+    send.assert_not_called()

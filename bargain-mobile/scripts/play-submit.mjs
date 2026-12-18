@@ -99,18 +99,18 @@ if (process.env.SKIP_LISTING !== '1') {
 const listing = {
   language: 'en-US',
   title: 'BargainHuntrs',
-  shortDescription: 'Find it, flip it, profit — arbitrage deals from top retailers.',
-  fullDescription: `BargainHuntrs surfaces resale-worthy deals so you can buy low and flip for profit.
+  shortDescription: 'Track retail discounts, extreme drops, and resale comps.',
+  fullDescription: `BargainHuntrs helps you research retail discounts and resale opportunities.
 
-A live feed of arbitrage opportunities from major retailers, with the math done for you.
+A feed of tracked deals from major retail and affiliate sources, with reference-price context and resale math only where marketplace comparison data supports it.
 
-• Deals feed — fresh arbitrage finds with buy price, sell price, and margin
+• Deals feed — current prices, reference prices, and tracked discount estimates
+• Comp-backed resale rows — estimated eBay fees, profit, and ROI where sold-comparison data is available
 • Watchlist — save deals and refresh pricing on demand
-• Alerts — get notified when deals matching your niches drop
-• Profit math — ROI and margin calculated per deal
-• Aura points — earn for streaks, referrals, and community wins
+• Alerts — get notified when deals matching your niches are detected
+• Aura points — non-cash community recognition for contributions
 
-Free to join. Affiliate links fund the feed — you never pay a commission.`,
+Free to join. Affiliate links fund the feed — you never pay a commission. Prices can change; confirm the live merchant price, seller, shipping, and terms before buying.`,
 };
 const lres = await j(await fetch(`${API}/edits/${edit.id}/listings/en-US`, {
   method: 'PUT', headers: { ...H, 'content-type': 'application/json' },

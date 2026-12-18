@@ -1,6 +1,6 @@
 // Deal card — the feed row. Shows the same fields the site's deal cards do:
 // image, retailer + tier, buy price vs. typical price, % off, and the
-// estimated net profit from the scanner.
+// tracked savings, plus resale profit only for comp-backed arbitrage rows.
 
 import React from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -8,10 +8,15 @@ import { Ionicons } from '@expo/vector-icons';
 import type { Deal } from '../services/api';
 import { hapticTap } from '../services/haptics';
 import { pctOff, retailerLabel, usd } from '../lib/format';
+import { hasResaleCompMath } from '../lib/dealMath';
 import { colors } from '../theme/colors';
 
 export function DealCard({ deal, onPress }: { deal: Deal; onPress: () => void }) {
   const off = pctOff(deal.historical_avg, deal.buy_price);
+  const savings = deal.historical_avg && deal.historical_avg > deal.buy_price
+    ? deal.historical_avg - deal.buy_price
+    : 0;
+  const resaleMath = hasResaleCompMath(deal);
   return (
     <Pressable
       onPress={() => {
@@ -46,8 +51,10 @@ export function DealCard({ deal, onPress }: { deal: Deal; onPress: () => void })
           {deal.historical_avg ? (
             <Text style={styles.was}>{usd(deal.historical_avg)}</Text>
           ) : null}
-          {deal.net_profit != null && deal.net_profit > 0 ? (
+          {resaleMath && deal.net_profit != null && deal.net_profit > 0 ? (
             <Text style={styles.profit}>+{usd(deal.net_profit)}</Text>
+          ) : savings > 0 ? (
+            <Text style={styles.profit}>save {usd(savings)}</Text>
           ) : null}
         </View>
       </View>

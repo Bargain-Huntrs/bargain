@@ -21,6 +21,7 @@ import { hapticOk, hapticTap } from '../../services/haptics';
 import { useAuth } from '../../contexts/AuthContext';
 import { Btn, Chip, Screen } from '../../components/ui';
 import { ago, pctOff, retailerLabel, usd } from '../../lib/format';
+import { hasResaleCompMath } from '../../lib/dealMath';
 import { colors } from '../../theme/colors';
 
 export default function DealDetail() {
@@ -119,6 +120,7 @@ export default function DealDetail() {
   }
 
   const off = pctOff(deal.historical_avg, deal.buy_price);
+  const resaleMath = hasResaleCompMath(deal);
   const tier = (deal.deal_tier || '').replace(/_/g, ' ');
   const sourceLabel =
     deal.deal_source === 'in_store' ? 'In-store' : deal.deal_source === 'online' ? 'Online' : null;
@@ -164,14 +166,14 @@ export default function DealDetail() {
               <Text style={styles.price}>{usd(deal.buy_price)}</Text>
               {deal.historical_avg ? (
                 <Text style={styles.was}>
-                  typical {usd(deal.historical_avg)}
+                  reference {usd(deal.historical_avg)}
                   {off !== null ? `  ·  ${off}% off` : ''}
                 </Text>
               ) : null}
             </View>
-            {deal.net_profit != null && deal.net_profit > 0 && (
+            {resaleMath && deal.net_profit != null && deal.net_profit > 0 && (
               <View style={styles.profitBox}>
-                <Text style={styles.profitLabel}>Est. flip profit</Text>
+                <Text style={styles.profitLabel}>Est. resale profit</Text>
                 <Text style={styles.profitValue}>{usd(deal.net_profit)}</Text>
                 {deal.roi != null && (
                   <Text style={styles.profitSub}>{Math.round(deal.roi * 100)}% ROI</Text>
@@ -180,11 +182,11 @@ export default function DealDetail() {
             )}
           </View>
 
-          {/* flip math — same numbers the site's detail page shows */}
-          {(deal.sell_price != null || deal.platform_fee != null || deal.total_costs != null) && (
+          {/* resale math — same numbers the site's detail page shows */}
+          {resaleMath && (deal.sell_price != null || deal.platform_fee != null || deal.total_costs != null) && (
             <View style={styles.mathCard}>
               {deal.sell_price != null && (
-                <Row label="Resale value" value={usd(deal.sell_price)} />
+                <Row label="Est. resale value" value={usd(deal.sell_price)} />
               )}
               {deal.platform_fee != null && (
                 <Row label="Platform fees" value={`−${usd(deal.platform_fee)}`} />
@@ -198,6 +200,12 @@ export default function DealDetail() {
             </View>
           )}
 
+          {resaleMath ? (
+            <Text style={styles.estimateNote}>
+              Resale math is an estimate from recent marketplace comps and fees — not a guarantee.
+            </Text>
+          ) : null}
+
           {deal.best_coupon?.code && (
             <View style={styles.couponCard}>
               <Ionicons name="ticket-outline" size={18} color={colors.brandLight} />
@@ -205,8 +213,8 @@ export default function DealDetail() {
                 <Text style={styles.couponTitle}>Coupon {deal.best_coupon.code}</Text>
                 <Text style={styles.couponSub}>
                   {deal.best_coupon.savings
-                    ? `Saves about ${usd(deal.best_coupon.savings)} at checkout`
-                    : 'Auto-matched coupon for this deal'}
+                    ? `Estimated savings of ${usd(deal.best_coupon.savings)} if eligible`
+                    : 'Potentially relevant coupon — confirm eligibility at checkout'}
                 </Text>
               </View>
             </View>
@@ -306,6 +314,12 @@ const styles = StyleSheet.create({
   couponTitle: { color: colors.brandLight, fontSize: 14, fontWeight: '800' },
   couponSub: { color: colors.muted, fontSize: 12, marginTop: 2 },
   errText: { color: colors.danger, fontSize: 13, textAlign: 'center', marginTop: 14 },
+  estimateNote: {
+    color: colors.faint,
+    fontSize: 11,
+    lineHeight: 15,
+    marginTop: 8,
+  },
   disclosure: {
     color: colors.faint,
     fontSize: 11,

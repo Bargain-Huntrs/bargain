@@ -228,7 +228,7 @@ export default function Profile() {
   const confirmDelete = () => {
     Alert.alert(
       'Delete account?',
-      'This permanently deletes your BargainHuntrs account. Your sign-in, profile, watchlist, saved deals, alerts, and preferences are removed, any subscription is cancelled, and all notifications stop. This cannot be undone.',
+      'This permanently deletes your BargainHuntrs account. Your sign-in, profile, watchlist, saved deals, alerts, and preferences are removed, subscription cancellation is requested, and notifications stop. This cannot be undone.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -249,7 +249,7 @@ export default function Profile() {
       if (!t) throw new Error('Session expired — sign in again.');
       await deleteMe(t);
       await signOut();
-      Alert.alert('Account deleted', 'Your account and personal data have been removed.');
+      Alert.alert('Account deleted', 'Your account was anonymized and personal product data was removed.');
       router.replace('/login');
     } catch (e: any) {
       setDelErr(

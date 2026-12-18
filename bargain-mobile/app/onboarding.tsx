@@ -15,12 +15,12 @@ const SLIDES: { icon: keyof typeof Ionicons.glyphMap; title: string; body: strin
   {
     icon: 'flash-outline',
     title: 'Find it underpriced',
-    body: 'BargainHuntrs scans 500+ retailers around the clock — price drops, clearance, and glitches — and verifies every discount is real before it hits your feed. All deals are 20%+ off.',
+    body: 'BargainHuntrs checks retail and affiliate deal feeds on a recurring schedule for price drops, clearance, and extreme markdowns. Always confirm the live merchant price before buying.',
   },
   {
     icon: 'trending-up-outline',
-    title: 'See the profit spread',
-    body: 'Every deal shows the buy price, real resale value, platform fees, net profit and ROI — the math is done before you spend a dollar.',
+    title: 'Run the numbers',
+    body: 'Discount deals show the current price and tracked reference savings. For resale, use the calculator to estimate fees, profit, and ROI before you spend a dollar.',
   },
   {
     icon: 'bookmark-outline',

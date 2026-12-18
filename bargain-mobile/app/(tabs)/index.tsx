@@ -100,7 +100,7 @@ export default function Feed() {
     <View>
       <View style={styles.headerRow}>
         <Text style={styles.wordmark}>BargainHuntrs</Text>
-        <Text style={styles.headerSub}>Live deals — all 20%+ off</Text>
+        <Text style={styles.headerSub}>Live discount deals</Text>
       </View>
 
       <ScrollView
@@ -200,7 +200,7 @@ export default function Feed() {
         ListEmptyComponent={
           <Empty
             title="No deals in this slice right now"
-            sub="The scanner adds deals around the clock — pull to refresh, or widen the filters."
+            sub="The scanner adds deals on a recurring schedule — pull to refresh, or widen the filters."
           />
         }
         refreshControl={

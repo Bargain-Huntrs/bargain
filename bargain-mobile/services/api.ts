@@ -103,6 +103,7 @@ export interface Deal {
   buy_url: string | null;
   buy_price: number;
   sell_price: number;
+  sell_platform: string | null;
   historical_avg: number | null;
   discrepancy: number | null;
   deal_tier: string;
@@ -225,6 +226,34 @@ export async function refreshWatchlistItem(token: string, id: string): Promise<a
 
 export async function deleteWatchlistItem(token: string, id: string): Promise<void> {
   await api(`/api/v1/watchlist/${id}`, { method: 'DELETE', token });
+}
+
+// ---- alert inbox (authed) ---------------------------------------------------
+
+export interface UserAlert {
+  id: string;
+  type: string;
+  title: string;
+  description: string | null;
+  source_url: string | null;
+  potential_profit: number | null;
+  status: string;
+  is_read: boolean;
+  read_at: string | null;
+  sent_at: string | null;
+  created_at: string;
+}
+
+export async function listAlerts(token: string): Promise<UserAlert[]> {
+  return api<UserAlert[]>('/api/v1/alerts?limit=80', { method: 'GET', token });
+}
+
+export async function markAlertRead(token: string, id: string): Promise<UserAlert> {
+  return api<UserAlert>(`/api/v1/alerts/${id}/read`, { method: 'PATCH', token });
+}
+
+export async function deleteAlert(token: string, id: string): Promise<void> {
+  await api(`/api/v1/alerts/${id}`, { method: 'DELETE', token });
 }
 
 // ---- profile (authed) ------------------------------------------------------

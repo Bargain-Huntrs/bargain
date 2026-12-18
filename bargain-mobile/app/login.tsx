@@ -112,7 +112,7 @@ export default function Login() {
           <View style={styles.header}>
             <BrandMark size={64} />
             <Text style={styles.word}>BargainHuntrs</Text>
-            <Text style={styles.tag}>Find it. Flip it. Profit.</Text>
+            <Text style={styles.tag}>Track the deal. Verify the price.</Text>
           </View>
 
           <View style={styles.toggle}>

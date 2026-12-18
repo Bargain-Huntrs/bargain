@@ -4,6 +4,7 @@ Sends welcome, password reset, and deal approval emails.
 Falls back to console logging when RESEND_API_KEY is not set.
 """
 import logging
+from html import escape as html_escape
 from typing import Optional
 
 from app.core.config import settings
@@ -76,7 +77,15 @@ def _link_fallback(url: str) -> str:
     )
 
 
-def _send_email(to_email: str, subject: str, html_body: str) -> bool:
+def _plain_text_html(text: str) -> str:
+    """Minimal HTML companion for a plaintext-feeling transactional email."""
+    return (
+        '<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.55;'
+        f'color:#111827;white-space:pre-wrap">{html_escape(text)}</div>'
+    )
+
+
+def _send_email(to_email: str, subject: str, html_body: str, text_body: Optional[str] = None) -> bool:
     """Send an email via Resend. Returns True on success, False on failure."""
     if not settings.RESEND_API_KEY:
         logger.info(f"[EMAIL CONSOLE] To: {to_email} | Subject: {subject}")
@@ -92,6 +101,8 @@ def _send_email(to_email: str, subject: str, html_body: str) -> bool:
             "subject": subject,
             "html": html_body,
         }
+        if text_body is not None:
+            params["text"] = text_body
         response = resend.Emails.send(params)
         logger.info(f"Email sent to {to_email}: {response}")
         return True
@@ -101,31 +112,26 @@ def _send_email(to_email: str, subject: str, html_body: str) -> bool:
 
 
 def send_welcome_email(email: str, first_name: Optional[str] = None) -> bool:
-    """Send a welcome email to a newly registered user."""
-    name = first_name or "there"
-    html = _branded(
-        preheader="You're in — start finding hidden deals.",
-        heading=f"Welcome, {name}",
-        body=f"""
-            <p>You&apos;re in. BargainHuntrs checks major retail and affiliate deal feeds
-            on a recurring schedule for extreme markdowns, clearance deals, and resale
-            opportunities when marketplace comparison data is available.</p>
-            <div style="background:#f8fafc;border-radius:8px;padding:16px 20px;margin:20px 0;">
-                <p style="margin:0 0 8px;font-weight:600;color:#0f172a;">What you can do right now:</p>
-                <ul style="margin:0;padding-left:20px;line-height:1.8;">
-                    <li>Browse live deals on the deal feed</li>
-                    <li>Set up a watchlist for products you&apos;re tracking</li>
-                    <li>Submit deals you&apos;ve found and earn Aura points</li>
-                    <li>Get email alerts for new deals when they are enabled on your account</li>
-                </ul>
-            </div>
-            {_cta('https://bargainhuntrs.com/deals', 'Start Hunting Deals')}
-            <p style="font-size:14px;color:#64748b;">Want earlier extreme-drop access and priority deal alerts?
-            Upgrade to Hunter for additional alert features. Always confirm the live merchant price before buying; comparison and profit figures are estimates to verify, not guarantees.</p>
-        """,
-        footer_note="You received this email because you signed up at bargainhuntrs.com.",
+    """Send the canonical founder welcome email to a newly registered user."""
+    name = (first_name or "").strip() or "there"
+    text = f"""Hi {name},
+
+I'm Obdul, the founder of BargainHuntrs. Welcome aboard — you now have the deal
+feed, the arbitrage tools, all of it.
+
+One question: what are you hunting? Flips, retail arbitrage, a specific category?
+
+I ask because I'm reading every reply personally right now — and what you're
+hunting shapes what the feed prioritizes next.
+
+Obdul Reid
+BargainHuntrs"""
+    return _send_email(
+        email,
+        "Welcome to BargainHuntrs — one question",
+        _plain_text_html(text),
+        text,
     )
-    return _send_email(email, "Welcome to BargainHuntrs — Start finding deals today", html)
 
 
 def send_password_reset_email(email: str, reset_token: str, first_name: Optional[str] = None) -> bool:

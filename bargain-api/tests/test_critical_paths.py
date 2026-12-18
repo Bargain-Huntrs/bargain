@@ -66,6 +66,40 @@ class TestAuthFlow:
         assert data["accessToken"].count(".") == 2
         assert data["refreshToken"].count(".") == 2
 
+    def test_registration_welcome_email_canonical_copy(self):
+        """The registration welcome is the approved founder/plain-text copy."""
+        from app.services.email_service import send_welcome_email
+
+        with patch("app.services.email_service._send_email", return_value=True) as send:
+            assert send_welcome_email("newuser@test.com", None) is True
+
+        assert send.call_count == 1
+        _, subject, html, text = send.call_args.args
+        assert subject == "Welcome to BargainHuntrs — one question"
+        assert text == """Hi there,
+
+I'm Obdul, the founder of BargainHuntrs. Welcome aboard — you now have the deal
+feed, the arbitrage tools, all of it.
+
+One question: what are you hunting? Flips, retail arbitrage, a specific category?
+
+I ask because I'm reading every reply personally right now — and what you're
+hunting shapes what the feed prioritizes next.
+
+Obdul Reid
+BargainHuntrs"""
+        assert "white-space:pre-wrap" in html
+        assert "Start Hunting Deals" not in html
+        assert "Upgrade to Hunter" not in html
+
+    def test_registration_welcome_email_uses_first_name_when_present(self):
+        from app.services.email_service import send_welcome_email
+
+        with patch("app.services.email_service._send_email", return_value=True) as send:
+            assert send_welcome_email("newuser@test.com", "  Ada  ") is True
+
+        assert send.call_args.args[3].startswith("Hi Ada,\n")
+
     def test_full_auth_flow(self, client, db_mock):
         """Register, then login, then fetch profile with the JWT token."""
         # ── Step 1: Register ────────────────────────────────────────────

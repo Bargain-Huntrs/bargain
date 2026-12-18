@@ -17,6 +17,11 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1/contact", tags=["contact"])
 
+
+def _subject_line(value: str, limit: int = 120) -> str:
+    """Collapse user-controlled whitespace before it enters an email subject."""
+    return " ".join((value or "").split())[:limit] or "Message"
+
 CONTACT_INBOX = "hello@bargainhuntrs.com"
 
 TOPICS = ["general", "support", "partnership", "seller", "press", "other"]
@@ -126,7 +131,7 @@ async def submit_contact(body: ContactRequest, request: Request, db: Session = D
         <div style="background: #f4f4f5; border-radius: 8px; padding: 16px; white-space: pre-wrap;">{esc(body.message)}</div>
     </div>
     """
-    sent = _send_email(CONTACT_INBOX, f"[Contact] {body.topic}: {body.name}", html_body)
+    sent = _send_email(CONTACT_INBOX, f"[Contact] {body.topic}: {_subject_line(body.name)}", html_body)
     if not sent:
         logger.warning(f"Contact form email not delivered (no RESEND key or send failure) — from {body.email}, topic {body.topic}")
     if not sent and not persisted:
@@ -246,7 +251,7 @@ async def submit_feedback(body: FeedbackRequest, request: Request, db: Session =
         <div style="background: #f4f4f5; border-radius: 8px; padding: 16px; white-space: pre-wrap;">{esc(body.message)}</div>
     </div>
     """
-    subject = f"[Bargain Feedback] {body.message[:40]}"
+    subject = f"[Bargain Feedback] {_subject_line(body.message, 40)}"
     sent = _send_email(FEEDBACK_INBOX, subject, html_body)
     if not sent:
         logger.warning(f"Feedback email not delivered (no RESEND key or send failure) — message: {body.message[:80]}")

@@ -172,6 +172,9 @@ def _build_alert_from_opportunity(
 
 def _send_email(to_email: str, subject: str, html_body: str) -> bool:
     """Send an email via Resend. Returns True on success, False on failure."""
+    # Feed-derived titles can contain CRLF/whitespace. Subjects are headers,
+    # not HTML, so collapse them to one bounded line before handing to Resend.
+    subject = " ".join((subject or "").split())[:160] or "BargainHuntrs deal alert"
     if not settings.RESEND_API_KEY:
         logger.info(f"[EMAIL CONSOLE] To: {to_email} | Subject: {subject}")
         logger.info(f"[EMAIL CONSOLE] Body: {html_body[:200]}")

@@ -13,7 +13,7 @@ import json
 import logging
 import os
 import re
-from urllib.parse import quote, urlparse
+from urllib.parse import parse_qsl, urlencode, urlparse, urlsplit, urlunsplit
 
 logger = logging.getLogger(__name__)
 
@@ -265,9 +265,14 @@ def create_impact_deeplink(tracking_link: str, destination_url: str) -> str:
     if not tracking_link or not destination_url:
         return destination_url
 
-    # If the tracking link already has query params, use & instead of ?
-    separator = "&" if "?" in tracking_link else "?"
-    return f"{tracking_link}{separator}u={quote(destination_url, safe='')}"
+    parts = urlsplit(tracking_link)
+    params = [
+        (key, value)
+        for key, value in parse_qsl(parts.query, keep_blank_values=True)
+        if key.lower() != "u"
+    ]
+    params.append(("u", destination_url))
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(params), parts.fragment))
 
 
 def _tracking_link_domains() -> set[str]:

@@ -23,23 +23,26 @@ class WatchlistCreate(BaseModel):
     target_price: float | None = None
 
 
+def _watchlist_response(item: WatchlistItem) -> dict:
+    """One response shape for list/create/refresh — mobile expects the same
+    fields no matter which endpoint mutated the row."""
+    return {
+        "id": str(item.id),
+        "item_name": item.item_name,
+        "target_price": float(item.target_price) if item.target_price else None,
+        "current_price": float(item.current_price) if item.current_price else None,
+        "retailers": item.retailers or [],
+        "created_at": item.created_at.isoformat() if item.created_at else None,
+    }
+
+
 @router.get("", response_model=List[dict])
 async def list_watchlist(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     items = db.query(WatchlistItem).filter(WatchlistItem.user_id == current_user.id).all()
-    return [
-        {
-            "id": str(item.id),
-            "item_name": item.item_name,
-            "target_price": float(item.target_price) if item.target_price else None,
-            "current_price": float(item.current_price) if item.current_price else None,
-            "retailers": item.retailers or [],
-            "created_at": item.created_at.isoformat() if item.created_at else None,
-        }
-        for item in items
-    ]
+    return [_watchlist_response(item) for item in items]
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
@@ -77,12 +80,7 @@ async def add_watchlist_item(
 
     price, _ = await refresh_watchlist_item_price(db, item, user=current_user, url=retailer_url)
 
-    return {
-        "id": str(item.id),
-        "item_name": item.item_name,
-        "target_price": float(item.target_price) if item.target_price else None,
-        "current_price": float(item.current_price) if item.current_price else None,
-    }
+    return _watchlist_response(item)
 
 
 @router.post("/{item_id}/refresh")
@@ -108,12 +106,7 @@ async def refresh_watchlist_item(
     url = await validate_public_retailer_url(retailers[0].get("url") or "")
     price, _ = await refresh_watchlist_item_price(db, item, user=current_user, url=url)
 
-    return {
-        "id": str(item.id),
-        "item_name": item.item_name,
-        "current_price": float(item.current_price) if item.current_price else None,
-        "target_price": float(item.target_price) if item.target_price else None,
-    }
+    return _watchlist_response(item)
 
 
 @router.delete("/{item_id}", status_code=status.HTTP_204_NO_CONTENT)

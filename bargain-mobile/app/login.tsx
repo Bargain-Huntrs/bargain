@@ -12,6 +12,7 @@ import React, { useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
+  Linking,
   Platform,
   Pressable,
   ScrollView,
@@ -180,8 +181,15 @@ export default function Login() {
           </Pressable>
 
           <Text style={styles.legal}>
-            By continuing you agree to the BargainHuntrs terms. Deal links are
-            affiliate links — BargainHuntrs may earn a commission at no cost to you.
+            By continuing you agree to the BargainHuntrs{' '}
+            <Text style={styles.legalLink} onPress={() => Linking.openURL('https://bargainhuntrs.com/terms').catch(() => {})}>
+              Terms
+            </Text>{' '}
+            and{' '}
+            <Text style={styles.legalLink} onPress={() => Linking.openURL('https://bargainhuntrs.com/privacy-app').catch(() => {})}>
+              Privacy Policy
+            </Text>
+            . Deal links are affiliate links — BargainHuntrs may earn a commission at no cost to you.
           </Text>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -218,4 +226,5 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: 28,
   },
+  legalLink: { color: colors.brandLight, fontWeight: '700' },
 });

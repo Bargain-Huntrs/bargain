@@ -102,10 +102,12 @@ export default function Saved() {
       setAddErr('Target price must be a number like 199.99');
       return;
     }
-    // iOS v1 is deliberately free-tier-only: no paid digital tier is sold,
-    // linked, or unlocked in this binary. Cap locally as well as server-side
-    // so a paid web account never exposes an externally purchased upgrade here.
-    if (rows.length >= 10) {
+    // iOS is deliberately free-tier-only: no paid digital tier is sold,
+    // linked, or unlocked in that binary. Cap locally there as well as
+    // server-side so an externally purchased upgrade is never exposed. Android
+    // must not inherit the iOS cap — paid web users are allowed past 10 there,
+    // and the server remains the source of truth for plan enforcement.
+    if (Platform.OS === 'ios' && rows.length >= 10) {
       setAddErr('This app tracks up to 10 items. Remove one before adding another.');
       return;
     }
@@ -302,7 +304,7 @@ export default function Saved() {
         ListEmptyComponent={
           <Empty
             title="Nothing tracked yet"
-            sub="Paste a retailer link above — BargainHuntrs scrapes the live price and compares it to your target. Track up to 10 items in this app."
+            sub={`Paste a retailer link above — BargainHuntrs scrapes the live price and compares it to your target.${Platform.OS === 'ios' ? ' Track up to 10 items in this app.' : ''}`}
           />
         }
         refreshControl={

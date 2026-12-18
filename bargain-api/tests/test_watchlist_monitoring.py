@@ -6,6 +6,7 @@ from decimal import Decimal
 from unittest.mock import AsyncMock, patch
 
 from app.db.models import Alert, PriceSnapshot, User, WatchlistItem
+from app.routers.auth import create_access_token
 from app.services.watchlist_service import (
     refresh_watchlist_item_price,
     retailer_label_from_url,
@@ -125,3 +126,49 @@ def test_watchlist_due_uses_metadata_checked_at():
 def test_retailer_label_is_hostname_and_bounded():
     long_url = "https://www.example.com/" + "x" * 300
     assert retailer_label_from_url(long_url) == "example.com"
+
+
+def test_watchlist_create_response_matches_list_shape(client, db_mock):
+    """Mobile reloads after create, but API clients must not see a narrower
+    create shape than list/refresh for the same resource."""
+    user = _user()
+    db_mock.first_return = user
+    token = create_access_token(str(user.id))
+    url = "https://www.example.com/products/watchlist-response-shape"
+
+    with patch("app.routers.watchlist.validate_public_retailer_url", new=AsyncMock(return_value=url)):
+        with patch("app.routers.watchlist.refresh_watchlist_item_price", new=AsyncMock(return_value=(Decimal("19.99"), None))):
+            resp = client.post(
+                "/api/v1/watchlist",
+                headers={"Authorization": f"Bearer {token}"},
+                json={"item_name": "Shape test", "retailer_url": url, "target_price": 20.0},
+            )
+
+    assert resp.status_code == 201, resp.text
+    data = resp.json()
+    assert data["item_name"] == "Shape test"
+    assert "retailers" in data
+    assert data["retailers"][0]["url"] == url
+    assert "created_at" in data
+
+
+def test_watchlist_refresh_response_matches_list_shape(client, db_mock):
+    user = _user()
+    item = _item(user)
+    db_mock.first_return = user
+    db_mock.first_return_for(WatchlistItem, item)
+    token = create_access_token(str(user.id))
+    url = item.retailers[0]["url"]
+
+    with patch("app.routers.watchlist.validate_public_retailer_url", new=AsyncMock(return_value=url)):
+        with patch("app.routers.watchlist.refresh_watchlist_item_price", new=AsyncMock(return_value=(Decimal("19.99"), None))):
+            resp = client.post(
+                f"/api/v1/watchlist/{item.id}/refresh",
+                headers={"Authorization": f"Bearer {token}"},
+            )
+
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    assert data["id"] == str(item.id)
+    assert "retailers" in data
+    assert "created_at" in data

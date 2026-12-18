@@ -37,7 +37,7 @@ def upgrade():
         sa.Column("id", UUID(as_uuid=True), primary_key=True),
         sa.Column("user_id", UUID(as_uuid=True), sa.ForeignKey("users.id"), nullable=False),
         sa.Column("deal_id", UUID(as_uuid=True), sa.ForeignKey("arbitrage_deals.id"), nullable=False),
-        sa.Column("watch_id", UUID(as_uuid=True), sa.ForeignKey("deal_watches.id"), nullable=True),
+        sa.Column("watch_id", UUID(as_uuid=True), sa.ForeignKey("deal_watches.id", ondelete="SET NULL"), nullable=True),
         sa.Column("old_price", sa.Numeric(10, 2), nullable=False),
         sa.Column("new_price", sa.Numeric(10, 2), nullable=False),
         sa.Column("status", sa.String(20), server_default="pending"),

@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.core.rate_limit import rate_limit_or_429
 from app.db.session import get_db
-from app.db.models import ArbitrageDeal, DealWatch, User
+from app.db.models import ArbitrageDeal, DealWatch, PriceDropNotification, User
 from app.routers.auth import get_current_user
 
 logger = logging.getLogger(__name__)
@@ -141,6 +141,11 @@ async def unwatch_deal(
         .first()
     )
     if watch is not None:
+        # Notifications keep their historical watch link as a nullable
+        # reference — clear it so the unwatch can never FK-block.
+        db.query(PriceDropNotification).filter(
+            PriceDropNotification.watch_id == watch.id
+        ).update({PriceDropNotification.watch_id: None}, synchronize_session=False)
         db.delete(watch)
         db.commit()
     return None

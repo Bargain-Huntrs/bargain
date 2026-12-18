@@ -379,7 +379,7 @@ class PriceDropNotification(Base):
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False, index=True)
     deal_id = Column(UUID(as_uuid=True), ForeignKey("arbitrage_deals.id"), nullable=False, index=True)
-    watch_id = Column(UUID(as_uuid=True), ForeignKey("deal_watches.id"), nullable=True)
+    watch_id = Column(UUID(as_uuid=True), ForeignKey("deal_watches.id", ondelete="SET NULL"), nullable=True)
     old_price = Column(Numeric(10, 2), nullable=False)
     new_price = Column(Numeric(10, 2), nullable=False)
     status = Column(String(20), default="pending", index=True)  # pending|sent|failed

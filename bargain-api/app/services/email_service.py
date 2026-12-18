@@ -9,7 +9,10 @@ from typing import Optional
 
 from app.core.config import settings
 
-logger = logging.getLogger(__name__)
+# uvicorn's logger is the one pm2 captures with useful formatting; the plain
+# module logger is silent under the production uvicorn invocation, which makes
+# transactional-send verification impossible exactly when it matters.
+logger = logging.getLogger("uvicorn")
 
 _BRAND = {
     "name": "BargainHuntrs",

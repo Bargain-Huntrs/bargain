@@ -1259,6 +1259,24 @@ async def scrape_impact_deals_public(
                     if recently_posted_url:
                         continue
 
+                # Recurring-promo suppression — same rule as
+                # amazon_deals_scraper.save_deals_to_database: identical-price
+                # recurrence of any prior row is not a new deal; dead-reported
+                # ASINs stay dead.
+                prior = (
+                    db.query(ArbitrageDeal)
+                    .filter(ArbitrageDeal.asin == deal_id)
+                    .order_by(ArbitrageDeal.detected_at.desc())
+                    .first()
+                )
+                if prior is not None:
+                    same_prices = (
+                        prior.buy_price == buy
+                        and prior.sell_price == (orig if orig else buy)
+                    )
+                    if same_prices or (prior.dead_report_count or 0) > 0:
+                        continue
+
                 new_deal = ArbitrageDeal(
                     asin=deal_id,
                     title=deal.get("title", "")[:500],

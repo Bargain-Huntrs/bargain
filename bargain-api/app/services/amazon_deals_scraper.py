@@ -652,6 +652,28 @@ def save_deals_to_database(deals: list[AmazonDeal], db_session) -> int:
                 )
                 .first()
             )
+            if existing is None:
+                # Recurring-promo suppression: Amazon deal cards cycle in and
+                # out (same ASIN, same prices weeks later). A prior row in ANY
+                # status with identical prices means nothing new happened —
+                # skip instead of creating a duplicate row that re-alerts.
+                prior = (
+                    db_session.query(ArbitrageDeal)
+                    .filter(ArbitrageDeal.asin == deal.asin)
+                    .order_by(ArbitrageDeal.detected_at.desc())
+                    .first()
+                )
+                if prior is not None:
+                    same_prices = (
+                        prior.buy_price == deal.deal_price
+                        and prior.sell_price == (deal.original_price or deal.deal_price)
+                    )
+                    if same_prices or (prior.dead_report_count or 0) > 0:
+                        logger.info(
+                            "Skipping recurring Amazon deal %s (prior row %s, same_prices=%s, dead_reports=%s)",
+                            deal.asin, prior.status, same_prices, prior.dead_report_count,
+                        )
+                        continue
             if is_implausible_price_outlier(deal.deal_price, deal.original_price):
                 skipped_implausible += 1
                 logger.warning(

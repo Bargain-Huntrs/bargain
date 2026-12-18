@@ -89,6 +89,10 @@ class Settings(BaseSettings):
     COUPON_AUTO_SCRAPE: bool = True
     COUPON_SCRAPE_INTERVAL_HOURS: int = 6
 
+    # Real-estate listing refresh
+    PROPERTY_AUTO_REFRESH: bool = True
+    PROPERTY_REFRESH_INTERVAL_HOURS: int = 24
+
     # Dropship group-buy integrity gates. The seeded catalog is illustrative
     # deal-sheet data, not a verified supplier offer; real-money commits stay
     # disabled until procurement, fulfillment, title, tax, and counsel review

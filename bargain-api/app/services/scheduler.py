@@ -65,6 +65,8 @@ class ScanScheduler:
         self._last_alert_delivery_at: Optional[datetime] = None
         self._watchlist_scan_task: Optional[asyncio.Task] = None
         self._last_watchlist_scan_at: Optional[datetime] = None
+        self._property_refresh_task: Optional[asyncio.Task] = None
+        self._last_property_refresh_at: Optional[datetime] = None
 
     @property
     def is_running(self) -> bool:
@@ -97,6 +99,7 @@ class ScanScheduler:
             "last_coupon_scrape_at": self._last_coupon_scrape_at.isoformat() if self._last_coupon_scrape_at else None,
             "last_alert_delivery_at": self._last_alert_delivery_at.isoformat() if self._last_alert_delivery_at else None,
             "last_watchlist_scan_at": self._last_watchlist_scan_at.isoformat() if self._last_watchlist_scan_at else None,
+            "last_property_refresh_at": self._last_property_refresh_at.isoformat() if self._last_property_refresh_at else None,
         }
 
     def _get_post_times(self) -> list[time]:
@@ -160,6 +163,10 @@ class ScanScheduler:
             self._coupon_scrape_task = asyncio.create_task(self._run_coupon_scrape_loop())
         # Start the auction/surplus listing refresh loop (every 4 hours)
         self._listing_scrape_task = asyncio.create_task(self._run_listing_scrape_loop())
+        # Keep advertised real-estate inventory fresh instead of depending on
+        # a manual cron trigger that production does not run.
+        if getattr(settings, "PROPERTY_AUTO_REFRESH", True):
+            self._property_refresh_task = asyncio.create_task(self._run_property_refresh_loop())
         # Start the Impact conversion sync loop (every 6 hours)
         self._conversion_sync_task = asyncio.create_task(self._run_conversion_sync_loop())
         # Deliver delayed email alerts after FREE-tier delay / quiet hours
@@ -201,6 +208,8 @@ class ScanScheduler:
             self._coupon_scrape_task.cancel()
         if self._listing_scrape_task and not self._listing_scrape_task.done():
             self._listing_scrape_task.cancel()
+        if self._property_refresh_task and not self._property_refresh_task.done():
+            self._property_refresh_task.cancel()
         if self._conversion_sync_task and not self._conversion_sync_task.done():
             self._conversion_sync_task.cancel()
         if self._alert_delivery_task and not self._alert_delivery_task.done():
@@ -1109,6 +1118,41 @@ class ScanScheduler:
                 await asyncio.sleep(interval_hours * 3600)
             except asyncio.CancelledError:
                 logger.info("Listing scrape loop cancelled")
+                break
+
+    async def _run_property_refresh_loop(self):
+        """Refresh HUD/distressed-property inventory on a daily schedule.
+
+        The /real-estate/deals page presents these rows as live inventory. The
+        refresh endpoint exists for manual cron use, but production had no cron
+        calling it; embedding the bounded daily job keeps public listings from
+        going silently stale for months.
+        """
+        from app.services.property_aggregator import aggregate_hud_properties
+
+        interval_hours = getattr(settings, "PROPERTY_REFRESH_INTERVAL_HOURS", 24)
+        logger.info(f"Property refresh loop started (every {interval_hours}h)")
+        try:
+            await asyncio.sleep(120)  # let startup scans settle first
+        except asyncio.CancelledError:
+            return
+
+        while self._running:
+            await asyncio.sleep(0)
+            db = SessionLocal()
+            try:
+                stats = await aggregate_hud_properties(db)
+                self._last_property_refresh_at = datetime.utcnow()
+                logger.info(f"Property refresh complete: {stats}")
+            except Exception as e:
+                logger.error(f"Property refresh loop error: {e}", exc_info=True)
+            finally:
+                db.close()
+
+            try:
+                await asyncio.sleep(interval_hours * 3600)
+            except asyncio.CancelledError:
+                logger.info("Property refresh loop cancelled")
                 break
 
     async def _run_alert_delivery_loop(self):

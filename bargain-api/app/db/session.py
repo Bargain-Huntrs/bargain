@@ -163,6 +163,32 @@ def ensure_password_reset_schema(db) -> None:
         db.rollback()
 
 
+def ensure_push_device_schema(db) -> None:
+    """Create/backfill multi-device push registrations where migrations lag."""
+    try:
+        from app.db.models import PushDeviceToken
+        PushDeviceToken.__table__.create(bind=db.get_bind(), checkfirst=True)
+        db.commit()
+    except Exception:
+        db.rollback()
+        return
+
+    try:
+        dialect = db.bind.dialect.name if db.bind is not None else ""
+        if dialect == "postgresql":
+            from sqlalchemy import text
+            db.execute(text(
+                """INSERT INTO push_device_tokens (id, user_id, token, platform, created_at, last_seen_at)
+                   SELECT gen_random_uuid(), id, fcm_token, 'legacy', NOW(), NOW()
+                   FROM users
+                   WHERE fcm_token IS NOT NULL AND BTRIM(fcm_token) <> ''
+                   ON CONFLICT (token) DO NOTHING"""
+            ))
+            db.commit()
+    except Exception:
+        db.rollback()
+
+
 def ensure_alert_indexes(db) -> None:
     """Composite index for the hot alert queries.
 

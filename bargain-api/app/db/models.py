@@ -162,6 +162,25 @@ class User(Base):
         return "Hunter"
 
 
+class PushDeviceToken(Base):
+    """One push registration per browser/device installation.
+
+    The legacy users.fcm_token column can only hold one token, so enabling push
+    on a phone silently disabled push on the user's browser (and vice versa).
+    This ledger is the authoritative multi-device registration table; the
+    legacy column is kept only as a backwards-compatible mirror during rollout.
+    """
+    __tablename__ = "push_device_tokens"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False, index=True)
+    token = Column(String(500), nullable=False, unique=True, index=True)
+    platform = Column(String(40))
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    last_seen_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    revoked_at = Column(DateTime)
+
+
 class Subscription(Base):
     __tablename__ = "subscriptions"
 

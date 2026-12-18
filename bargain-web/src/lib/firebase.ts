@@ -43,6 +43,24 @@ export async function requestNotificationPermission(): Promise<NotificationPermi
   return await Notification.requestPermission();
 }
 
+async function getRootServiceWorkerRegistration(): Promise<ServiceWorkerRegistration | null> {
+  if (typeof window === "undefined" || !("serviceWorker" in navigator)) return null;
+  try {
+    // next-pwa registers the root-scope service worker. FCM listeners are
+    // imported into that same worker, so browser push and PWA caching share
+    // one registration instead of fighting for the root scope.
+    const existing = await navigator.serviceWorker.getRegistration("/");
+    if (existing) return existing;
+    return await Promise.race<ServiceWorkerRegistration | null>([
+      navigator.serviceWorker.ready,
+      new Promise((resolve) => setTimeout(() => resolve(null), 5000)),
+    ]);
+  } catch (err) {
+    console.error("Failed to resolve root service worker:", err);
+    return null;
+  }
+}
+
 export async function getFCMToken(): Promise<string | null> {
   if (!messaging) {
     await initMessaging();
@@ -50,8 +68,11 @@ export async function getFCMToken(): Promise<string | null> {
   if (!messaging) return null;
 
   try {
+    const serviceWorkerRegistration = await getRootServiceWorkerRegistration();
+    if (!serviceWorkerRegistration) return null;
     const token = await getToken(messaging, {
       vapidKey: vapidKey,
+      serviceWorkerRegistration,
     });
     return token;
   } catch (err) {
@@ -61,8 +82,17 @@ export async function getFCMToken(): Promise<string | null> {
 }
 
 export function onMessageListener(callback: (payload: any) => void) {
-  if (!messaging) return;
-  onMessage(messaging, callback);
+  // The settings page installs this listener before the user presses Enable,
+  // so messaging is often not initialized yet. Initialize lazily instead of
+  // silently never attaching the foreground-message handler.
+  void (async () => {
+    if (!messaging) {
+      await initMessaging();
+    }
+    if (messaging) {
+      onMessage(messaging, callback);
+    }
+  })();
 }
 
 export { vapidKey };

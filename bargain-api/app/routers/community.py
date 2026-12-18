@@ -39,6 +39,15 @@ def _compute_aura_tier(points: int) -> str:
     return "hunter"
 
 
+def _next_aura_tier(points: int) -> tuple[str | None, int]:
+    """Return (next_tier, points_needed) for progressive Aura display."""
+    higher_tiers = sorted((threshold, tier) for threshold, tier in AURA_TIERS if points < threshold)
+    if not higher_tiers:
+        return None, 0
+    threshold, tier = higher_tiers[0]
+    return tier, threshold - points
+
+
 class SubmitDealRequest(BaseModel):
     title: str
     url: str
@@ -660,14 +669,9 @@ async def my_aura(
     points = current_user.aura_points or 0
     tier = current_user.aura_tier or "hunter"
 
-    # Next tier info
-    next_tier = None
-    points_to_next = 0
-    for threshold, t in AURA_TIERS:
-        if points < threshold:
-            next_tier = t
-            points_to_next = threshold - points
-            break
+    # Next tier info — AURA_TIERS is descending for current-tier lookup, so
+    # this helper chooses the lowest threshold still above the user's points.
+    next_tier, points_to_next = _next_aura_tier(points)
 
     return {
         "aura_points": points,

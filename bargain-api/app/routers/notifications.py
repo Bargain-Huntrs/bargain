@@ -12,7 +12,7 @@ from uuid import UUID
 from datetime import datetime
 
 from app.db.session import get_db
-from app.db.models import User, NotificationLog, ArbitrageDeal
+from app.db.models import User, NotificationLog, ArbitrageDeal, PushDeviceToken
 from app.routers.auth import get_current_user
 from app.services.notification_service import distribute_deal, DealInfo
 from app.services.niche_service import get_all_niches, get_niche
@@ -328,11 +328,36 @@ async def unsubscribe_from_niche(
 
 class FCMTokenRequest(BaseModel):
     token: str
+    platform: Optional[str] = None
 
 
 class PushTestRequest(BaseModel):
     title: str = "Test Push Notification"
     body: str = "This is a test from BargainHuntrs!"
+    token: Optional[str] = None
+
+
+def _active_push_rows(db: Session, user: User) -> list[PushDeviceToken]:
+    return db.query(PushDeviceToken).filter(
+        PushDeviceToken.user_id == user.id,
+        PushDeviceToken.revoked_at.is_(None),
+    ).all()
+
+
+def _sync_legacy_push_mirror(db: Session, user: User) -> None:
+    """Keep users.fcm_token as a compatibility mirror of any active device.
+
+    New delivery logic reads push_device_tokens; the legacy single-token column
+    remains only so a partially deployed old worker never loses every recipient.
+    """
+    rows = _active_push_rows(db, user)
+    if rows:
+        latest = max(rows, key=lambda r: r.last_seen_at or r.created_at or datetime.min)
+        user.fcm_token = latest.token
+        user.push_notifications = True
+    else:
+        user.fcm_token = None
+        user.push_notifications = False
 
 
 @router.post("/push/register")
@@ -341,14 +366,42 @@ async def register_fcm_token(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Register or update the user's FCM token for web push notifications."""
-    if not req.token:
+    """Register or update one browser/device push token for the user.
+
+    Tokens are per installation, not per account. Re-registering the same token
+    on a different account deliberately moves that device to the new account.
+    """
+    token = (req.token or "").strip()
+    if not token:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="FCM token is required",
         )
+    if len(token) > 500:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="FCM token is too long",
+        )
+    platform = (req.platform or "").strip()[:40] or None
 
-    current_user.fcm_token = req.token
+    now = datetime.utcnow()
+    row = db.query(PushDeviceToken).filter(PushDeviceToken.token == token).first()
+    if row is None:
+        row = PushDeviceToken(
+            user_id=current_user.id,
+            token=token,
+            platform=platform,
+            created_at=now,
+            last_seen_at=now,
+        )
+        db.add(row)
+    else:
+        row.user_id = current_user.id
+        row.platform = platform or row.platform
+        row.last_seen_at = now
+        row.revoked_at = None
+
+    current_user.fcm_token = token  # compatibility mirror during rollout
     current_user.push_notifications = True
     db.commit()
 
@@ -357,15 +410,31 @@ async def register_fcm_token(
 
 @router.delete("/push/unregister")
 async def unregister_fcm_token(
+    token: Optional[str] = Query(None, description="Specific device token to revoke; omit to disable all devices"),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Remove the user's FCM token (disable push notifications)."""
-    current_user.fcm_token = None
-    current_user.push_notifications = False
+    """Revoke one registered device, or all devices when no token is supplied."""
+    now = datetime.utcnow()
+    rows = db.query(PushDeviceToken).filter(
+        PushDeviceToken.user_id == current_user.id,
+        PushDeviceToken.revoked_at.is_(None),
+    )
+    if token:
+        rows = rows.filter(PushDeviceToken.token == token.strip())
+    matched = rows.all()
+    for row in matched:
+        row.revoked_at = now
+
+    db.flush()
+    _sync_legacy_push_mirror(db, current_user)
     db.commit()
 
-    return {"success": True, "message": "FCM token removed"}
+    return {
+        "success": True,
+        "message": "FCM token removed" if token else "Push notifications disabled on all devices",
+        "revoked": len(matched),
+    }
 
 
 @router.post("/push/test")
@@ -374,8 +443,9 @@ async def test_push_notification(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Send a test push notification to the current user."""
-    from app.services.firebase_service import send_push_notification, is_firebase_configured
+    """Send a test push notification to the user's registered device(s)."""
+    from app.services.firebase_service import send_push_to_tokens, is_firebase_configured
+    from app.services.notification_service import clear_dead_fcm_tokens
 
     if not is_firebase_configured():
         raise HTTPException(
@@ -383,22 +453,40 @@ async def test_push_notification(
             detail="Push notifications are not configured",
         )
 
-    if not current_user.fcm_token:
+    rows = _active_push_rows(db, current_user)
+    if req.token:
+        rows = [r for r in rows if r.token == req.token.strip()]
+    tokens = [r.token for r in rows]
+
+    # Rollout fallback: a pre-migration user may exist only in the legacy
+    # single-token column until the startup backfill has run.
+    if not tokens and current_user.fcm_token and not req.token:
+        tokens = [current_user.fcm_token]
+
+    if not tokens:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="No FCM token registered. Enable push notifications first.",
         )
 
-    result = await send_push_notification(
-        token=current_user.fcm_token,
+    result = await send_push_to_tokens(
+        tokens=tokens,
         title=req.title,
         body=req.body,
         url="https://www.bargainhuntrs.com/deals",
     )
+    invalid = result.get("invalid_tokens") or []
+    if invalid:
+        clear_dead_fcm_tokens(invalid)
 
-    if result.get("status") == "invalid_token":
-        current_user.fcm_token = None
-        current_user.push_notifications = False
-        db.commit()
-
-    return result
+    sent = int(result.get("sent") or 0)
+    failed = int(result.get("failed") or 0)
+    if result.get("status") != "success":
+        return result
+    return {
+        **result,
+        "status": "success" if sent > 0 else "error",
+        "error": None if sent > 0 else "No registered device accepted the test push",
+        "sent": sent,
+        "failed": failed,
+    }

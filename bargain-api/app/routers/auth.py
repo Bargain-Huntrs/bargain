@@ -178,6 +178,26 @@ AURA_REFERRER_BONUS = 100
 AURA_REFEREE_BONUS = 50
 
 
+def _login_streak_transition(last_login, current_streak: int, now: datetime) -> tuple[int, int]:
+    """Return (new_streak, aura_bonus) for a successful password login.
+
+    Streaks are calendar-day based. Same-day repeat logins preserve the
+    existing streak without awarding another bonus; exactly-one-day gaps
+    increment it; longer gaps restart it.
+    """
+    if isinstance(last_login, datetime):
+        if last_login.tzinfo:
+            last_login = last_login.replace(tzinfo=None)
+        now_naive = now.replace(tzinfo=None) if now.tzinfo else now
+        days_since = (now_naive.date() - last_login.date()).days
+        if days_since == 0:
+            return current_streak, 0
+        if days_since == 1:
+            streak = current_streak + 1
+            return streak, min(5 * streak, 50)
+    return 1, 5
+
+
 def create_access_token(user_id: str) -> str:
     expire = datetime.now(timezone.utc) + timedelta(seconds=ACCESS_TOKEN_EXPIRE_SECONDS)
     to_encode = {"sub": str(user_id), "exp": expire}
@@ -460,30 +480,21 @@ async def login(request: Request, body: LoginRequest, db: Session = Depends(get_
     access_token = create_access_token(str(user.id))
     refresh_token = create_auth_session(db, user, request)
 
-    # Daily login streak + Aura bonus
+    # Daily login streak + Aura bonus. Compare calendar dates, not elapsed
+    # 24-hour windows — a user who logs in at 11pm and again at 1am the next
+    # day still logged in on consecutive days.
     now = datetime.now(timezone.utc)
-    aura_bonus = 0
     last_login = user.last_login_at
     if isinstance(last_login, str):
         try:
             last_login = datetime.fromisoformat(last_login)
         except Exception:
             last_login = None
-    if isinstance(last_login, datetime):
-        if last_login.tzinfo:
-            last_login = last_login.replace(tzinfo=None)
-        now_naive = now.replace(tzinfo=None)
-        days_since = (now_naive - last_login).days
-        if days_since == 1:
-            user.login_streak = (user.login_streak or 0) + 1
-            # Aura bonus: 5 pts per day, capped at 50 for 10-day streak
-            aura_bonus = min(5 * user.login_streak, 50)
-        elif days_since > 1:
-            user.login_streak = 1
-            aura_bonus = 5
-    else:
-        user.login_streak = 1
-        aura_bonus = 5
+    user.login_streak, aura_bonus = _login_streak_transition(
+        last_login,
+        user.login_streak or 0,
+        now,
+    )
 
     if aura_bonus > 0:
         user.aura_points = (user.aura_points or 0) + aura_bonus

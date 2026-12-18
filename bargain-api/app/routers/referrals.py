@@ -71,6 +71,11 @@ async def get_my_referrals(
         .scalar()
         or 0
     )
+    has_claimed_referral = bool(current_user.referred_by) or bool(
+        db.query(ReferralClaim)
+        .filter(ReferralClaim.referee_id == current_user.id)
+        .first()
+    )
 
     return {
         "success": True,
@@ -78,6 +83,7 @@ async def get_my_referrals(
         "referral_link": f"https://www.bargainhuntrs.com/signup?ref={code}",
         "referral_count": current_user.referral_count or 0,
         "total_aura_earned": int(total_aura_earned),
+        "has_claimed_referral": has_claimed_referral,
     }
 
 

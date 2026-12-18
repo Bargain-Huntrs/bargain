@@ -35,6 +35,7 @@ import {
 } from '../../services/biometrics';
 import {
   fetchNotificationPrefs,
+  hasDevicePushRegistration,
   registerDevicePush,
   sendTestPush,
   unregisterDevicePush,
@@ -65,7 +66,8 @@ export default function Profile() {
   const [bioLabel, setBioLabel] = useState('');
   const [bioOn, setBioOn] = useState(false);
 
-  // Push deal alerts — state comes from the server-side pref on the user row.
+  // Push deal alerts — state is device-local because registrations are
+  // per installation; the account-wide server preference is not enough.
   const [pushOn, setPushOn] = useState<boolean | null>(null);
   const [pushBusy, setPushBusy] = useState(false);
   const [pushMsg, setPushMsg] = useState('');
@@ -111,8 +113,11 @@ export default function Profile() {
       try {
         const t = await freshToken();
         if (!t) return;
+        // The server preference is account-wide; this switch describes the
+        // current device. Another browser/device can therefore be enabled
+        // while this phone still needs its own registration.
         const prefs = await fetchNotificationPrefs(t);
-        setPushOn(Boolean(prefs.push_notifications));
+        setPushOn(Boolean(prefs.push_notifications) && (await hasDevicePushRegistration()));
       } catch {
         /* prefs unreadable — hide the push row entirely */
       }

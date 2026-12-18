@@ -1,7 +1,7 @@
 // Push alerts — wired to bargain-api's REAL routes, not a stub:
 //   GET    /api/v1/notifications/preferences      → push state on the user row
 //   POST   /api/v1/notifications/push/register    → stores the device token
-//   DELETE /api/v1/notifications/push/unregister  → clears it + flips the pref
+//   DELETE /api/v1/notifications/push/unregister  → revokes this device token
 //   POST   /api/v1/notifications/push/test        → fires a real test push
 //
 // The backend sends via firebase_admin.messaging.send(token=...), which takes
@@ -13,6 +13,8 @@
 // before the module existed, Expo Go, simulators, or a build without FCM
 // wired all degrade to friendly errors instead of crashes.
 
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
 import { api } from './api';
 
 export interface NotificationPrefs {
@@ -28,6 +30,8 @@ export interface NotificationPrefs {
   quiet_end_hour: number | null;
   alert_timezone: string | null;
 }
+
+const PUSH_TOKEN_KEY = 'push:fcmToken';
 
 type NotifModule = typeof import('expo-notifications');
 let mod: NotifModule | null | undefined;
@@ -79,6 +83,12 @@ export function wireNotificationHandlers(navigate: (path: string) => void): void
   }
 }
 
+
+export async function hasDevicePushRegistration(): Promise<boolean> {
+  const token = await AsyncStorage.getItem(PUSH_TOKEN_KEY).catch(() => null);
+  return !!token;
+}
+
 /**
  * Permission → native device token → POST /push/register.
  * Throws an Error with a user-facing reason on every failure mode.
@@ -101,11 +111,18 @@ export async function registerDevicePush(jwt: string): Promise<void> {
     );
   });
   if (!t?.data) throw new Error('Could not mint a device token on this build.');
-  await api('/api/v1/notifications/push/register', { token: jwt, body: { token: t.data } });
+  await api('/api/v1/notifications/push/register', {
+    token: jwt,
+    body: { token: t.data, platform: Platform.OS },
+  });
+  await AsyncStorage.setItem(PUSH_TOKEN_KEY, String(t.data)).catch(() => {});
 }
 
 export async function unregisterDevicePush(jwt: string): Promise<void> {
-  await api('/api/v1/notifications/push/unregister', { method: 'DELETE', token: jwt });
+  const deviceToken = await AsyncStorage.getItem(PUSH_TOKEN_KEY).catch(() => null);
+  const suffix = deviceToken ? `?token=${encodeURIComponent(deviceToken)}` : '';
+  await api(`/api/v1/notifications/push/unregister${suffix}`, { method: 'DELETE', token: jwt });
+  await AsyncStorage.removeItem(PUSH_TOKEN_KEY).catch(() => {});
 }
 
 /**
@@ -116,6 +133,7 @@ export async function unregisterDevicePush(jwt: string): Promise<void> {
  * would lie about the outcome.
  */
 export async function sendTestPush(jwt: string): Promise<void> {
+  const deviceToken = await AsyncStorage.getItem(PUSH_TOKEN_KEY).catch(() => null);
   const result = await api<{ status?: string; error?: string }>(
     '/api/v1/notifications/push/test',
     {
@@ -123,6 +141,7 @@ export async function sendTestPush(jwt: string): Promise<void> {
       body: {
         title: 'BargainHuntrs test alert',
         body: 'Push is wired — deal alerts will land here.',
+        ...(deviceToken ? { token: deviceToken } : {}),
       },
     },
   );

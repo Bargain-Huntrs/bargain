@@ -19,6 +19,8 @@ export function usePushNotifications() {
   useEffect(() => {
     if (typeof window !== "undefined" && "Notification" in window) {
       setPermission(Notification.permission);
+      setToken(localStorage.getItem("bargain_push_token"));
+      setRegistered(!!localStorage.getItem("bargain_push_token"));
     }
   }, []);
 
@@ -33,10 +35,11 @@ export function usePushNotifications() {
           "Content-Type": "application/json",
           Authorization: `Bearer ${authToken}`,
         },
-        body: JSON.stringify({ token: fcmToken }),
+        body: JSON.stringify({ token: fcmToken, platform: "web" }),
       });
 
       if (res.ok) {
+        localStorage.setItem("bargain_push_token", fcmToken);
         setRegistered(true);
         return true;
       }
@@ -73,12 +76,15 @@ export function usePushNotifications() {
     if (!authToken) return;
 
     try {
-      await fetch(`${API_URL}/api/v1/notifications/push/unregister`, {
+      const currentToken = token || localStorage.getItem("bargain_push_token");
+      const suffix = currentToken ? `?token=${encodeURIComponent(currentToken)}` : "";
+      await fetch(`${API_URL}/api/v1/notifications/push/unregister${suffix}`, {
         method: "DELETE",
         headers: {
           Authorization: `Bearer ${authToken}`,
         },
       });
+      localStorage.removeItem("bargain_push_token");
       setRegistered(false);
       setToken(null);
     } catch (err) {
@@ -100,6 +106,7 @@ export function usePushNotifications() {
         body: JSON.stringify({
           title: "🔥 Test Deal Alert",
           body: "Push notifications are working! You'll be notified of hot deals.",
+          token: token || localStorage.getItem("bargain_push_token") || undefined,
         }),
       });
       return await res.json();

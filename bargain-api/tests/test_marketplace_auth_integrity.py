@@ -247,3 +247,91 @@ def test_passkey_login_uses_full_auth_user_payload_shape():
     assert payload["subscriptionTier"] == "pro"
     assert payload["subscribedNiches"] == ["tech"]
     assert payload["nickname"] == "pk"
+
+
+def test_login_streak_uses_calendar_days_not_elapsed_24_hours():
+    from app.routers.auth import _login_streak_transition
+
+    # 11pm yesterday -> 1am today is only two elapsed hours, but it is a
+    # consecutive calendar-day login and must continue the streak.
+    last_login = datetime(2026, 1, 1, 23, 0)
+    now = datetime(2026, 1, 2, 1, 0)
+    assert _login_streak_transition(last_login, 3, now) == (4, 20)
+
+    # Same-day repeat preserves the streak but does not mint more Aura.
+    assert _login_streak_transition(datetime(2026, 1, 2, 8, 0), 4, now) == (4, 0)
+
+    # A gap longer than one calendar day restarts at the first-day bonus.
+    assert _login_streak_transition(datetime(2025, 12, 30, 23, 0), 9, now) == (1, 5)
+
+
+def test_next_aura_tier_is_the_lowest_threshold_above_current_points():
+    from app.routers.community import _next_aura_tier
+
+    assert _next_aura_tier(0) == ("elite", 1000)
+    assert _next_aura_tier(500) == ("elite", 500)
+    assert _next_aura_tier(1000) == ("goat", 9000)
+    assert _next_aura_tier(10000) == (None, 0)
+
+
+def test_push_registration_creates_per_device_token_row(client, db_mock):
+    from app.db.models import PushDeviceToken
+
+    user = SimpleNamespace(
+        id=uuid.uuid4(),
+        email="push@test.com",
+        role="user",
+        is_active=True,
+        fcm_token=None,
+        push_notifications=False,
+    )
+    db_mock.first_return = user
+    token = create_access_token(str(user.id))
+
+    resp = client.post(
+        "/api/v1/notifications/push/register",
+        json={"token": "device-token-1", "platform": "web"},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert resp.status_code == 200, resp.text
+    rows = [obj for obj in db_mock.added if isinstance(obj, PushDeviceToken)]
+    assert len(rows) == 1
+    assert rows[0].user_id == user.id
+    assert rows[0].token == "device-token-1"
+    assert rows[0].platform == "web"
+    assert user.push_notifications is True
+    assert user.fcm_token == "device-token-1"
+
+
+def test_push_registration_moves_same_device_token_to_current_account(client, db_mock):
+    from app.db.models import PushDeviceToken
+
+    old_user_id = uuid.uuid4()
+    user = SimpleNamespace(
+        id=uuid.uuid4(),
+        email="newpush@test.com",
+        role="user",
+        is_active=True,
+        fcm_token=None,
+        push_notifications=False,
+    )
+    existing = PushDeviceToken(
+        user_id=old_user_id,
+        token="shared-device-token",
+        platform="android",
+    )
+    db_mock.first_return = user
+    db_mock.first_return_for(PushDeviceToken, existing)
+    token = create_access_token(str(user.id))
+
+    resp = client.post(
+        "/api/v1/notifications/push/register",
+        json={"token": "shared-device-token", "platform": "web"},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert resp.status_code == 200, resp.text
+    assert existing.user_id == user.id
+    assert existing.platform == "web"
+    assert existing.revoked_at is None

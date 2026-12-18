@@ -25,7 +25,7 @@ import httpx
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.db.models import NotificationLog, ArbitrageDeal, User
+from app.db.models import NotificationLog, ArbitrageDeal, User, PushDeviceToken
 from app.services.arbitrage import ArbitrageOpportunity
 
 logger = logging.getLogger(__name__)
@@ -333,22 +333,59 @@ async def send_push(deal: DealInfo, fcm_token: str) -> bool:
     return result.get("status") == "success"
 
 
-def _clear_dead_fcm_token(fcm_token: str) -> None:
-    """Remove an FCM token Firebase rejected so we stop retrying dead registrations."""
+def clear_dead_fcm_tokens(fcm_tokens: list[str]) -> None:
+    """Revoke FCM registrations Firebase rejected so we stop retrying them.
+
+    Only the dead device registration is removed; other browsers/devices on the
+    same account stay enabled. The legacy users.fcm_token mirror is cleared or
+    moved to a remaining active device for backwards compatibility.
+    """
+    tokens = [t for t in dict.fromkeys((fcm_tokens or [])) if t]
+    if not tokens:
+        return
     from app.db.session import SessionLocal
 
     db = SessionLocal()
     try:
-        db.query(User).filter(User.fcm_token == fcm_token).update(
-            {"fcm_token": None, "push_notifications": False}
-        )
+        now = datetime.utcnow()
+        impacted_user_ids = set()
+        rows = db.query(PushDeviceToken).filter(PushDeviceToken.token.in_(tokens)).all()
+        for row in rows:
+            row.revoked_at = now
+            impacted_user_ids.add(row.user_id)
+
+        legacy_users = db.query(User).filter(User.fcm_token.in_(tokens)).all()
+        for user in legacy_users:
+            impacted_user_ids.add(user.id)
+
+        for user_id in impacted_user_ids:
+            user = db.query(User).filter(User.id == user_id).first()
+            if not user:
+                continue
+            active_rows = db.query(PushDeviceToken).filter(
+                PushDeviceToken.user_id == user.id,
+                PushDeviceToken.revoked_at.is_(None),
+                ~PushDeviceToken.token.in_(tokens),
+            ).all()
+            if active_rows:
+                latest = max(active_rows, key=lambda r: r.last_seen_at or r.created_at or datetime.min)
+                user.fcm_token = latest.token
+                user.push_notifications = True
+            else:
+                user.fcm_token = None
+                user.push_notifications = False
+
         db.commit()
-        logger.info(f"Cleared invalid FCM token {fcm_token[:20]}…")
+        logger.info("Cleared invalid FCM tokens: %s", len(tokens))
     except Exception as e:
         db.rollback()
-        logger.warning(f"Failed to clear invalid FCM token: {e}")
+        logger.warning(f"Failed to clear invalid FCM tokens: {e}")
     finally:
         db.close()
+
+
+def _clear_dead_fcm_token(fcm_token: str) -> None:
+    clear_dead_fcm_tokens([fcm_token])
 
 
 # ─── Central distribution ───────────────────────────────────────────────────
@@ -517,33 +554,51 @@ def get_sms_recipients(db: Session, niche: Optional[str] = None) -> list[str]:
 
 
 def get_push_recipients(db: Session, niche: Optional[str] = None) -> list[str]:
-    """Get FCM tokens of users who should receive a deal push alert.
+    """Get active per-device FCM tokens eligible for a deal push alert.
 
-    A user is eligible when they have push notifications enabled and an
-    FCM token registered; users inside their quiet-hours window are
-    skipped. When a niche is given, only users subscribed to that niche
-    (or subscribed to nothing = all niches) are returned.
+    push_device_tokens is authoritative. The legacy users.fcm_token path remains
+    as a rollout fallback for rows that existed before the multi-device ledger.
     """
-    users = db.query(User).filter(
+    from app.services.alert_service import user_in_quiet_hours
+
+    def eligible(user: User) -> bool:
+        if not user or not user.is_active or not user.push_notifications:
+            return False
+        if niche and not user_subscribed_to_niche(user, niche):
+            return False
+        if user_in_quiet_hours(user):
+            return False
+        return True
+
+    rows = db.query(PushDeviceToken).filter(
+        PushDeviceToken.revoked_at.is_(None),
+    ).all()
+    user_ids = list({row.user_id for row in rows})
+    users = db.query(User).filter(User.id.in_(user_ids)).all() if user_ids else []
+    users_by_id = {u.id: u for u in users}
+
+    recipients: list[str] = []
+    seen_users_with_rows = set()
+    for row in rows:
+        user = users_by_id.get(row.user_id)
+        if eligible(user):
+            recipients.append(row.token)
+            seen_users_with_rows.add(row.user_id)
+
+    # Rollout fallback for a user whose startup backfill has not run yet. Do
+    # not duplicate users already represented in the token ledger.
+    legacy_users = db.query(User).filter(
         User.is_active == True,
         User.push_notifications == True,
         User.fcm_token != None,
     ).all()
-
-    recipients: list[str] = []
-    for u in users:
-        # Niche subscription filter
-        if niche and not user_subscribed_to_niche(u, niche):
+    for user in legacy_users:
+        if user.id in seen_users_with_rows:
             continue
+        if eligible(user) and user.fcm_token:
+            recipients.append(user.fcm_token)
 
-        # Quiet hours — never push a user inside their quiet window.
-        from app.services.alert_service import user_in_quiet_hours
-        if user_in_quiet_hours(u):
-            continue
-
-        if u.fcm_token:
-            recipients.append(u.fcm_token)
-    return recipients
+    return list(dict.fromkeys(recipients))
 
 
 def user_subscribed_to_niche(user: User, niche: Optional[str]) -> bool:

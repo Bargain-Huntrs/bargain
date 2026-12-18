@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
-import { getReferralStats, getReferralLeaderboard, type ReferralLeaderboardEntry } from "@/lib/api";
+import { claimReferral, getReferralStats, getReferralLeaderboard, type ReferralLeaderboardEntry } from "@/lib/api";
 
 const TIER_EMOJI: Record<string, string> = {
   hunter: "🎯",
@@ -27,6 +27,10 @@ export default function ReferralsPage() {
   const [referralCode, setReferralCode] = useState<string>("");
   const [referralCount, setReferralCount] = useState<number>(0);
   const [auraEarned, setAuraEarned] = useState<number>(0);
+  const [hasClaimedReferral, setHasClaimedReferral] = useState(false);
+  const [claimCode, setClaimCode] = useState("");
+  const [claiming, setClaiming] = useState(false);
+  const [claimMessage, setClaimMessage] = useState("");
   const [leaderboard, setLeaderboard] = useState<ReferralLeaderboardEntry[]>([]);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState("");
@@ -43,6 +47,7 @@ export default function ReferralsPage() {
         setReferralLink(stats.referral_link);
         setReferralCount(stats.referral_count);
         setAuraEarned(stats.total_aura_earned);
+        setHasClaimedReferral(!!stats.has_claimed_referral);
         setLeaderboard(leaders);
       } else {
         setLeaderboard(await getReferralLeaderboard(50));
@@ -66,6 +71,25 @@ export default function ReferralsPage() {
       setTimeout(() => setCopied(false), 2000);
     } catch {
       setError("Failed to copy link");
+    }
+  }
+
+  async function handleClaimReferral(e: React.FormEvent) {
+    e.preventDefault();
+    if (!idToken || !claimCode.trim() || claiming) return;
+    setError("");
+    setClaimMessage("");
+    setClaiming(true);
+    try {
+      const result = await claimReferral(idToken, claimCode.trim());
+      setHasClaimedReferral(true);
+      setClaimCode("");
+      setClaimMessage(`Referral applied — you earned ${result.referee_aura_bonus} Aura.`);
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to claim referral");
+    } finally {
+      setClaiming(false);
     }
   }
 
@@ -159,6 +183,41 @@ export default function ReferralsPage() {
           </div>
           )}
         </div>
+
+        {/* Claim a referral after signup */}
+        {idToken && !hasClaimedReferral && (
+          <form
+            onSubmit={handleClaimReferral}
+            className="mb-8 rounded-2xl border border-zinc-200 bg-white p-8 dark:border-zinc-800 dark:bg-zinc-900"
+          >
+            <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">Have a referral code?</h2>
+            <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+              If a friend invited you after you had already created your account, enter their code once here.
+            </p>
+            <div className="mt-4 flex flex-col gap-3 sm:flex-row">
+              <input
+                type="text"
+                value={claimCode}
+                onChange={(e) => setClaimCode(e.target.value.toUpperCase())}
+                placeholder="ABC123XY"
+                maxLength={20}
+                className="flex-1 rounded-xl border border-zinc-300 bg-zinc-50 px-4 py-3 text-base uppercase text-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-50"
+              />
+              <button
+                type="submit"
+                disabled={claiming || !claimCode.trim()}
+                className="rounded-xl bg-blue-600 px-6 py-3 text-sm font-bold text-white transition-colors hover:bg-blue-700 disabled:opacity-50"
+              >
+                {claiming ? "Applying…" : "Apply code"}
+              </button>
+            </div>
+          </form>
+        )}
+        {claimMessage && (
+          <div className="mb-8 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400">
+            {claimMessage}
+          </div>
+        )}
 
         {/* Leaderboard */}
         <div className="rounded-2xl border border-zinc-200 bg-white p-8 dark:border-zinc-800 dark:bg-zinc-900">

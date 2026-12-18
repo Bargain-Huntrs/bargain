@@ -44,6 +44,10 @@ const withPWA = withPWAInit({
   cacheStartUrl: false,
   extendDefaultRuntimeCaching: true,
   workboxOptions: {
+    // FCM must share the root service worker: Firebase push delivery expects
+    // the messaging listener in the root-scope registration, while next-pwa
+    // already owns that registration for the PWA.
+    importScripts: ["/firebase-messaging-sw.js"],
     // Cloudflare Pages consumes _headers as config — don't precache/serve it as an asset.
     exclude: [/_headers/],
     runtimeCaching: [

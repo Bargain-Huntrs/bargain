@@ -780,13 +780,13 @@ export interface ReferralStats {
   referral_link: string;
   referral_count: number;
   total_aura_earned: number;
+  has_claimed_referral: boolean;
 }
 
 export interface ReferralLeaderboardEntry {
   rank: number;
   user_id: string;
   name: string;
-  email: string;
   referral_count: number;
   aura_points: number;
   aura_tier: string;

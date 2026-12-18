@@ -445,6 +445,24 @@ async def list_retailers(
     return [r[0] for r in retailers if r[0]]
 
 
+@router.get("/pending", response_model=List[CouponResponse])
+async def list_pending_coupons(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """List pending user-submitted coupons. Admin only."""
+    if not getattr(current_user, "is_admin", False):
+        raise HTTPException(status_code=403, detail="Admin access required.")
+
+    coupons = (
+        db.query(CouponCode)
+        .filter(CouponCode.status == "pending")
+        .order_by(CouponCode.submitted_at.desc())
+        .all()
+    )
+    return [_coupon_to_response(c) for c in coupons]
+
+
 @router.get("/{coupon_id}", response_model=CouponResponse)
 async def get_coupon(
     coupon_id: UUID,
@@ -806,24 +824,6 @@ async def reject_coupon(
     coupon.status = "expired"
     db.commit()
     return {"status": "rejected", "id": str(coupon_id)}
-
-
-@router.get("/pending", response_model=List[CouponResponse])
-async def list_pending_coupons(
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-):
-    """List pending user-submitted coupons. Admin only."""
-    if not getattr(current_user, "is_admin", False):
-        raise HTTPException(status_code=403, detail="Admin access required.")
-
-    coupons = (
-        db.query(CouponCode)
-        .filter(CouponCode.status == "pending")
-        .order_by(CouponCode.submitted_at.desc())
-        .all()
-    )
-    return [_coupon_to_response(c) for c in coupons]
 
 
 @router.delete("/all", response_model=dict)

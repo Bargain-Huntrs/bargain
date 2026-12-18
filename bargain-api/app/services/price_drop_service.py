@@ -58,6 +58,7 @@ def note_price_change(db, deal_id, old_price, new_price) -> int:
             return 0
 
         created = 0
+        refreshed = False
         for watch in watches:
             try:
                 # Targeted watches only fire when the target is actually hit;
@@ -89,6 +90,7 @@ def note_price_change(db, deal_id, old_price, new_price) -> int:
                     # email reflects the best current facts.
                     if new < Decimal(str(pending.new_price)):
                         pending.new_price = new
+                        refreshed = True
                     continue
 
                 # Don't re-notify a drop the user was already emailed about at
@@ -123,7 +125,7 @@ def note_price_change(db, deal_id, old_price, new_price) -> int:
                 logger.warning(f"price-drop: watch {getattr(watch, 'id', '?')} eval failed: {exc}")
                 continue
 
-        if created:
+        if created or refreshed:
             db.commit()
         else:
             db.rollback()

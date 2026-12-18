@@ -69,6 +69,7 @@ _RATE_LIMITS: dict[str, tuple[int, int]] = {
     # single account from turning the API into a free/costly LLM proxy.
     "ai-copilot": (20, 3600),
     "ai-deal-verdict": (60, 3600),
+    "ai-pool-read": (30, 3600),
     "ai-arbitrage-advice": (20, 3600),
     "ai-describe": (20, 3600),
 }

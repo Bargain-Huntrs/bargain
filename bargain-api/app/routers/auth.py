@@ -1,4 +1,5 @@
 import hashlib
+import logging
 import random
 import re
 import secrets
@@ -50,6 +51,8 @@ from app.services.telnyx_verify import (
     configured as telnyx_verify_configured,
     send_sms_verification,
 )
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 security = HTTPBearer(auto_error=False)
@@ -343,34 +346,36 @@ async def register(
     if not user.referral_code:
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Unable to generate referral code")
 
-    # Process optional referral code used during signup
+    # Process optional referral code used during signup. The referral is a
+    # bonus and must never block account creation: an unknown/invalid code
+    # (typo, or a circulated `?ref=GARBAGE` link) is skipped, not fatal —
+    # the user can still claim a valid code afterwards via /referrals/claim.
     if body.referralCode:
         ref_code = body.referralCode.strip().upper()
-        if ref_code == user.referral_code:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="You can't use your own referral code")
-
-        referrer = db.query(User).filter(
-            func.upper(User.referral_code) == ref_code,
-            User.is_active == True,
-        ).first()
+        referrer = None
+        if ref_code and ref_code != user.referral_code:
+            referrer = db.query(User).filter(
+                func.upper(User.referral_code) == ref_code,
+                User.is_active == True,
+            ).first()
         if not referrer:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid referral code")
+            logger.warning("signup referral code %r not applied for %s", ref_code, user.email)
+        else:
+            user.referred_by = referrer.id
+            user.aura_points = (user.aura_points or 0) + AURA_REFEREE_BONUS
+            user.aura_tier = _compute_aura_tier(user.aura_points)
 
-        user.referred_by = referrer.id
-        user.aura_points = (user.aura_points or 0) + AURA_REFEREE_BONUS
-        user.aura_tier = _compute_aura_tier(user.aura_points)
+            referrer.referral_count = (referrer.referral_count or 0) + 1
+            referrer.aura_points = (referrer.aura_points or 0) + AURA_REFERRER_BONUS
+            referrer.aura_tier = _compute_aura_tier(referrer.aura_points)
 
-        referrer.referral_count = (referrer.referral_count or 0) + 1
-        referrer.aura_points = (referrer.aura_points or 0) + AURA_REFERRER_BONUS
-        referrer.aura_tier = _compute_aura_tier(referrer.aura_points)
-
-        claim = ReferralClaim(
-            referrer_id=referrer.id,
-            referee_id=user.id,
-            referral_code=referrer.referral_code,
-            points_awarded=AURA_REFERRER_BONUS,
-        )
-        db.add(claim)
+            claim = ReferralClaim(
+                referrer_id=referrer.id,
+                referee_id=user.id,
+                referral_code=referrer.referral_code,
+                points_awarded=AURA_REFERRER_BONUS,
+            )
+            db.add(claim)
 
     # Product deal digest subscription. The address is only proven after the
     # email verification link is clicked, so keep the marketing row pending

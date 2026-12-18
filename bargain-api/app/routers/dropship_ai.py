@@ -9,13 +9,16 @@ top — when unconfigured it returns a template, never blocks the read.
 import logging
 from datetime import datetime, timezone
 from typing import Optional
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.core.rate_limit import rate_limit_or_429
 from app.db.session import get_db
 from app.db.models import User, DropshipPool
 from app.routers.auth import get_current_user
+from app.routers.dropship import _HIDDEN_POOL_STATUSES, _is_admin
 from app.services import llm_client
 
 logger = logging.getLogger(__name__)
@@ -136,19 +139,20 @@ def _score(pool: DropshipPool) -> dict:
 
 @router.get("/pools/{pool_id}/ai-read")
 async def pool_ai_read(
-    pool_id: str,
+    pool_id: UUID,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
     if not _paid(user):
         raise HTTPException(status.HTTP_403_FORBIDDEN, PAID_DETAIL)
+    rate_limit_or_429("ai-pool-read", f"user:{user.id}")
 
     pool = (
         db.query(DropshipPool)
         .filter(DropshipPool.id == pool_id)
         .first()
     )
-    if not pool:
+    if not pool or (pool.status in _HIDDEN_POOL_STATUSES and not _is_admin(user)):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Pool not found")
 
     read = _score(pool)

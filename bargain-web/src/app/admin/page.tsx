@@ -13,11 +13,14 @@ import {
   getVoucherWinners,
   markVoucherPaid,
   getCommunityStats,
+  getThreadReports,
+  moderateThreadReport,
   type CommunityDeal,
   type CommunityStats,
+  type ThreadReport,
 } from "@/lib/api";
 
-type Tab = "pending" | "voucher" | "stats";
+type Tab = "pending" | "reports" | "voucher" | "stats";
 
 interface VoucherWinner {
   id: string;
@@ -43,6 +46,11 @@ export default function AdminPage() {
   const [rejectingId, setRejectingId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState("");
   const [actionLoading, setActionLoading] = useState<string | null>(null);
+
+  // Thread report state
+  const [threadReports, setThreadReports] = useState<ThreadReport[]>([]);
+  const [reportsLoading, setReportsLoading] = useState(false);
+  const [reportActionLoading, setReportActionLoading] = useState<string | null>(null);
 
   // Voucher state
   const [winners, setWinners] = useState<VoucherWinner[]>([]);
@@ -90,6 +98,21 @@ export default function AdminPage() {
     }
   }, [idToken, clearMessages]);
 
+  // Load reported public threads/comments
+  const loadThreadReports = useCallback(async () => {
+    if (!idToken) return;
+    setReportsLoading(true);
+    clearMessages();
+    try {
+      const data = await getThreadReports(idToken, "open");
+      setThreadReports(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load thread reports");
+    } finally {
+      setReportsLoading(false);
+    }
+  }, [idToken, clearMessages]);
+
   // Load voucher winners
   const loadWinners = useCallback(async () => {
     if (!idToken) return;
@@ -124,9 +147,10 @@ export default function AdminPage() {
   useEffect(() => {
     if (!roleChecked || userRole !== "admin") return;
     if (activeTab === "pending") loadPendingDeals();
+    if (activeTab === "reports") loadThreadReports();
     if (activeTab === "voucher") loadWinners();
     if (activeTab === "stats") loadStats();
-  }, [activeTab, roleChecked, userRole, loadPendingDeals, loadWinners, loadStats]);
+  }, [activeTab, roleChecked, userRole, loadPendingDeals, loadThreadReports, loadWinners, loadStats]);
 
   async function handleApprove(dealId: string) {
     if (!idToken) return;
@@ -157,6 +181,22 @@ export default function AdminPage() {
       setError(err instanceof Error ? err.message : "Failed to reject deal");
     } finally {
       setActionLoading(null);
+    }
+  }
+
+  async function handleModerateThreadReport(reportId: string, action: "hide_content" | "dismiss") {
+    if (!idToken) return;
+    if (action === "hide_content" && !window.confirm("Hide this content from public community pages?")) return;
+    setReportActionLoading(reportId);
+    clearMessages();
+    try {
+      await moderateThreadReport(idToken, reportId, action);
+      setSuccess(action === "hide_content" ? "Content hidden and report resolved." : "Report dismissed.");
+      setThreadReports((prev) => prev.filter((r) => r.id !== reportId));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to moderate report");
+    } finally {
+      setReportActionLoading(null);
     }
   }
 
@@ -204,6 +244,7 @@ export default function AdminPage() {
 
   const TABS: { key: Tab; label: string }[] = [
     { key: "pending", label: "Pending Deals" },
+    { key: "reports", label: "Thread Reports" },
     { key: "voucher", label: "Voucher Draw" },
     { key: "stats", label: "Stats" },
   ];
@@ -384,6 +425,134 @@ export default function AdminPage() {
                           </button>
                         </div>
                       )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Thread Reports Tab */}
+        {activeTab === "reports" && (
+          <div className="mt-6">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">
+                Thread Reports {threadReports.length > 0 && `(${threadReports.length})`}
+              </h2>
+              <button
+                onClick={loadThreadReports}
+                disabled={reportsLoading}
+                className="rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-900 transition-colors hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-50 dark:hover:bg-zinc-800"
+              >
+                {reportsLoading ? "Loading..." : "Refresh"}
+              </button>
+            </div>
+
+            {reportsLoading && threadReports.length === 0 ? (
+              <div className="rounded-2xl border border-zinc-200 bg-white p-12 text-center dark:border-zinc-800 dark:bg-zinc-900">
+                <p className="text-sm text-zinc-500 dark:text-zinc-400">Loading reports...</p>
+              </div>
+            ) : threadReports.length === 0 ? (
+              <div className="rounded-2xl border border-zinc-200 bg-white p-12 text-center dark:border-zinc-800 dark:bg-zinc-900">
+                <p className="text-sm text-zinc-500 dark:text-zinc-400">No open thread or comment reports.</p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {threadReports.map((report) => (
+                  <div
+                    key={report.id}
+                    className="rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900"
+                  >
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      <span className="rounded-md bg-red-100 px-2 py-1 font-semibold text-red-700 dark:bg-red-950 dark:text-red-400">
+                        {report.comment ? "Comment report" : "Thread report"}: {report.reason.replace("_", " ")}
+                      </span>
+                      <span className="rounded-md bg-zinc-100 px-2 py-1 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
+                        {report.reporter_type} reporter
+                      </span>
+                      <span className="text-zinc-500 dark:text-zinc-400">
+                        {report.created_at ? new Date(report.created_at).toLocaleString() : ""}
+                      </span>
+                    </div>
+
+                    {report.thread && (
+                      <div className="mt-4">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Link
+                            href={`/community/${report.thread.id}`}
+                            className="font-semibold text-blue-600 hover:underline dark:text-blue-400"
+                          >
+                            {report.thread.title}
+                          </Link>
+                          <span className="rounded-md bg-zinc-100 px-2 py-0.5 text-xs text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
+                            thread {report.thread.status}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                          by {report.thread.author_name}
+                          {report.thread.retailer ? ` · ${report.thread.retailer}` : ""}
+                        </p>
+                        {report.thread.body && (
+                          <p className="mt-2 whitespace-pre-wrap text-sm text-zinc-700 dark:text-zinc-300">
+                            {report.thread.body}
+                          </p>
+                        )}
+                        {report.thread.url && (
+                          <a
+                            href={report.thread.url}
+                            target="_blank"
+                            rel="noopener noreferrer nofollow"
+                            className="mt-2 inline-block text-sm font-medium text-blue-600 hover:underline dark:text-blue-400"
+                          >
+                            Open submitted link →
+                          </a>
+                        )}
+                      </div>
+                    )}
+
+                    {report.comment && (
+                      <div className="mt-4 rounded-xl border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-800 dark:bg-zinc-950">
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
+                          <span className="font-semibold text-zinc-700 dark:text-zinc-300">
+                            {report.comment.author_name}
+                          </span>
+                          <span className="rounded-md bg-zinc-100 px-2 py-0.5 dark:bg-zinc-800">
+                            comment {report.comment.status}
+                          </span>
+                        </div>
+                        <p className="mt-2 whitespace-pre-wrap text-sm text-zinc-700 dark:text-zinc-300">
+                          {report.comment.body}
+                        </p>
+                      </div>
+                    )}
+
+                    {report.details && (
+                      <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-900 dark:bg-amber-950">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-400">
+                          Reporter details
+                        </p>
+                        <p className="mt-1 whitespace-pre-wrap text-sm text-amber-900 dark:text-amber-200">
+                          {report.details}
+                        </p>
+                      </div>
+                    )}
+
+                    <div className="mt-4 flex gap-3 border-t border-zinc-100 pt-4 dark:border-zinc-800">
+                      <button
+                        onClick={() => handleModerateThreadReport(report.id, "hide_content")}
+                        disabled={reportActionLoading === report.id}
+                        className="rounded-lg bg-red-600 px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-red-700 disabled:opacity-50"
+                      >
+                        {reportActionLoading === report.id ? "Processing..." : "Hide content"}
+                      </button>
+                      <button
+                        onClick={() => handleModerateThreadReport(report.id, "dismiss")}
+                        disabled={reportActionLoading === report.id}
+                        className="rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                      >
+                        Dismiss report
+                      </button>
                     </div>
                   </div>
                 ))}

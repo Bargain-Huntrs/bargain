@@ -1719,6 +1719,98 @@ export async function deleteCommunityThread(token: string, threadId: string) {
   }) as Promise<{ deleted: boolean }>;
 }
 
+export type ThreadReportReason =
+  | "spam"
+  | "scam"
+  | "abusive"
+  | "illegal"
+  | "personal_info"
+  | "other";
+
+export interface ThreadReportResult {
+  success: boolean;
+  duplicate: boolean;
+  report_id: string;
+  status: string;
+}
+
+export async function reportCommunityThread(
+  token: string | null,
+  threadId: string,
+  data: { reason: ThreadReportReason; details?: string; voter_id?: string }
+) {
+  return fetchWithAuth(`/api/v1/community/threads/${threadId}/report`, token, {
+    method: "POST",
+    body: JSON.stringify(data),
+  }) as Promise<ThreadReportResult>;
+}
+
+export async function reportThreadComment(
+  token: string | null,
+  threadId: string,
+  commentId: string,
+  data: { reason: ThreadReportReason; details?: string; voter_id?: string }
+) {
+  return fetchWithAuth(
+    `/api/v1/community/threads/${threadId}/comments/${commentId}/report`,
+    token,
+    {
+      method: "POST",
+      body: JSON.stringify(data),
+    }
+  ) as Promise<ThreadReportResult>;
+}
+
+export interface ThreadReport {
+  id: string;
+  reason: ThreadReportReason;
+  details: string | null;
+  status: string;
+  created_at: string | null;
+  reviewed_at: string | null;
+  reporter_type: "member" | "anonymous";
+  thread: {
+    id: string;
+    title: string;
+    body: string | null;
+    url: string | null;
+    retailer: string | null;
+    status: string;
+    author_name: string;
+    author_user_id: string | null;
+    created_at: string | null;
+  } | null;
+  comment: {
+    id: string;
+    body: string;
+    status: string;
+    author_name: string;
+    author_user_id: string | null;
+    created_at: string | null;
+  } | null;
+}
+
+export async function getThreadReports(token: string, status: "open" | "action_taken" | "dismissed" | "all" = "open") {
+  return fetchWithAuth(`/api/v1/community/threads/reports?status=${status}`, token) as Promise<ThreadReport[]>;
+}
+
+export async function moderateThreadReport(
+  token: string,
+  reportId: string,
+  action: "hide_content" | "dismiss"
+) {
+  return fetchWithAuth(`/api/v1/community/threads/reports/${reportId}/moderate`, token, {
+    method: "POST",
+    body: JSON.stringify({ action }),
+  }) as Promise<{
+    success: boolean;
+    report_id: string;
+    status: string;
+    thread_status: string | null;
+    comment_status: string | null;
+  }>;
+}
+
 // ─── Anonymous voter identity (localStorage) ────────────────────────────────
 //
 // bargain_voter_id — stable client-generated id sent as voter_id so anonymous

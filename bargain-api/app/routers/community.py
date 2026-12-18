@@ -761,7 +761,7 @@ from jose import JWTError, jwt
 from sqlalchemy import text
 from app.core.config import settings
 from app.routers.auth import security
-from app.db.models import DealThread, DealThreadComment, DealThreadVote
+from app.db.models import DealThread, DealThreadComment, DealThreadReport, DealThreadVote
 
 _thread_tables_ensured = False
 
@@ -798,8 +798,12 @@ def _ensure_thread_tables(db: Session) -> None:
                 user_id UUID REFERENCES users(id),
                 author_name VARCHAR(120) NOT NULL,
                 body TEXT NOT NULL,
+                status VARCHAR(20) NOT NULL DEFAULT 'published',
                 created_at TIMESTAMP NOT NULL DEFAULT NOW()
             )"""
+        ))
+        db.execute(text(
+            "ALTER TABLE deal_thread_comments ADD COLUMN IF NOT EXISTS status VARCHAR(20) NOT NULL DEFAULT 'published'"
         ))
         db.execute(text(
             """CREATE TABLE IF NOT EXISTS deal_thread_votes (
@@ -809,6 +813,30 @@ def _ensure_thread_tables(db: Session) -> None:
                 created_at TIMESTAMP NOT NULL DEFAULT NOW(),
                 CONSTRAINT uq_deal_thread_vote UNIQUE (thread_id, voter_id)
             )"""
+        ))
+        db.execute(text(
+            """CREATE TABLE IF NOT EXISTS deal_thread_reports (
+                id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                thread_id UUID NOT NULL REFERENCES deal_threads(id) ON DELETE CASCADE,
+                comment_id UUID REFERENCES deal_thread_comments(id) ON DELETE CASCADE,
+                reporter_user_id UUID REFERENCES users(id),
+                reporter_key VARCHAR(255) NOT NULL,
+                reason VARCHAR(40) NOT NULL,
+                details TEXT,
+                status VARCHAR(20) NOT NULL DEFAULT 'open',
+                reviewed_by UUID REFERENCES users(id),
+                reviewed_at TIMESTAMP,
+                created_at TIMESTAMP NOT NULL DEFAULT NOW()
+            )"""
+        ))
+        db.execute(text(
+            "CREATE INDEX IF NOT EXISTS ix_deal_thread_reports_status ON deal_thread_reports (status)"
+        ))
+        db.execute(text(
+            "CREATE INDEX IF NOT EXISTS ix_deal_thread_reports_thread ON deal_thread_reports (thread_id)"
+        ))
+        db.execute(text(
+            "CREATE INDEX IF NOT EXISTS ix_deal_thread_reports_comment ON deal_thread_reports (comment_id)"
         ))
         db.commit()
     except Exception:
@@ -953,6 +981,52 @@ class ThreadVoteRequest(BaseModel):
     voter_id: Optional[str] = None
 
 
+THREAD_REPORT_REASONS = {
+    "spam",
+    "scam",
+    "abusive",
+    "illegal",
+    "personal_info",
+    "other",
+}
+
+
+class ThreadReportRequest(BaseModel):
+    reason: str
+    details: Optional[str] = None
+    voter_id: Optional[str] = None
+
+    @field_validator("reason")
+    @classmethod
+    def valid_reason(cls, v):
+        v = (v or "").strip().lower()
+        if v not in THREAD_REPORT_REASONS:
+            raise ValueError("Unsupported report reason")
+        return v
+
+    @field_validator("details")
+    @classmethod
+    def details_length(cls, v):
+        if v is None:
+            return v
+        v = v.strip()
+        if len(v) > 2000:
+            raise ValueError("Details must be at most 2000 characters")
+        return v or None
+
+
+class ReportModerationRequest(BaseModel):
+    action: str  # hide_content or dismiss
+
+    @field_validator("action")
+    @classmethod
+    def valid_action(cls, v):
+        v = (v or "").strip().lower()
+        if v not in ("hide_content", "dismiss"):
+            raise ValueError("Action must be hide_content or dismiss")
+        return v
+
+
 def _thread_voter_key(user: Optional[User], voter_id: Optional[str]) -> str:
     if user is not None:
         return f"user:{user.id}"
@@ -962,6 +1036,101 @@ def _thread_voter_key(user: Optional[User], voter_id: Optional[str]) -> str:
     if len(vid) > 200:
         raise HTTPException(status_code=400, detail="voter_id is too long")
     return f"anon:{vid}"
+
+
+def _thread_report_key(request: Request, user: Optional[User], voter_id: Optional[str]) -> str:
+    """Stable reporter identity for deduping repeat reports.
+
+    Signed-in users dedupe by account. Anonymous reporters can supply the
+    same client-generated voter id used for votes; otherwise fall back to IP
+    so reports still work before any client id exists.
+    """
+    if user is not None:
+        return f"user:{user.id}"
+    vid = (voter_id or "").strip()
+    if vid:
+        if len(vid) > 200:
+            raise HTTPException(status_code=400, detail="voter_id is too long")
+        return f"anon:{vid}"
+    return f"ip:{request_ip(request)}"
+
+
+def _create_thread_report(
+    db: Session,
+    request: Request,
+    user: Optional[User],
+    body: ThreadReportRequest,
+    thread: DealThread,
+    comment: Optional[DealThreadComment] = None,
+) -> dict:
+    reporter_key = _thread_report_key(request, user, body.voter_id)
+    existing = db.query(DealThreadReport).filter(
+        DealThreadReport.thread_id == thread.id,
+        DealThreadReport.comment_id == (comment.id if comment else None),
+        DealThreadReport.reporter_key == reporter_key,
+        DealThreadReport.status == "open",
+    ).first()
+    if existing:
+        return {
+            "success": True,
+            "duplicate": True,
+            "report_id": str(existing.id),
+            "status": existing.status,
+        }
+
+    _rate_limit_or_429("thread-report", _rate_key(request, user))
+    report = DealThreadReport(
+        thread_id=thread.id,
+        comment_id=comment.id if comment else None,
+        reporter_user_id=user.id if user else None,
+        reporter_key=reporter_key,
+        reason=body.reason,
+        details=body.details,
+    )
+    db.add(report)
+    db.commit()
+    db.refresh(report)
+    return {
+        "success": True,
+        "duplicate": False,
+        "report_id": str(report.id),
+        "status": report.status or "open",
+    }
+
+
+def _report_to_dict(
+    report: DealThreadReport,
+    thread: Optional[DealThread],
+    comment: Optional[DealThreadComment] = None,
+) -> dict:
+    return {
+        "id": str(report.id),
+        "reason": report.reason,
+        "details": report.details,
+        "status": report.status,
+        "created_at": report.created_at.isoformat() if report.created_at else None,
+        "reviewed_at": report.reviewed_at.isoformat() if report.reviewed_at else None,
+        "reporter_type": "member" if report.reporter_user_id else "anonymous",
+        "thread": {
+            "id": str(thread.id),
+            "title": thread.title,
+            "body": thread.body,
+            "url": thread.url,
+            "retailer": thread.retailer,
+            "status": thread.status,
+            "author_name": thread.author_name,
+            "author_user_id": str(thread.author_user_id) if thread.author_user_id else None,
+            "created_at": thread.created_at.isoformat() if thread.created_at else None,
+        } if thread else None,
+        "comment": {
+            "id": str(comment.id),
+            "body": comment.body,
+            "status": getattr(comment, "status", None) or "published",
+            "author_name": comment.author_name,
+            "author_user_id": str(comment.user_id) if comment.user_id else None,
+            "created_at": comment.created_at.isoformat() if comment.created_at else None,
+        } if comment else None,
+    }
 
 
 def _thread_to_dict(t: DealThread, voted: bool = False) -> dict:
@@ -1052,6 +1221,131 @@ async def create_deal_thread(
     return _thread_to_dict(thread)
 
 
+# ─── Thread reporting + admin moderation ─────────────────────────────────────
+# Static /threads/reports routes must be registered before /threads/{thread_id}
+# or FastAPI would parse the literal "reports" segment as a UUID and 422.
+
+@router.get("/threads/reports")
+async def list_thread_reports(
+    status_filter: str = Query("open", alias="status"),
+    limit: int = Query(100, le=200),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """List community-content reports for admin review."""
+    if (current_user.role or "").lower() != "admin":
+        raise HTTPException(status_code=403, detail="Admin access required")
+    _ensure_thread_tables(db)
+    query = db.query(DealThreadReport)
+    if status_filter != "all":
+        query = query.filter(DealThreadReport.status == status_filter)
+    reports = query.order_by(desc(DealThreadReport.created_at)).limit(limit).all()
+
+    response = []
+    for report in reports:
+        thread = db.query(DealThread).filter(DealThread.id == report.thread_id).first()
+        comment = None
+        if report.comment_id:
+            comment = db.query(DealThreadComment).filter(DealThreadComment.id == report.comment_id).first()
+        response.append(_report_to_dict(report, thread, comment))
+    return response
+
+
+@router.post("/threads/reports/{report_id}/moderate")
+async def moderate_thread_report(
+    report_id: UUID,
+    body: ReportModerationRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Resolve a report by hiding the reported content or dismissing it.
+
+    Hiding is reversible in the data model but intentionally not exposed as a
+    public undo action; it removes the thread/comment from public reads while
+    preserving the moderation audit trail.
+    """
+    if (current_user.role or "").lower() != "admin":
+        raise HTTPException(status_code=403, detail="Admin access required")
+    _ensure_thread_tables(db)
+    report = db.query(DealThreadReport).filter(DealThreadReport.id == report_id).first()
+    if not report:
+        raise HTTPException(status_code=404, detail="Report not found")
+
+    thread = db.query(DealThread).filter(DealThread.id == report.thread_id).first()
+    comment = None
+    if report.comment_id:
+        comment = db.query(DealThreadComment).filter(DealThreadComment.id == report.comment_id).first()
+
+    if body.action == "hide_content":
+        if report.comment_id:
+            if comment:
+                comment.status = "hidden"
+            if thread:
+                thread.comments_count = (
+                    db.query(func.count(DealThreadComment.id))
+                    .filter(
+                        DealThreadComment.thread_id == thread.id,
+                        DealThreadComment.status == "published",
+                    )
+                    .scalar() or 0
+                )
+        elif thread:
+            thread.status = "hidden"
+        report.status = "action_taken"
+    else:
+        report.status = "dismissed"
+
+    report.reviewed_by = current_user.id
+    report.reviewed_at = datetime.utcnow()
+    db.commit()
+    return {
+        "success": True,
+        "report_id": str(report.id),
+        "status": report.status,
+        "thread_status": thread.status if thread else None,
+        "comment_status": getattr(comment, "status", None) if comment else None,
+    }
+
+
+@router.post("/threads/{thread_id}/report")
+async def report_deal_thread(
+    thread_id: UUID,
+    body: ThreadReportRequest,
+    request: Request,
+    user: Optional[User] = Depends(get_optional_user),
+    db: Session = Depends(get_db),
+):
+    """Report a public thread for moderator review. Auth optional."""
+    _ensure_thread_tables(db)
+    thread = db.query(DealThread).filter(DealThread.id == thread_id).first()
+    if not thread:
+        raise HTTPException(status_code=404, detail="Thread not found")
+    return _create_thread_report(db, request, user, body, thread)
+
+
+@router.post("/threads/{thread_id}/comments/{comment_id}/report")
+async def report_thread_comment(
+    thread_id: UUID,
+    comment_id: UUID,
+    body: ThreadReportRequest,
+    request: Request,
+    user: Optional[User] = Depends(get_optional_user),
+    db: Session = Depends(get_db),
+):
+    """Report one comment for moderator review. Auth optional."""
+    _ensure_thread_tables(db)
+    thread = db.query(DealThread).filter(DealThread.id == thread_id).first()
+    if not thread:
+        raise HTTPException(status_code=404, detail="Thread not found")
+    comment = db.query(DealThreadComment).filter(
+        DealThreadComment.id == comment_id,
+        DealThreadComment.thread_id == thread_id,
+    ).first()
+    if not comment:
+        raise HTTPException(status_code=404, detail="Comment not found")
+    return _create_thread_report(db, request, user, body, thread, comment)
+
+
 @router.get("/threads/{thread_id}")
 async def get_deal_thread(thread_id: UUID, db: Session = Depends(get_db)):
     """Thread detail + comments. Public for published threads."""
@@ -1064,7 +1358,10 @@ async def get_deal_thread(thread_id: UUID, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Thread not found")
     comments = (
         db.query(DealThreadComment)
-        .filter(DealThreadComment.thread_id == thread_id)
+        .filter(
+            DealThreadComment.thread_id == thread_id,
+            DealThreadComment.status == "published",
+        )
         .order_by(DealThreadComment.created_at)
         .all()
     )
@@ -1104,7 +1401,10 @@ async def create_thread_comment(
     # Authoritative recount
     thread.comments_count = (
         db.query(func.count(DealThreadComment.id))
-        .filter(DealThreadComment.thread_id == thread_id)
+        .filter(
+            DealThreadComment.thread_id == thread_id,
+            DealThreadComment.status == "published",
+        )
         .scalar() or 0
     )
     db.commit()

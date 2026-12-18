@@ -44,6 +44,7 @@ _RATE_LIMITS: dict[str, tuple[int, int]] = {
     # Community submissions/votes write rows and affect ranking/reputation.
     "community-deal-submit": (5, 3600),
     "thread-vote": (60, 3600),
+    "thread-report": (20, 3600),
     # Crowd coupon votes/submissions affect public trust signals and queues.
     "coupon-feedback": (30, 3600),
     "coupon-submit": (10, 3600),

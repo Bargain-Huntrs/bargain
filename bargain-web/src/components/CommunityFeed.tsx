@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
 import AffiliateDisclosure from "@/components/AffiliateDisclosure";
+import ReportThreadControl from "@/components/ReportThreadControl";
 import {
   createCommunityThread,
   getCommunityThreads,
@@ -439,6 +440,7 @@ function ThreadCard({
           >
             💬 {thread.comments_count} comment{thread.comments_count === 1 ? "" : "s"}
           </Link>
+          <ReportThreadControl threadId={thread.id} compact />
           {thread.url && (
             <a
               href={addUtmParameters(thread.url, "bargainhuntrs", "community", "community_deal")}

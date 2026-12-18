@@ -830,9 +830,31 @@ class DealThreadComment(Base):
     user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=True, index=True)
     author_name = Column(String(120), nullable=False)
     body = Column(Text, nullable=False)
+    status = Column(String(20), default="published", index=True)  # published|hidden
     created_at = Column(DateTime, default=datetime.utcnow, index=True)
 
     thread = relationship("DealThread", back_populates="comments")
+
+
+class DealThreadReport(Base):
+    """User report against a public community thread or one of its comments.
+
+    Reports keep the accused content reviewable without exposing reporter
+    identity publicly. status: open|action_taken|dismissed.
+    """
+    __tablename__ = "deal_thread_reports"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    thread_id = Column(UUID(as_uuid=True), ForeignKey("deal_threads.id", ondelete="CASCADE"), nullable=False, index=True)
+    comment_id = Column(UUID(as_uuid=True), ForeignKey("deal_thread_comments.id", ondelete="CASCADE"), nullable=True, index=True)
+    reporter_user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=True, index=True)
+    reporter_key = Column(String(255), nullable=False)  # user:<uuid>, anon:<client-id>, or ip:<addr>
+    reason = Column(String(40), nullable=False)
+    details = Column(Text)
+    status = Column(String(20), default="open", index=True)
+    reviewed_by = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=True)
+    reviewed_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)
 
 
 class DealThreadVote(Base):

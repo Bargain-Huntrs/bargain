@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import AffiliateDisclosure from "@/components/AffiliateDisclosure";
+import ReportThreadControl from "@/components/ReportThreadControl";
 import { useAuth } from "@/context/AuthContext";
 import {
   createThreadComment,
@@ -250,6 +251,7 @@ export default function CommunityThread() {
                     </a>
                   )}
                   {thread.url && <AffiliateDisclosure />}
+                  <ReportThreadControl threadId={thread.id} />
                   {canDelete && (
                     <button
                       onClick={handleDelete}
@@ -275,17 +277,19 @@ export default function CommunityThread() {
                     key={c.id}
                     className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900"
                   >
-                    <div className="text-xs text-zinc-500 dark:text-zinc-400">
+                    <div className="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
                       <span className="font-semibold text-zinc-700 dark:text-zinc-300">
                         {c.author_name}
                       </span>
                       {c.is_member && (
-                        <span className="ml-1 rounded bg-blue-100 px-1 py-0.5 text-[10px] font-semibold text-blue-700 dark:bg-blue-950 dark:text-blue-300">
+                        <span className="rounded bg-blue-100 px-1 py-0.5 text-[10px] font-semibold text-blue-700 dark:bg-blue-950 dark:text-blue-300">
                           member
                         </span>
                       )}
-                      {" · "}
-                      {getTimeAgo(c.created_at)}
+                      <span>·</span>
+                      <span>{getTimeAgo(c.created_at)}</span>
+                      <span>·</span>
+                      <ReportThreadControl threadId={thread.id} commentId={c.id} compact />
                     </div>
                     <p className="mt-1.5 whitespace-pre-wrap text-sm text-zinc-700 dark:text-zinc-300">
                       {c.body}

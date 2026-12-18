@@ -62,6 +62,9 @@ class MockQuery:
     def count(self):
         return len(self._all)
 
+    def scalar(self):
+        return len(self._all) if self._all else 0
+
     def update(self, *args, **kwargs):
         return 0
 
@@ -128,6 +131,9 @@ class MockDBSession:
 
     def rollback(self, *args, **kwargs):
         pass
+
+    def execute(self, *args, **kwargs):
+        return MagicMock(rowcount=1)
 
     def close(self, *args, **kwargs):
         pass

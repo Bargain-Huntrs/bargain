@@ -380,6 +380,15 @@ def send_due_delayed_alerts(db: Session, batch_size: int = 50) -> dict:
     """
     now = datetime.utcnow()
     stale_cutoff = now - DELAYED_ALERT_MAX_AGE
+    # Self-heal future backlog rows instead of letting them sit in users'
+    # dashboards as permanently "delayed". Cleanup is a status transition, not
+    # deletion; the alert records remain available for audit/support.
+    stale_suppressed = (
+        db.query(Alert)
+        .filter(Alert.status == "delayed")
+        .filter(Alert.created_at < stale_cutoff)
+        .update({Alert.status: "suppressed"}, synchronize_session=False)
+    ) or 0
     rows = (
         db.query(Alert, User)
         .join(User, Alert.user_id == User.id)
@@ -455,6 +464,7 @@ def send_due_delayed_alerts(db: Session, batch_size: int = 50) -> dict:
         "suppressed": suppressed,
         "failed": failed,
         "stale_skipped": stale_skipped,
+        "stale_suppressed": stale_suppressed,
         "emails_sent": emails_sent,
     }
 

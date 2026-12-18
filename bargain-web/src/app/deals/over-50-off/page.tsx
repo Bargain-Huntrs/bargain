@@ -5,17 +5,19 @@ import SeoPageLayout from "@/components/SeoPageLayout";
 
 export const dynamic = "force-static";
 
+export const revalidate = 3600;
+
 export const metadata: Metadata = {
   title: "Deals Over 50% Off — Half-Price & Better Bargains | BargainHuntrs",
   description:
-    "Every live deal discounted 50% or more across Amazon, Walmart, Target, and hundreds of retailers. Deep discounts verified against tracked price history. Updated hourly.",
+    "Every live deal discounted 50% or more across Amazon, Walmart, Target, and major retail and affiliate deal feeds. Deep discounts compared against tracked reference prices. Updated hourly.",
   alternates: { canonical: "/deals/over-50-off" },
   openGraph: {
     type: "website",
     siteName: "BargainHuntrs",
     title: "Deals Over 50% Off — Half-Price & Better Bargains | BargainHuntrs",
     description:
-      "Every live deal discounted 50% or more across Amazon, Walmart, Target, and hundreds of retailers. Updated hourly.",
+      "Every live deal discounted 50% or more across Amazon, Walmart, Target, and major retail and affiliate deal feeds. Updated hourly.",
     url: "/deals/over-50-off",
     images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "Deals Over 50% Off" }],
   },
@@ -42,7 +44,7 @@ const FAQS = [
   {
     question: "Are these really 50% off or more?",
     answer:
-      "Yes — every deal on this page is priced at least 50% below its tracked historical average. We compare against each product's own price history rather than a retailer's suggested 'list price', so the discount reflects a real drop.",
+      "Yes — every deal on this page is priced at least 50% below its tracked reference price. We compare against each product's own tracked reference data rather than a retailer's suggested 'list price', so the discount reflects a real drop.",
   },
   {
     question: "Why are discounts this deep?",
@@ -57,7 +59,7 @@ const FAQS = [
   {
     question: "Do I need an account to see 50%+ deals?",
     answer:
-      "No — this page is free to browse. Creating a free account unlocks deal alerts so you're notified the moment a deep discount matching your interests is detected.",
+      "No — this page is free to browse. Creating a free account unlocks deal alerts so you're notified when a deep discount matching your interests is detected.",
   },
 ];
 
@@ -102,7 +104,7 @@ export default async function OverFiftyOffPage() {
       config={{
         title: "Deals Over 50% Off",
         description:
-          "Every live deal discounted 50% or more versus its tracked average — clearance, liquidation, and the occasional price glitch from Amazon, Walmart, Target, and hundreds more. Updated hourly.",
+          "Every live deal discounted 50% or more versus its tracked reference price — clearance, liquidation, and the occasional price glitch from Amazon, Walmart, Target, and other retail sources. Updated hourly.",
         source: "over_50_off",
         showRank: true,
         faqs: FAQS,
@@ -113,8 +115,8 @@ export default async function OverFiftyOffPage() {
             <p>
               This is the deep-discount aisle: only items priced at least
               <strong> half off their tracked average</strong> make this page. Discounts are
-              measured against each product&apos;s real price history, so a 50% badge here
-              means a genuine markdown.
+              measured against each product&apos;s tracked reference data, so a 50% badge here
+              means a large tracked discount.
             </p>
             <p>
               Deep discounts are almost always limited — clearance stock, coupon stacks, or

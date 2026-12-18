@@ -130,7 +130,7 @@ export default function GuidesIndex() {
             Ready to start finding deals?
           </h2>
           <p className="mt-2 text-zinc-600 dark:text-zinc-400">
-            Get real-time deal alerts from 500+ retailers. It&apos;s free.
+            Get deal alerts from major retail and affiliate deal feeds. It&apos;s free.
           </p>
           <Link
             href="/signup"

@@ -27,17 +27,17 @@ const GROUPS: { label: string; blurb: string; items: Category[] }[] = [
   },
   {
     label: "Retail deals",
-    blurb: "Price glitches, clearance, and arbitrage scanned across 500+ retailers.",
+    blurb: "Extreme markdowns, clearance, and resale research across major retail and affiliate deal feeds.",
     items: [
       { href: "/deals", icon: "🏷️", title: "All Deals", desc: "Every live deal on the feed, filterable by store and source", tag: "Live" },
       { href: "/deals/today", icon: "📅", title: "Today's Deals", desc: "Fresh finds from today's scan" },
-      { href: "/deals/best", icon: "🏆", title: "Best Deals", desc: "Highest profit spread right now" },
+      { href: "/deals/best", icon: "🏆", title: "Best Deals", desc: "Largest tracked savings right now" },
       { href: "/deals/trending", icon: "📈", title: "Trending", desc: "What hunters are watching" },
       { href: "/deals/clearance", icon: "🧹", title: "Clearance", desc: "Deep-cut clearance finds" },
       { href: "/deals/amazon-deals", icon: "📦", title: "Amazon Deals", desc: "Amazon arbitrage picks" },
       { href: "/deals/walmart-deals", icon: "🛒", title: "Walmart Deals", desc: "Walmart arbitrage picks" },
       { href: "/deals/calendar", icon: "🗓️", title: "Deal Calendar", desc: "Best times to buy by category" },
-      { href: "/retailers", icon: "🏬", title: "All Retailers", desc: "500+ stores we scan" },
+      { href: "/retailers", icon: "🏬", title: "All Retailers", desc: "Retailers and deal sources" },
     ],
   },
   {
@@ -46,7 +46,7 @@ const GROUPS: { label: string; blurb: string; items: Category[] }[] = [
     items: [
       { href: "/real-estate/deals", icon: "🏠", title: "Real Estate", desc: "Distressed & below-market listings", tag: "Live" },
       { href: "/auctions", icon: "🔨", title: "Auctions & Surplus", desc: "Government & retail auctions" },
-      { href: "/coupons", icon: "🎟️", title: "Coupons", desc: "Verified promo codes & stacking" },
+      { href: "/coupons", icon: "🎟️", title: "Coupons", desc: "Promo codes & stacking" },
     ],
   },
   {

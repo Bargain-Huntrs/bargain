@@ -4,23 +4,23 @@ import RetailersClient from "./RetailersClient";
 export const dynamic = "force-static";
 
 export const metadata: Metadata = {
-  title: "Tracked Retailers — 30+ Stores Scanned for Deals | BargainHuntrs",
+  title: "Tracked Retailers — Live Deal Sources | BargainHuntrs",
   description:
-    "Browse deals from Amazon, Walmart, Target, Best Buy, and 30+ other retailers. We scan for price drops, glitches, and clearance deals in real time.",
+    "Browse deals from Amazon, Walmart, Target, Best Buy, and other retail sources. We check for price drops, extreme markdowns, and clearance deals on a recurring schedule.",
   alternates: { canonical: "/retailers" },
   openGraph: {
     type: "website",
     siteName: "BargainHuntrs",
-    title: "Tracked Retailers — 30+ Stores Scanned for Deals | BargainHuntrs",
+    title: "Tracked Retailers — Live Deal Sources | BargainHuntrs",
     description:
-      "Browse deals from Amazon, Walmart, Target, Best Buy, and 30+ other retailers. We scan for price drops, glitches, and clearance deals in real time.",
+      "Browse deals from Amazon, Walmart, Target, Best Buy, and other retail sources. We check for price drops, extreme markdowns, and clearance deals on a recurring schedule.",
     url: "/retailers",
     images: [
       {
         url: "/og-image.png",
         width: 1200,
         height: 630,
-        alt: "Tracked Retailers — 30+ Stores Scanned for Deals | BargainHuntrs",
+        alt: "Tracked Retailers — Live Deal Sources | BargainHuntrs",
       },
     ],
   },
@@ -28,9 +28,9 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     site: "@bargain4huntrs",
     creator: "@bargain4huntrs",
-    title: "Tracked Retailers — 30+ Stores Scanned for Deals | BargainHuntrs",
+    title: "Tracked Retailers — Live Deal Sources | BargainHuntrs",
     description:
-      "Browse deals from Amazon, Walmart, Target, Best Buy, and 30+ other retailers. We scan for price drops, glitches, and clearance deals in real time.",
+      "Browse deals from Amazon, Walmart, Target, Best Buy, and other retail sources. We check for price drops, extreme markdowns, and clearance deals on a recurring schedule.",
     images: ["/og-image.png"],
   },
 };

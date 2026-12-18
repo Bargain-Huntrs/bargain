@@ -40,7 +40,7 @@ export default function DealsPage() {
   const [niches, setNiches] = useState<Niche[]>([]);
   const [selectedNiche, setSelectedNiche] = useState<string>("");
   const [selectedTier, setSelectedTier] = useState<string>("");
-  const [minProfit, setMinProfit] = useState<string>("");
+  const [minSavings, setMinSavings] = useState<string>("");
   const [loadingDeals, setLoadingDeals] = useState(false);
   const [error, setError] = useState("");
   const [predictions, setPredictions] = useState<Record<string, PricePrediction>>({});
@@ -64,7 +64,7 @@ export default function DealsPage() {
         const data = await getDeals(idToken, {
           tier: selectedTier || undefined,
           niche: selectedNiche || undefined,
-          min_profit: minProfit ? parseFloat(minProfit) : undefined,
+          min_savings: minSavings ? parseFloat(minSavings) : undefined,
           limit: 100,
         });
         // Client-side filter for nearby/online
@@ -91,7 +91,7 @@ export default function DealsPage() {
     } finally {
       setLoadingDeals(false);
     }
-  }, [idToken, selectedTier, selectedNiche, minProfit, filterSource]);
+  }, [idToken, selectedTier, selectedNiche, minSavings, filterSource]);
 
   const loadStats = useCallback(async () => {
     if (!idToken) return;
@@ -337,7 +337,7 @@ export default function DealsPage() {
               Deal Feed
             </h1>
             <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-              Live arbitrage opportunities scraped from 500+ retailers. Sorted by profit.
+              Live retail discounts and arbitrage opportunities from major deal feeds. Sorted by savings.
             </p>
 
             {/* Stats */}
@@ -452,9 +452,9 @@ export default function DealsPage() {
 
             <input
               type="number"
-              value={minProfit}
-              onChange={(e) => setMinProfit(e.target.value)}
-              placeholder="Min profit $"
+              value={minSavings}
+              onChange={(e) => setMinSavings(e.target.value)}
+              placeholder="Min savings $"
               className="w-32 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-base text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 focus:outline-none focus:ring-2 focus:ring-emerald-500"
             />
 
@@ -469,11 +469,11 @@ export default function DealsPage() {
               ))}
             </select>
 
-            {(selectedTier || minProfit || selectedNiche || searchQuery || filterCategory) && (
+            {(selectedTier || minSavings || selectedNiche || searchQuery || filterCategory) && (
               <button
                 onClick={() => {
                   setSelectedTier("");
-                  setMinProfit("");
+                  setMinSavings("");
                   setSelectedNiche("");
                   setSearchQuery("");
                   setFilterCategory(null);
@@ -519,7 +519,7 @@ export default function DealsPage() {
                 <p className="text-sm text-zinc-500 dark:text-zinc-400">
                   {searchQuery.trim()
                     ? `No deals matching "${searchQuery.trim()}". Try a different search or clear filters.`
-                    : "No deals found yet. Deals appear here when the scanner finds profitable arbitrage opportunities."}
+                    : "No deals found yet. Deals appear here when the scanner finds qualifying discounts or arbitrage opportunities."}
                 </p>
               </div>
             ) : (
@@ -635,14 +635,6 @@ export default function DealsPage() {
                                 {savings > 0 && (
                                   <p className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
                                     Save ${savings.toFixed(2)} ({discount}%)
-                                  </p>
-                                )}
-
-                                {/* Profit (for logged-in users) */}
-                                {deal.net_profit && deal.net_profit > 0 && (
-                                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                                    Profit: <span className="font-semibold text-emerald-600 dark:text-emerald-400">${deal.net_profit.toFixed(2)}</span>
-                                    {deal.roi && <span className="ml-1">({(deal.roi * 100).toFixed(0)}% ROI)</span>}
                                   </p>
                                 )}
 

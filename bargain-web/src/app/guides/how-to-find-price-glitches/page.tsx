@@ -50,8 +50,8 @@ export default function PriceGlitchGuide() {
       {
         "@type": "HowToStep",
         position: 2,
-        name: "Use a real-time deal scanner",
-        text: "Sign up for BargainHuntrs which scans 500+ retailers in real time and alerts you when pricing glitches are detected. This is the fastest way to find glitches before they're corrected.",
+        name: "Use a automated deal scanner",
+        text: "Sign up for BargainHuntrs, which checks major retail and affiliate deal feeds on a recurring schedule and alerts you when extreme markdowns are detected. Deep drops can be corrected, sell out, or turn out to be data mismatches.",
       },
       {
         "@type": "HowToStep",
@@ -123,16 +123,16 @@ export default function PriceGlitchGuide() {
 
           <h2>5 Strategies to Find Price Glitches</h2>
 
-          <h3>1. Use a Real-Time Deal Scanner</h3>
+          <h3>1. Use an Automated Deal Scanner</h3>
           <p>
-            The fastest way to find price glitches is to use a tool that scans retailers in real
+            A practical way to find price glitches is to use a tool that scans retailers in real
             time. <Link href="/" className="text-blue-600 hover:text-blue-700">BargainHuntrs</Link> scans
-            500+ retailers and uses automated algorithms to detect pricing anomalies. When a
-            product&apos;s price drops by 75% or more compared to its historical average, it&apos;s
+            major retail and affiliate deal feeds and uses automated algorithms to detect pricing anomalies. When a
+            product&apos;s price drops by 75% or more compared to its tracked reference price, it&apos;s
             flagged as a potential glitch.
           </p>
           <p>
-            You can also set up alerts so you&apos;re notified the moment a glitch is detected.
+            You can also set up alerts so you&apos;re notified when a glitch is detected.
           </p>
 
           <h3>2. Monitor High-Risk Categories</h3>
@@ -203,7 +203,7 @@ export default function PriceGlitchGuide() {
           <h2>Start Finding Glitches Today</h2>
           <p>
             Ready to start scoring 75%+ discounts? <Link href="/signup" className="text-blue-600 hover:text-blue-700">Sign
-            up for BargainHuntrs</Link> (it&apos;s free) and start getting real-time deal alerts.
+            up for BargainHuntrs</Link> (it&apos;s free) and start getting deal alerts.
           </p>
           <div className="mt-8 rounded-xl bg-blue-50 p-6 dark:bg-blue-950">
             <p className="text-center">

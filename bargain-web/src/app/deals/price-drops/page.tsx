@@ -5,6 +5,8 @@ import SeoPageLayout from "@/components/SeoPageLayout";
 
 export const dynamic = "force-static";
 
+export const revalidate = 3600;
+
 export const metadata: Metadata = {
   title: "Price Drops Today — Biggest Markdowns Across Top Retailers | BargainHuntrs",
   description:
@@ -42,12 +44,12 @@ const FAQS = [
   {
     question: "What is a price drop?",
     answer:
-      "A price drop is when a retailer lowers the price of a product below its recent average. Our scanners track prices continuously and surface items the moment they fall below their historical average, so you see the markdown while it's still live.",
+      "A price drop is when a retailer lowers the price of a product below its recent average. Our scanners scan prices on a recurring schedule and surface items when they fall below their tracked reference price, so you see the markdown while it's still live.",
   },
   {
     question: "How are these price drops ranked?",
     answer:
-      "Deals on this page are ranked by discount percentage versus each product's historical average price, with bigger dollar savings breaking ties. That means the steepest real markdowns surface first — not inflated 'was' prices.",
+      "Deals on this page are ranked by discount percentage versus each product's tracked reference price, with bigger dollar savings breaking ties. That means the steepest tracked discounts surface first — not inflated 'was' prices.",
   },
   {
     question: "Do price drops last long?",
@@ -102,7 +104,7 @@ export default async function PriceDropsPage() {
       config={{
         title: "Price Drops Today",
         description:
-          "The biggest price drops detected today across Amazon, Walmart, Target, Best Buy, and more — ranked by real discount versus each product's tracked average. Updated hourly.",
+          "The biggest price drops detected today across Amazon, Walmart, Target, Best Buy, and more — ranked by discount versus each product's tracked reference price. Updated hourly.",
         source: "price_drops",
         showRank: true,
         faqs: FAQS,
@@ -112,9 +114,9 @@ export default async function PriceDropsPage() {
           <>
             <p>
               Welcome to <strong>Price Drops Today</strong>. BargainHuntrs tracks product
-              prices across hundreds of retailers and flags every item that falls below
-              its own historical average — so every deal here is a genuine markdown,
-              not a manufactured &quot;was&quot; price.
+              prices across major retail and affiliate deal feeds and flags every item that falls below
+              its own tracked reference price — a screening signal that helps avoid relying only
+              on a manufactured &quot;was&quot; price.
             </p>
             <p>
               Big drops move fast: prices revert and stock runs out. Each card shows the

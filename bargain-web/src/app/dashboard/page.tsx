@@ -33,7 +33,11 @@ import {
   type ProfitSummary,
   getDropshipPools,
   getMyDropshipCommits,
+  getAlerts,
+  markAlertRead,
+  deleteAlert,
   type DropshipPool,
+  type UserAlert,
 } from "@/lib/api";
 import PhoneVerify from "@/components/PhoneVerify";
 import ProfitCalculator from "@/components/tools/ProfitCalculator";
@@ -61,7 +65,7 @@ interface WatchlistItem {
   created_at: string;
 }
 
-type TabKey = "haul" | "saved" | "shopping" | "wishlist" | "bolo" | "watchlist" | "dropship" | "tools";
+type TabKey = "haul" | "saved" | "shopping" | "wishlist" | "bolo" | "watchlist" | "alerts" | "dropship" | "tools";
 type ToolKey = "profit" | "listing" | "realestate";
 
 interface ToolPrefill {
@@ -78,6 +82,7 @@ const TABS: { key: TabKey; label: string; hint: string }[] = [
   { key: "wishlist", label: "Wishlist", hint: "Wants you're watching" },
   { key: "bolo", label: "BOLO", hint: "Be on the lookout — we match new deals to these" },
   { key: "watchlist", label: "Watchlist", hint: "Price-tracking alerts" },
+  { key: "alerts", label: "Alerts", hint: "Deal and watchlist notifications" },
   { key: "dropship", label: "Dropship", hint: "Pool buys — commit units with other hunters at bulk rates" },
   { key: "tools", label: "Tools", hint: "Calculators and generators — no need to leave your HQ" },
 ];
@@ -380,6 +385,8 @@ export default function DashboardPage() {
   const [savingProfile, setSavingProfile] = useState(false);
   const [pools, setPools] = useState<DropshipPool[]>([]);
   const [myPoolCommits, setMyPoolCommits] = useState<DropshipPool[]>([]);
+  const [alerts, setAlerts] = useState<UserAlert[]>([]);
+  const [alertBusy, setAlertBusy] = useState(false);
 
   useEffect(() => {
     if (!loading && !user) {
@@ -400,6 +407,7 @@ export default function DashboardPage() {
       loadLists();
       loadSaved();
       loadPools();
+      loadAlerts();
       getReferralStats(idToken)
         .then((stats) => {
           setReferralCount(stats.referral_count);
@@ -521,6 +529,41 @@ export default function DashboardPage() {
       setMyPoolCommits(mine.filter((p) => p.my_commit));
     } catch {
       // Non-critical
+    }
+  }
+
+  async function loadAlerts() {
+    if (!idToken) return;
+    try {
+      setAlerts(await getAlerts(idToken));
+    } catch {
+      // Non-critical
+    }
+  }
+
+  async function handleMarkAlertRead(alertId: string) {
+    if (!idToken || alertBusy) return;
+    setAlertBusy(true);
+    try {
+      await markAlertRead(idToken, alertId);
+      setAlerts((prev) => prev.map((a) => (a.id === alertId ? { ...a, is_read: true } : a)));
+    } catch {
+      // Non-critical
+    } finally {
+      setAlertBusy(false);
+    }
+  }
+
+  async function handleDeleteAlert(alertId: string) {
+    if (!idToken || alertBusy) return;
+    setAlertBusy(true);
+    try {
+      await deleteAlert(idToken, alertId);
+      setAlerts((prev) => prev.filter((a) => a.id !== alertId));
+    } catch {
+      // Non-critical
+    } finally {
+      setAlertBusy(false);
     }
   }
 
@@ -1079,6 +1122,80 @@ export default function DashboardPage() {
                           >
                             Remove
                           </button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+
+            {/* ── Alerts tab ── */}
+            {tab === "alerts" && (
+              <div>
+                {alerts.length === 0 ? (
+                  <div className="rounded-2xl border border-dashed border-zinc-300 p-10 text-center dark:border-zinc-700">
+                    <p className="text-sm text-zinc-600 dark:text-zinc-400">
+                      No alerts yet. Deal matches and watchlist target crossings will appear here.
+                    </p>
+                  </div>
+                ) : (
+                  <ul className="divide-y divide-zinc-200 rounded-xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">
+                    {alerts.map((alert) => (
+                      <li key={alert.id} className={`px-4 py-4 ${alert.is_read ? "opacity-75" : ""}`}>
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">{alert.title}</p>
+                              {!alert.is_read && (
+                                <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400">
+                                  New
+                                </span>
+                              )}
+                              <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
+                                {alert.type.replace(/_/g, " ")}
+                              </span>
+                            </div>
+                            {alert.description && (
+                              <p className="mt-1 whitespace-pre-line text-xs text-zinc-600 dark:text-zinc-400">
+                                {alert.description}
+                              </p>
+                            )}
+                            <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-500">
+                              {new Date(alert.created_at).toLocaleString()}
+                              {alert.sent_at ? " · emailed" : alert.status === "delayed" ? " · email delayed" : ""}
+                            </p>
+                          </div>
+                          <div className="flex shrink-0 flex-col items-end gap-2">
+                            {alert.source_url && (
+                              <a
+                                href={alert.source_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-900 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-50 dark:hover:bg-zinc-800"
+                              >
+                                Open ↗
+                              </a>
+                            )}
+                            <div className="flex items-center gap-2">
+                              {!alert.is_read && (
+                                <button
+                                  onClick={() => handleMarkAlertRead(alert.id)}
+                                  disabled={alertBusy}
+                                  className="text-xs font-medium text-emerald-600 hover:text-emerald-700 disabled:opacity-50 dark:text-emerald-400"
+                                >
+                                  Mark read
+                                </button>
+                              )}
+                              <button
+                                onClick={() => handleDeleteAlert(alert.id)}
+                                disabled={alertBusy}
+                                className="text-xs text-zinc-400 hover:text-red-500 disabled:opacity-50"
+                              >
+                                Remove
+                              </button>
+                            </div>
+                          </div>
                         </div>
                       </li>
                     ))}

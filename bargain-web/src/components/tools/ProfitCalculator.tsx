@@ -492,8 +492,8 @@ export default function ProfitCalculator({
                 Find deals worth flipping.
               </h2>
               <p className="mt-3 text-sm text-zinc-400 dark:text-zinc-600 max-w-lg mx-auto">
-                BargainHuntrs scans 500+ retailers in real time and surfaces clearance deals and price glitches with
-                the profit spread already calculated. Stop guessing — start flipping.
+                BargainHuntrs checks major retail and affiliate deal feeds on a recurring schedule and surfaces clearance deals and extreme markdowns with
+                discount data and price context. Run the numbers before you buy.
               </p>
               <div className="mt-6">
                 <Link

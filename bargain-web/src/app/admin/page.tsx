@@ -11,7 +11,6 @@ import {
   getCommunityDeals,
   moderateCommunityDeal,
   getVoucherWinners,
-  runVoucherDraw,
   markVoucherPaid,
   getCommunityStats,
   type CommunityDeal,
@@ -48,7 +47,6 @@ export default function AdminPage() {
   // Voucher state
   const [winners, setWinners] = useState<VoucherWinner[]>([]);
   const [winnersLoading, setWinnersLoading] = useState(false);
-  const [drawLoading, setDrawLoading] = useState(false);
   const [paidLoading, setPaidLoading] = useState<string | null>(null);
 
   // Stats state
@@ -162,21 +160,6 @@ export default function AdminPage() {
     }
   }
 
-  async function handleDraw() {
-    if (!idToken) return;
-    setDrawLoading(true);
-    clearMessages();
-    try {
-      const result = await runVoucherDraw(idToken);
-      setSuccess(`Voucher draw complete! Winner: ${result.winner.user_name} (${result.winner.aura_points_at_draw} Aura)`);
-      await loadWinners();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to run voucher draw");
-    } finally {
-      setDrawLoading(false);
-    }
-  }
-
   async function handleMarkPaid(winnerId: string) {
     if (!idToken) return;
     setPaidLoading(winnerId);
@@ -234,7 +217,7 @@ export default function AdminPage() {
           <div>
             <h1 className="text-2xl font-black text-zinc-900 dark:text-zinc-50">Admin Dashboard</h1>
             <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-              Moderate community deals, run voucher draws, and view community stats.
+              Moderate community deals and view community stats. Prize draws are disabled pending official rules.
             </p>
           </div>
           <Link
@@ -423,11 +406,11 @@ export default function AdminPage() {
                   {winnersLoading ? "Loading..." : "Refresh"}
                 </button>
                 <button
-                  onClick={handleDraw}
-                  disabled={drawLoading}
-                  className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-blue-700 disabled:opacity-50"
+                  disabled
+                  title="Prize draws require approved and published official rules before they can run."
+                  className="rounded-lg bg-zinc-300 px-4 py-2 text-sm font-bold text-zinc-500 dark:bg-zinc-800 dark:text-zinc-500"
                 >
-                  {drawLoading ? "Drawing..." : "Run Monthly Draw"}
+                  Draw disabled pending rules
                 </button>
               </div>
             </div>
@@ -438,7 +421,7 @@ export default function AdminPage() {
               </div>
             ) : winners.length === 0 ? (
               <div className="rounded-2xl border border-zinc-200 bg-white p-12 text-center dark:border-zinc-800 dark:bg-zinc-900">
-                <p className="text-sm text-zinc-500 dark:text-zinc-400">No voucher draws yet. Run the monthly draw to pick a winner.</p>
+                <p className="text-sm text-zinc-500 dark:text-zinc-400">No voucher draws yet. Prize draws remain disabled until official rules are approved and published.</p>
               </div>
             ) : (
               <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">

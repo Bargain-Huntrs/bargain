@@ -7,11 +7,11 @@ import { getAiDealVerdict, getAiStatus, type AiDealVerdict } from "@/lib/api";
 
 const VERDICT_STYLES: Record<string, { label: string; classes: string }> = {
   buy: {
-    label: "BUY",
+    label: "POTENTIAL",
     classes: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400",
   },
   wait: {
-    label: "WAIT",
+    label: "VERIFY / WAIT",
     classes: "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-400",
   },
   monitor: {
@@ -19,7 +19,7 @@ const VERDICT_STYLES: Record<string, { label: string; classes: string }> = {
     classes: "bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-400",
   },
   skip: {
-    label: "SKIP",
+    label: "CAUTION",
     classes: "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-400",
   },
 };
@@ -85,7 +85,7 @@ export default function AiVerdict({ dealId }: { dealId: string }) {
               {style!.label}
             </span>
             <span className="text-xs text-zinc-500 dark:text-zinc-400">
-              {verdict.confidence}% confidence
+              {verdict.confidence}% model confidence
               {verdict.source === "rules" && " · quick analysis"}
             </span>
           </div>
@@ -96,13 +96,13 @@ export default function AiVerdict({ dealId }: { dealId: string }) {
 
           {verdict.fair_price && (
             <p className="mt-2 text-xs text-zinc-600 dark:text-zinc-300">
-              <span className="font-semibold">Fair price: </span>
+              <span className="font-semibold">Reference-price context: </span>
               {verdict.fair_price}
             </p>
           )}
           {verdict.resale_margin && (
             <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-300">
-              <span className="font-semibold">Resale margin: </span>
+              <span className="font-semibold">Resale margin estimate: </span>
               {verdict.resale_margin}
             </p>
           )}
@@ -116,6 +116,9 @@ export default function AiVerdict({ dealId }: { dealId: string }) {
               ))}
             </ul>
           )}
+          <p className="mt-3 border-t border-zinc-200 pt-2 text-[11px] leading-snug text-zinc-500 dark:border-zinc-700 dark:text-zinc-400">
+            Screening estimate only — not shopping, resale, or investment advice. Confirm the live merchant price, seller, fees, demand, shipping, and return terms before spending money.
+          </p>
         </div>
       )}
 

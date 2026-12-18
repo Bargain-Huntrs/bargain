@@ -16,7 +16,7 @@ import {
   type ArbitrageDeal,
 } from "@/lib/api";
 
-type SectionKey = "trending" | "drops" | "profit";
+type SectionKey = "trending" | "drops" | "savings";
 
 const SECTION_PAGE_SIZE = 12;
 
@@ -40,13 +40,9 @@ function savingsAmount(deal: ArbitrageDeal): number {
   return 0;
 }
 
-/** Trending score: a blended rank combining profit, ROI, and discount. */
+/** Trending score: a blended rank combining discount depth and dollar savings. */
 function trendingScore(deal: ArbitrageDeal): number {
-  const profit = deal.net_profit ?? 0;
-  const roi = (deal.roi ?? 0) * 100; // stored as a fraction (0.95 = 95%)
-  const discount = discountPercent(deal);
-  // Weighted blend — profit in dollars, roi & discount as percentages.
-  return profit * 1.0 + roi * 0.5 + discount * 0.3;
+  return savingsAmount(deal) + discountPercent(deal) * 0.5;
 }
 
 function retailerName(retailer?: string): string {
@@ -83,7 +79,7 @@ export default function TrendingDealsClient() {
   const [visibleCounts, setVisibleCounts] = useState<Record<SectionKey, number>>({
     trending: SECTION_PAGE_SIZE,
     drops: SECTION_PAGE_SIZE,
-    profit: SECTION_PAGE_SIZE,
+    savings: SECTION_PAGE_SIZE,
   });
   const [clickingDeal, setClickingDeal] = useState<string | null>(null);
 
@@ -125,11 +121,11 @@ export default function TrendingDealsClient() {
     [allDeals]
   );
 
-  const highestProfit = useMemo(
+  const biggestSavings = useMemo(
     () =>
       allDeals
         .slice()
-        .sort((a, b) => (b.net_profit ?? 0) - (a.net_profit ?? 0)),
+        .sort((a, b) => savingsAmount(b) - savingsAmount(a)),
     [allDeals]
   );
 
@@ -174,9 +170,9 @@ export default function TrendingDealsClient() {
   );
 
   const sections: { key: SectionKey; label: string; icon: string; deals: ArbitrageDeal[] }[] = [
-    { key: "trending", label: "Trending Now", icon: "🔥", deals: trendingDeals },
+    { key: "trending", label: "Top Deals Now", icon: "🔥", deals: trendingDeals },
     { key: "drops", label: "Biggest Price Drops", icon: "📉", deals: biggestDrops },
-    { key: "profit", label: "Highest Profit Potential", icon: "💰", deals: highestProfit },
+    { key: "savings", label: "Biggest Savings", icon: "💰", deals: biggestSavings },
   ];
 
   return (
@@ -197,7 +193,7 @@ export default function TrendingDealsClient() {
               Trending Deals
             </h1>
             <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-              The hottest deals right now — biggest drops, highest profits, and most popular finds.
+              Top deals right now — biggest drops and largest tracked dollar savings.
             </p>
           </div>
         </section>
@@ -274,10 +270,10 @@ export default function TrendingDealsClient() {
                         <h2 className="text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
                           <span className="mr-1.5">{section.icon}</span>
                           {section.key === "trending"
-                            ? "Trending Now"
+                            ? "Top Deals Now"
                             : section.key === "drops"
                               ? "Biggest Price Drops"
-                              : "Highest Profit Potential"}
+                              : "Biggest Savings"}
                         </h2>
                         <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
                           {section.deals.length}
@@ -286,7 +282,7 @@ export default function TrendingDealsClient() {
 
                       {section.key === "trending" && (
                         <p className="mb-4 text-sm text-zinc-500 dark:text-zinc-400">
-                          Most popular deals right now, ranked by a blended trending score of profit, ROI, and discount.
+                          Top deals right now, ranked by discount depth and dollar savings.
                         </p>
                       )}
                       {section.key === "drops" && (
@@ -294,9 +290,9 @@ export default function TrendingDealsClient() {
                           The steepest price drops across all retailers — ranked by discount percentage.
                         </p>
                       )}
-                      {section.key === "profit" && (
+                      {section.key === "savings" && (
                         <p className="mb-4 text-sm text-zinc-500 dark:text-zinc-400">
-                          The highest-profit flips available now — ranked by net profit.
+                          The largest dollar savings available now — ranked by tracked reference-price savings.
                         </p>
                       )}
 
@@ -305,9 +301,6 @@ export default function TrendingDealsClient() {
                           const discount = discountPercent(deal);
                           const savings = savingsAmount(deal);
                           const retailer = retailerName(deal.retailer);
-                          const roiPct =
-                            deal.roi != null ? Math.round(deal.roi * 100) : null;
-
                           return (
                             <Link
                               key={deal.id}
@@ -350,9 +343,9 @@ export default function TrendingDealsClient() {
                                     Save ${savings.toFixed(0)}
                                   </div>
                                 )}
-                                {section.key === "profit" && roiPct != null && roiPct > 100 && (
+                                {section.key === "savings" && savings > 50 && (
                                   <div className="absolute top-2 left-2 rounded-md bg-emerald-500 px-2 py-1 text-xs font-bold text-white shadow-sm">
-                                    🏆 Best flip
+                                    🏆 Big savings
                                   </div>
                                 )}
 
@@ -360,12 +353,6 @@ export default function TrendingDealsClient() {
                                 {section.key === "drops" && discount > 0 && (
                                   <div className="absolute top-2 right-2 rounded-md bg-red-600 px-2 py-1 text-xs font-bold text-white shadow-sm">
                                     {discount}% OFF
-                                  </div>
-                                )}
-                                {/* ROI badge (profit section) */}
-                                {section.key === "profit" && roiPct != null && (
-                                  <div className="absolute top-2 right-2 rounded-md bg-emerald-600 px-2 py-1 text-xs font-bold text-white shadow-sm">
-                                    {roiPct}% ROI
                                   </div>
                                 )}
                                 {/* Discount badge (trending section) */}
@@ -412,45 +399,20 @@ export default function TrendingDealsClient() {
                                         </p>
                                       )}
 
-                                      {/* Profit section: sell price + net profit */}
-                                      {section.key === "profit" && (
-                                        <div className="space-y-0.5">
-                                          <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                                            Buy:{" "}
-                                            <span className="font-semibold text-zinc-900 dark:text-zinc-50">
-                                              ${deal.buy_price.toFixed(2)}
-                                            </span>
-                                            {" · "}
-                                            Sell:{" "}
-                                            <span className="font-semibold text-zinc-900 dark:text-zinc-50">
-                                              ${deal.sell_price.toFixed(2)}
-                                            </span>
-                                          </p>
-                                          {deal.net_profit != null && deal.net_profit > 0 && (
-                                            <p className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
-                                              Net profit: ${deal.net_profit.toFixed(2)}
-                                              {roiPct != null && <span className="ml-1">({roiPct}% ROI)</span>}
-                                            </p>
-                                          )}
-                                        </div>
+                                      {/* Savings section: tracked reference savings */}
+                                      {section.key === "savings" && savings > 0 && (
+                                        <p className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                                          Save ${savings.toFixed(2)} vs tracked reference price
+                                        </p>
                                       )}
 
-                                      {/* Trending section: discount + profit summary */}
+                                      {/* Trending section: discount + savings summary */}
                                       {section.key === "trending" && (
                                         <div className="space-y-0.5">
                                           {discount > 0 && (
                                             <p className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
                                               {discount}% off
                                               {savings > 0 && <span className="ml-1">· Save ${savings.toFixed(2)}</span>}
-                                            </p>
-                                          )}
-                                          {deal.net_profit != null && deal.net_profit > 0 && (
-                                            <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                                              Profit:{" "}
-                                              <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                                                ${deal.net_profit.toFixed(2)}
-                                              </span>
-                                              {roiPct != null && <span className="ml-1">({roiPct}% ROI)</span>}
                                             </p>
                                           )}
                                         </div>

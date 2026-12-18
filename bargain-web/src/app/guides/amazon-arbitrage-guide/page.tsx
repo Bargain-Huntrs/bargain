@@ -111,7 +111,7 @@ export default function AmazonArbitrageGuide() {
           </ul>
           <p>
             <Link href="/" className="text-blue-600 hover:text-blue-700">BargainHuntrs</Link> automates
-            this process by scanning 500+ retailers and flagging products with 50%+ discounts that
+            this process by scanning major retail and affiliate deal feeds and flagging products with 50%+ discounts that
             have resale potential.
           </p>
 

@@ -5,12 +5,6 @@ import { getPublicDeals, type ArbitrageDeal } from "@/lib/api";
 
 // ─── Helpers ───────────────────────────────────────────────────────────────
 
-const NAMES = [
-  "Sarah", "Mike", "Jessica", "Tyler", "Ashley", "James", "Rachel",
-  "Daniel", "Amanda", "Brandon", "Emma", "Jacob", "Olivia", "Noah",
-  "Sophia", "Mason", "Ava", "Logan", "Grace", "Ethan",
-];
-
 const RETAILER_LABELS: Record<string, string> = {
   amazon: "Amazon",
   home_depot: "Home Depot",
@@ -66,15 +60,15 @@ function discountPercent(deal: ArbitrageDeal): number {
   return 0;
 }
 
-function pick<T>(arr: T[]): T {
-  return arr[Math.floor(Math.random() * arr.length)];
-}
-
-function randomTimeAgo(): string {
-  const r = Math.random();
-  if (r < 0.5) return `${Math.floor(Math.random() * 30) + 3}s ago`;
-  if (r < 0.85) return `${Math.floor(Math.random() * 9) + 1}m ago`;
-  return `${Math.floor(Math.random() * 3) + 1}m ago`;
+function timeAgo(iso?: string): string {
+  if (!iso) return "recently";
+  const seconds = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+  if (seconds < 60) return `${Math.max(1, seconds)}s ago`;
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  return `${Math.floor(hours / 24)}d ago`;
 }
 
 interface ActivityNotification {
@@ -84,53 +78,30 @@ interface ActivityNotification {
 }
 
 function buildNotification(deal: ArbitrageDeal): ActivityNotification {
-  const name = pick(NAMES);
   const title = truncate(deal.title, 40);
   const discount = discountPercent(deal);
   const retailer = retailerLabel(deal.retailer);
-  const netProfit = deal.net_profit ?? 0;
+  const when = timeAgo(deal.detected_at);
 
-  const templates: ActivityNotification[] = [];
-
-  // 🔥 Hot deal (snagged)
   if (deal.historical_avg && deal.historical_avg > deal.buy_price) {
-    templates.push({
+    return {
       icon: "🔥",
-      message: `${name} just snagged ${title} for $${deal.buy_price.toFixed(0)} (was $${deal.historical_avg.toFixed(0)})`,
-      timeAgo: randomTimeAgo(),
-    });
+      message: `Price drop spotted: ${title} for $${deal.buy_price.toFixed(0)} (reference $${deal.historical_avg.toFixed(0)})`,
+      timeAgo: when,
+    };
   }
-
-  // 📦 New deal alert
-  templates.push({
-    icon: "📦",
-    message: `New deal alert: ${title} dropped to $${deal.buy_price.toFixed(0)} at ${retailer}`,
-    timeAgo: randomTimeAgo(),
-  });
-
-  // 💰 Profit
-  if (netProfit > 0) {
-    templates.push({
-      icon: "💰",
-      message: `${name} could profit $${netProfit.toFixed(0)} on ${truncate(deal.title, 30)}`,
-      timeAgo: randomTimeAgo(),
-    });
-  }
-
-  // 🏷️ Discount
   if (discount > 0) {
-    templates.push({
+    return {
       icon: "🏷️",
-      message: `${discount}% off: ${title} — now $${deal.buy_price.toFixed(0)}`,
-      timeAgo: randomTimeAgo(),
-    });
+      message: `${discount}% off spotted: ${title} — now $${deal.buy_price.toFixed(0)}`,
+      timeAgo: when,
+    };
   }
-
-  return pick(templates.length ? templates : [{
+  return {
     icon: "📦",
-    message: `New deal alert: ${title} dropped to $${deal.buy_price.toFixed(0)} at ${retailer}`,
-    timeAgo: randomTimeAgo(),
-  }]);
+    message: `New deal spotted: ${title} at ${retailer} for $${deal.buy_price.toFixed(0)}`,
+    timeAgo: when,
+  };
 }
 
 // ─── Component ─────────────────────────────────────────────────────────────
@@ -142,7 +113,7 @@ export default function LiveActivityFeed() {
   const [dismissed, setDismissed] = useState(false);
   const indexRef = useRef(0);
 
-  // Fetch deals on mount (fail silently — this is non-critical social proof)
+  // Fetch deals on mount (fail silently — this is supplemental site activity)
   useEffect(() => {
     let cancelled = false;
     getPublicDeals(20, 0)

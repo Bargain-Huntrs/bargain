@@ -51,7 +51,7 @@ export const MERCHANTS: Record<string, Merchant> = {
       },
       {
         q: "Are 'was' prices on Amazon real?",
-        a: "Not always. List prices can be set by sellers. We compare current prices to the item's actual recent price history so the discount percentages you see here reflect a real markdown.",
+        a: "Not always. List prices can be set by sellers. We compare current prices to the item's tracked reference data so the discount percentages you see here reflect a real markdown.",
       },
     ],
   },
@@ -67,7 +67,7 @@ export const MERCHANTS: Record<string, Merchant> = {
     about: [
       "Walmart's deal engine runs on three rhythms. Rollbacks are the flagship markdown — flagged right on the product page and usually lasting weeks. Flash Deals are shorter online-only drops, often 24-72 hours, that tend to hit electronics, toys, and seasonal items. And clearance is continuous: stores and the website mark down overstock constantly, with the online clearance section refreshed most heavily at month-end and season changes.",
       "Walmart+ members get early access to the biggest drops — Black Friday deals typically open to members hours before everyone else, which is when the doorbusters actually sell out. Free shipping on most items doesn't require the membership, but early access is the real deal-hunting perk.",
-      "Watch third-party sellers on Walmart Marketplace the same way you'd vet Amazon sellers: 'Sold and shipped by Walmart' is the safe default, while marketplace sellers vary. The Rollback and clearance filters on our feed below already screen for real markdowns versus each item's price history.",
+      "Watch third-party sellers on Walmart Marketplace the same way you'd vet Amazon sellers: 'Sold and shipped by Walmart' is the safe default, while marketplace sellers vary. The Rollback and clearance filters on our feed below already screen for tracked discounts versus reference data.",
     ],
     tips: [
       "Sort clearance by biggest percentage drop — Walmart's online clearance goes deeper than in-store tags because it clears distribution-center stock.",
@@ -271,7 +271,7 @@ export const MERCHANTS: Record<string, Merchant> = {
     about: [
       "Kohl's pricing is a system, not a sticker. The core mechanic is Kohl's Cash: during earn windows you collect $10 per $50 spent, redeemable on a later visit. Combined with Kohl's Rewards (5% back as Kohl's Cash on every purchase) and frequent stackable percent-off coupons, the effective discount on a well-timed order regularly reaches 40-50%.",
       "The weekly rhythm: percent-off codes (15%/20%/30% tiers, cardholders usually get the top tier) rotate constantly. The biggest events are the Kohl's Cash earn periods — Black Friday week doubles earn rates, making it the highest-value shopping window of the year. Buying during an earn window and spending the cash on already-clearance items is the standard veteran move.",
-      "Watch the exclusions — like most department stores, name brands (Nike, Under Armour, Levi's in some promos) sit out percent-off codes. The deals below track real markdowns on Kohl's inventory, so pair them with a live coupon and an earn window for the full stack.",
+      "Watch the exclusions — like most department stores, name brands (Nike, Under Armour, Levi's in some promos) sit out percent-off codes. The deals below track discounts on Kohl's inventory, so pair them with a live coupon and an earn window for the full stack.",
     ],
     tips: [
       "Buy during Kohl's Cash earn windows — the $10-per-$50 return is a built-in second discount.",
@@ -339,7 +339,7 @@ export const MERCHANTS: Record<string, Merchant> = {
     about: [
       "AliExpress pricing is a stacking game. Store coupons (issued per seller) combine with platform coupons (AliExpress-issued) and coins (earned via daily check-ins and games) — a properly stacked order routinely runs 20-40% below listed price. 'Choice' items add fixed shipping and faster delivery for a small premium that's usually worth it.",
       "The calendar events that matter: the 11.11 Global Shopping Festival (November 11) is the biggest sale of the year by a wide margin, with the Anniversary Sale (March), mid-year sale (June), and Black Friday as secondary peaks. Prices genuinely drop during events — unlike many retailers, base prices are low enough that event cuts produce standout numbers.",
-      "The tradeoff is lead time and seller vetting. Shipping runs days-to-weeks depending on fulfillment channel; 'AliExpress Selection' and Choice listings ship fastest. Store ratings above 95% positive with hundreds of orders are the safe floor. Our feed flags markdowns versus recent price history so the discounts shown are real, not list-price theater.",
+      "The tradeoff is lead time and seller vetting. Shipping runs days-to-weeks depending on fulfillment channel; 'AliExpress Selection' and Choice listings ship fastest. Store ratings above 95% positive with hundreds of orders are the safe floor. Our feed flags markdowns versus tracked reference data so the discounts shown are screened against tracked prices.",
     ],
     tips: [
       "Stack all three layers: store coupon + platform coupon + coins — check your coupon wallet before checkout.",
@@ -407,7 +407,7 @@ export const MERCHANTS: Record<string, Merchant> = {
     about: [
       "Office Depot's discount pattern is weekly-ad-driven: new markdowns rotate in each Sunday covering office supplies, tech accessories, paper, and furniture. The clearance section online carries deeper cuts — 40-60% off discontinued tech and furniture — than any single store because it clears regional warehouse stock.",
       "The loyalty program pays 2% back in rewards on most purchases with periodic bonus categories, and members get access to exclusive pricing events. Furniture and seating see the biggest swings — clearance desks and chairs regularly drop below half of original retail.",
-      "Tech items here run hot-and-cold: peripherals and accessories get genuinely aggressive markdowns while laptops and tablets usually match rather than beat big-box competitors. The deals below track actual price history, so you're seeing real drops rather than routine weekly repricing.",
+      "Tech items here run hot-and-cold: peripherals and accessories get genuinely aggressive markdowns while laptops and tablets usually match rather than beat big-box competitors. The deals below compare current prices with tracked reference data, helping screen real markdowns from routine weekly repricing.",
     ],
     tips: [
       "Check the weekly ad cycle — new markdowns land Sundays.",
@@ -441,7 +441,7 @@ export const MERCHANTS: Record<string, Merchant> = {
     about: [
       "Best Buy's deal surface is predictable in structure if not content. The Deal of the Day is a genuine daily markdown (usually one flagship item plus a handful of secondary ones). Open-box items — store returns graded by condition — run 10-20% below new with the same return policy and often full warranty coverage.",
       "My Best Buy members (free tier) get early access to major sales events, and the paid tiers add exclusive pricing plus longer return windows. Black Friday doorbusters go live for members days before the public window — that's when the good SKUs move. Price matching is available at checkout against identical items at major competitors including Amazon.",
-      "Seasonal peaks: Black Friday week and the holiday season are the biggest, with January clearance on TVs post-CES announcement, back-to-college (August) on laptops and dorm gear, and Super Bowl-adjacent TV sales in January-February. The feed below tracks real markdowns against price history.",
+      "Seasonal peaks: Black Friday week and the holiday season are the biggest, with January clearance on TVs post-CES announcement, back-to-college (August) on laptops and dorm gear, and Super Bowl-adjacent TV sales in January-February. The feed below tracks discounts against tracked reference data.",
     ],
     tips: [
       "Open-box 'Excellent' grade is nearly new at 10-20% off — same return window applies.",
@@ -679,7 +679,7 @@ export const MERCHANTS: Record<string, Merchant> = {
     about: [
       "eufy is Anker's smart home brand — robot vacuums, security cameras, video doorbells, and smart locks. The brand's core pitch is no monthly fees: local storage cameras and doorbells where competitors charge subscriptions. That framing matters for deal math — a eufy camera at a modest discount often beats a cheaper competitor once you subtract the subscription cost over two years.",
       "Direct-store promotions are frequent: percentage-off codes (new-customer and seasonal), bundle discounts on multi-camera kits, and certified-refurbished sections that cut prices further with warranty. eufy's own site often undercuts its own Amazon listings during direct-sale events — checking both channels on the same product takes a minute and pays off regularly.",
-      "Seasonal pattern: Black Friday and Prime-adjacent events produce the deepest cuts on flagship vacuums and camera kits; new-model launches push prior-gen prices down meaningfully. The deals below are verified live prices on eufy inventory — we run this program directly.",
+      "Seasonal pattern: Black Friday and Prime-adjacent events produce the deepest cuts on flagship vacuums and camera kits; new-model launches push prior-gen prices down meaningfully. The deals below are tracked prices on eufy inventory — confirm the live merchant price before buying.",
     ],
     tips: [
       "Compare the no-subscription total over two years — eufy's fee-free model changes the math vs. Ring/Nest.",
@@ -747,7 +747,7 @@ export const MERCHANTS: Record<string, Merchant> = {
     about: [
       "Stylevana is a Hong Kong-based retailer for Korean and Japanese beauty — skincare, makeup, and sunscreens at import prices that often undercut US retail significantly. The draw is authentic product at grey-market-avoiding prices with direct-from-brand sourcing claims.",
       "The discount structure is code-heavy: percent-off codes rotate constantly, vana-club points accrue on purchases, and sale events (anniversary, seasonal) push sitewide cuts. Shipping is the tradeoff — free above a threshold, but lead times run one to several weeks, so stock-up planning beats impulse buying.",
-      "Watch for batch and expiry honesty: K-beauty has shelf-life concerns (especially sunscreens) — Stylevana generally maintains decent turnover but checking manufacturing-date stamps on arrival is smart practice. The deals below track real markdowns on their catalog.",
+      "Watch for batch and expiry honesty: K-beauty has shelf-life concerns (especially sunscreens) — Stylevana generally maintains decent turnover but checking manufacturing-date stamps on arrival is smart practice. The deals below track discounts on their catalog.",
     ],
     tips: [
       "Combine sitewide codes with the sale section for the deepest effective discounts.",

@@ -5,6 +5,8 @@ import SeoPageLayout from "@/components/SeoPageLayout";
 
 export const dynamic = "force-static";
 
+export const revalidate = 3600;
+
 export const metadata: Metadata = {
   title: "Clearance Deals — Best Clearance Sales Online | BargainHuntrs",
   description:

@@ -5,15 +5,17 @@ import Footer from "@/components/Footer";
 import AffiliateDisclosure from "@/components/AffiliateDisclosure";
 import { getPublicDeals, type ArbitrageDeal } from "@/lib/api";
 
+export const revalidate = 3600;
+
 export const metadata: Metadata = {
-  title: "Best Deals This Week — Save Up to 70% | BargainHuntrs",
+  title: "Best Deals This Week — Biggest Tracked Savings | BargainHuntrs",
   description:
-    "Find the best deals this week on Amazon, Walmart, and more. Updated daily with the highest ROI arbitrage opportunities.",
+    "Find the best deals this week on Amazon, Walmart, and more. Updated regularly with the largest tracked savings opportunities.",
   alternates: { canonical: "/deals/best" },
   openGraph: {
-    title: "Best Deals This Week — Save Up to 70% | BargainHuntrs",
+    title: "Best Deals This Week — Biggest Tracked Savings | BargainHuntrs",
     description:
-      "Find the best deals this week on Amazon, Walmart, and more. Updated daily with the highest ROI arbitrage opportunities.",
+      "Find the best deals this week on Amazon, Walmart, and more. Updated regularly with the largest tracked savings opportunities.",
     url: "/deals/best",
   },
 };
@@ -56,10 +58,14 @@ export default async function BestDealsPage() {
   let error = "";
   try {
     const data = await getPublicDeals(100, 0);
-    // Sort by ROI (desc), fall back to net_profit, then take top 20
+    // Sort by dollar savings, then discount percentage, and take the top 20.
+    const savings = (deal: ArbitrageDeal) =>
+      deal.historical_avg && deal.historical_avg > deal.buy_price
+        ? deal.historical_avg - deal.buy_price
+        : 0;
     deals = data
       .slice()
-      .sort((a, b) => (b.roi ?? 0) - (a.roi ?? 0) || (b.net_profit ?? 0) - (a.net_profit ?? 0))
+      .sort((a, b) => savings(b) - savings(a) || discountPercent(b) - discountPercent(a))
       .slice(0, 20);
   } catch (err) {
     error = err instanceof Error ? err.message : "Failed to load deals";
@@ -82,8 +88,8 @@ export default async function BestDealsPage() {
             Best Deals This Week
           </h1>
           <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-            The top 20 deals ranked by ROI and profit. Updated daily with the
-            highest-value arbitrage opportunities from Amazon, Walmart, and more.
+            The top 20 deals ranked by tracked dollar savings and discount depth. Updated regularly with
+            large tracked discounts across retail and affiliate deal feeds.
           </p>
 
           {error ? (
@@ -136,11 +142,6 @@ export default async function BestDealsPage() {
                             {discount}% OFF
                           </span>
                         )}
-                        {deal.roi != null && (
-                          <span className="rounded-md bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400">
-                            {Math.round(deal.roi * 100)}% ROI
-                          </span>
-                        )}
                       </div>
 
                       <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-50 line-clamp-2 mb-2">
@@ -156,9 +157,9 @@ export default async function BestDealsPage() {
                             ${deal.historical_avg.toFixed(2)}
                           </span>
                         )}
-                        {deal.net_profit != null && (
+                        {deal.historical_avg && deal.historical_avg > deal.buy_price && (
                           <span className="ml-auto text-xs font-medium text-emerald-600 dark:text-emerald-400">
-                            Profit ${deal.net_profit.toFixed(2)}
+                            Save ${(deal.historical_avg - deal.buy_price).toFixed(2)}
                           </span>
                         )}
                       </div>

@@ -11,12 +11,12 @@ export const revalidate = 3600;
 export const metadata: Metadata = {
   title: "Store Deals — Deals by Retailer",
   description:
-    "Browse today's best deals by store. Live deals from Amazon, Walmart, Target, Best Buy, and hundreds more retailers — updated throughout the day.",
+    "Browse today's best deals by store. Live deals from Amazon, Walmart, Target, Best Buy, and other retail sources — updated throughout the day.",
   alternates: { canonical: "/stores" },
   openGraph: {
     title: "Store Deals — Deals by Retailer",
     description:
-      "Browse today's best deals by store. Live deals from Amazon, Walmart, Target, Best Buy, and hundreds more retailers.",
+      "Browse today's best deals by store. Live deals from Amazon, Walmart, Target, Best Buy, and other retail sources.",
     url: "/stores",
   },
 };

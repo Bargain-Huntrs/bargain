@@ -6,14 +6,14 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "Live Deal Feed — Arbitrage Deals Updated Continuously",
   description:
-    "Browse live arbitrage deals, price glitches, and clearance finds scraped from 500+ retailers. Sorted by profit — sign up free to save deals, build a watchlist, and enable deal alerts.",
+    "Browse live discount deals, extreme markdowns, and clearance finds from major retail and affiliate deal feeds. Sorted by tracked savings — sign up free to save deals, build a watchlist, and enable deal alerts.",
   alternates: { canonical: "/deals" },
   openGraph: {
     type: "website",
     siteName: "BargainHuntrs",
     title: "Live Deal Feed — Arbitrage Deals Updated Continuously | BargainHuntrs",
     description:
-      "Browse live arbitrage deals, price glitches, and clearance finds scraped from 500+ retailers.",
+      "Browse live discount deals, extreme markdowns, and clearance finds from major retail and affiliate deal feeds.",
     url: "/deals",
   },
   twitter: {
@@ -22,7 +22,7 @@ export const metadata: Metadata = {
     creator: "@bargain4huntrs",
     title: "Live Deal Feed — Arbitrage Deals Updated Continuously | BargainHuntrs",
     description:
-      "Browse live arbitrage deals, price glitches, and clearance finds scraped from 500+ retailers.",
+      "Browse live discount deals, extreme markdowns, and clearance finds from major retail and affiliate deal feeds.",
   },
 };
 

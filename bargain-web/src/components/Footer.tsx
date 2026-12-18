@@ -31,7 +31,7 @@ export default function Footer() {
               />
             </Link>
             <p className="mt-3 text-sm text-zinc-500 dark:text-zinc-400 max-w-xs leading-relaxed">
-              Arbitrage intelligence platform. We scan 500+ retailers in real time, catch pricing glitches within seconds, and show you the exact profit spread before you spend a dollar.
+              Deal research platform. We check major retail and affiliate deal feeds on a recurring schedule, flag extreme markdowns, and give you numbers to verify before you spend a dollar.
             </p>
             <div className="mt-5 flex items-center gap-3">
               {/* Twitter/X */}
@@ -146,7 +146,7 @@ export default function Footer() {
         <div className="mt-12 border-t border-zinc-100 dark:border-zinc-800 pt-6 flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <p className="text-xs text-zinc-400 dark:text-zinc-600">
-              &copy; {year} BargainHuntrs, Inc. All rights reserved.
+              &copy; {year} BargainHuntrs All rights reserved.
             </p>
             <p className="text-xs text-zinc-400 dark:text-zinc-600">
               Powered by SI — Super Intelligence

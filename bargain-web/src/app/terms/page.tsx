@@ -32,7 +32,7 @@ export default function TermsPage() {
               <p>
                 By creating an account or using BargainHuntrs (&quot;the Service&quot;), you agree to these
                 Terms of Service (&quot;Terms&quot;). If you do not agree, do not use the Service.
-                These Terms form a binding contract between you and BargainHuntrs, Inc.
+                These Terms form a binding contract between you and BargainHuntrs
               </p>
             </section>
 
@@ -40,7 +40,7 @@ export default function TermsPage() {
               <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">2. Description of the Service</h2>
               <p>
                 BargainHuntrs is a software platform that monitors publicly available retail pricing
-                data, surfaces arbitrage opportunities and pricing anomalies, and delivers alerts to
+                data, surfaces tracked discounts and pricing anomalies, and delivers alerts to
                 subscribers. The Service is an informational tool only. We do not guarantee that any
                 deal, price, or inventory information is accurate, current, or available at time of
                 purchase.
@@ -148,7 +148,7 @@ export default function TermsPage() {
               <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">9. Intellectual property</h2>
               <p>
                 All content, design, algorithms, and software comprising the Service are owned by
-                BargainHuntrs, Inc. or its licensors. You may not copy, reproduce, distribute, or
+                BargainHuntrs or its licensors. You may not copy, reproduce, distribute, or
                 create derivative works from any part of the Service without our express written
                 permission.
               </p>

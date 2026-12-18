@@ -146,7 +146,7 @@ export default function DealPageClient({
 
                 {savings > 0 && (
                   <p className="mt-1 text-sm font-medium text-emerald-600 dark:text-emerald-400">
-                    Save ${savings.toFixed(2)}
+                    Tracked savings ${savings.toFixed(2)}
                   </p>
                 )}
 

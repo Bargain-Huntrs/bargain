@@ -74,7 +74,7 @@ export default function RetailArbitrageBeginners() {
             <li><strong>Walmart</strong> — Clearance, Rollback deals, online-only markdowns</li>
             <li><strong>Target</strong> — Clearance sections, Cartwheel offers</li>
             <li><strong>ADOR</strong> — Fashion deals with 50%+ discounts</li>
-            <li><Link href="/" className="text-blue-600 hover:text-blue-700">BargainHuntrs</Link> — Scans all of these and more in real time</li>
+            <li><Link href="/" className="text-blue-600 hover:text-blue-700">BargainHuntrs</Link> — Checks these sources on a recurring schedule</li>
           </ul>
 
           <h3>In-Store Sources</h3>

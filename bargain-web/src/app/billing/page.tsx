@@ -95,7 +95,7 @@ export default function BillingPage() {
           Billing
         </h1>
         <p className="mt-2 text-sm text-zinc-500 dark:text-zinc-400">
-          Manage your subscription and payment method.
+          Manage your subscription.
         </p>
 
         {error && (
@@ -116,7 +116,7 @@ export default function BillingPage() {
                 <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
                   Status: <span className="capitalize">{sub.status}</span>
                   {sub.current_period_end &&
-                    ` · Renews ${new Date(sub.current_period_end).toLocaleDateString()}`}
+                    ` · ${sub.cancel_at_period_end ? "Access until" : "Renews"} ${new Date(sub.current_period_end).toLocaleDateString()}`}
                 </p>
               )}
               {sub?.cancel_at_period_end && (

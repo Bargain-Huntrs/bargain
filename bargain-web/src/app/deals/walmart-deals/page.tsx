@@ -5,6 +5,8 @@ import SeoPageLayout from "@/components/SeoPageLayout";
 
 export const dynamic = "force-static";
 
+export const revalidate = 3600;
+
 export const metadata: Metadata = {
   title: "Walmart Deals & Clearance — Today's Best Walmart Bargains | BargainHuntrs",
   description:
@@ -114,13 +116,13 @@ export default async function WalmartDealsPage() {
             <p>
               Walmart's online clearance section is a goldmine for bargains. Many clearance
               items are only available online and not in stores. Our scanners catch these deals
-              the moment they go live, so you can grab them before they sell out.
+              when they go live, so you can grab them before they sell out.
             </p>
             <h3>Check rollback prices</h3>
             <p>
               Walmart rollback deals are temporary price reductions on popular items. These are
               different from clearance items and typically last for a few weeks. Look for deals
-              with significant discounts below the historical average price.
+              with significant discounts below the tracked reference price.
             </p>
             <h3>Compare with Amazon</h3>
             <p>

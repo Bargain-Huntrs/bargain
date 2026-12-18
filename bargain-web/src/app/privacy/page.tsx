@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/privacy" },
 };
 
-const LAST_UPDATED = "October 24, 2026";
+const LAST_UPDATED = "December 17, 2026";
 
 export default function PrivacyPage() {
   return (
@@ -30,9 +30,8 @@ export default function PrivacyPage() {
             <section>
               <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">1. Who we are</h2>
               <p>
-                BargainHuntrs (&quot;we&quot;, &quot;us&quot;, &quot;our&quot;) is an arbitrage intelligence platform
-                that helps resellers find profitable price discrepancies across retail channels. Our
-                platform is operated by BargainHuntrs, Inc. You can reach us at{" "}
+                BargainHuntrs (&quot;we&quot;, &quot;us&quot;, &quot;our&quot;) is a deal-tracking service
+                that helps users research retail discounts, coupons, and related resale data. You can reach us at{" "}
                 <a
                   href="mailto:hello@bargainhuntrs.com"
                   className="font-medium text-zinc-900 dark:text-zinc-50 underline underline-offset-4"
@@ -49,15 +48,20 @@ export default function PrivacyPage() {
               <ul className="list-disc pl-5 space-y-2">
                 <li>
                   <strong className="text-zinc-700 dark:text-zinc-300">Account information:</strong>{" "}
-                  Your name and email address when you sign up.
+                  Your name and email address when you sign up; phone number when you choose to
+                  verify one; sign-in/passkey credential metadata; and subscription tier.
                 </li>
                 <li>
                   <strong className="text-zinc-700 dark:text-zinc-300">Watchlist data:</strong>{" "}
-                  Product URLs, target prices, and item names you add to your watchlist.
+                  Product URLs, target prices, item names, saved deals, alerts, lists, coupon votes
+                  and submissions, community posts, referral activity, pool commitments, and
+                  seller-application details you add or generate.
                 </li>
                 <li>
                   <strong className="text-zinc-700 dark:text-zinc-300">Usage data:</strong>{" "}
-                  Pages visited, features used, and actions taken — used to improve the product.
+                  Pages visited, features used, device/browser information, IP address,
+                  push-notification tokens when enabled, and actions taken — used to provide and
+                  improve the product.
                 </li>
                 <li>
                   <strong className="text-zinc-700 dark:text-zinc-300">Payment information:</strong>{" "}
@@ -74,16 +78,17 @@ export default function PrivacyPage() {
               <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">3. How we use your information</h2>
               <ul className="list-disc pl-5 space-y-2">
                 <li>To create and manage your account.</li>
-                <li>To provide watchlist monitoring, price alerts, and arbitrage intelligence features.</li>
-                <li>To send you alerts you explicitly opted into (email, SMS).</li>
-                <li>To process payments and manage subscriptions.</li>
+                <li>To provide watchlist monitoring, price alerts, and deal-research features.</li>
+                <li>To send you alerts you explicitly opted into (such as email, push, Discord, or Telegram).</li>
+                <li>To process payments, subscriptions, and pool authorization holds.</li>
                 <li>To respond to support requests.</li>
                 <li>To improve the platform based on aggregate usage patterns.</li>
                 <li>To send product updates — you can unsubscribe at any time.</li>
               </ul>
               <p className="mt-3">
-                We do <strong className="text-zinc-700 dark:text-zinc-300">not</strong> sell your personal
-                information to third parties. Ever.
+                We do <strong className="text-zinc-700 dark:text-zinc-300">not</strong> sell your account,
+                contact, or watchlist information for money. Affiliate and advertising partners may receive
+                attribution or measurement data as described in the Cookies and tracking section.
               </p>
             </section>
 
@@ -139,6 +144,20 @@ export default function PrivacyPage() {
                   <strong className="text-zinc-700 dark:text-zinc-300">Email delivery:</strong>{" "}
                   A transactional email provider to send you alerts and account emails.
                 </li>
+                <li>
+                  <strong className="text-zinc-700 dark:text-zinc-300">Authentication and notifications:</strong>{" "}
+                  Firebase/Google may process phone-verification, authentication, and push-notification
+                  tokens when those features are used.
+                </li>
+                <li>
+                  <strong className="text-zinc-700 dark:text-zinc-300">AI processing:</strong>{" "}
+                  When you use optional AI assistant or analysis features, the prompts and relevant deal
+                  context you submit are processed by our AI service provider to generate a response.
+                </li>
+                <li>
+                  <strong className="text-zinc-700 dark:text-zinc-300">Affiliate networks:</strong>{" "}
+                  Click-attribution data is shared with partner networks when you use tracked retailer links.
+                </li>
               </ul>
             </section>
 
@@ -153,9 +172,7 @@ export default function PrivacyPage() {
                 >
                   bargainhuntrs.com/delete-account
                 </Link>
-                . If you delete your account, we remove your personal data within 30 days, except
-                where retention is required by law (e.g. billing records, which are kept for 7
-                years per standard accounting requirements).
+                . If you delete your account, we promptly anonymize your profile and remove personal product data such as watchlists, saved deals, alerts, and lists. Community posts remain attributed to &quot;Deleted user&quot;. We retain only records required for legitimate legal, security, accounting, or billing purposes for the period required.
               </p>
             </section>
 
@@ -184,10 +201,9 @@ export default function PrivacyPage() {
             <section>
               <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">8. Security</h2>
               <p>
-                We use industry-standard measures to protect your data: HTTPS for all connections,
-                bcrypt hashing for passwords, and strict access controls on our infrastructure.
-                No method of transmission over the internet is 100% secure, but we take reasonable
-                precautions to protect your information.
+                We use HTTPS for connections, bcrypt hashing for passwords, and access controls on
+                our infrastructure. No method of transmission over the internet is 100% secure,
+                but we take reasonable precautions to protect your information.
               </p>
             </section>
 

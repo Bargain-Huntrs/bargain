@@ -102,7 +102,7 @@ export default function NewsletterPopup() {
             </div>
             <h2 className="text-xl font-bold text-zinc-900 dark:text-zinc-50">You&apos;re in!</h2>
             <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-              Check your inbox for the best deals delivered daily.
+              Check your inbox to confirm your subscription.
             </p>
           </div>
         ) : (
@@ -114,11 +114,11 @@ export default function NewsletterPopup() {
                 </svg>
               </div>
               <h2 className="text-xl font-bold text-zinc-900 dark:text-zinc-50">
-                Get the Best Deals Daily
+                Get the Deal Digest
               </h2>
               <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-                Join thousands of deal hunters. Price glitches, clearance finds, and 75%+ discounts
-                delivered to your inbox. Free forever.
+                Join BargainHuntrs deal digest readers. Extreme markdowns, clearance finds, and deep tracked discounts
+                in email digests. Free to join.
               </p>
             </div>
 

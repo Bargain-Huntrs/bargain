@@ -100,7 +100,7 @@ function retailerColor(retailer?: string): string {
 function dealTierLabel(tier: string): { label: string; color: string } {
   switch (tier) {
     case "glitch":
-      return { label: "PRICE ERROR", color: "bg-red-600 text-white" };
+      return { label: "EXTREME DROP", color: "bg-red-600 text-white" };
     case "clearance":
       return { label: "CLEARANCE", color: "bg-purple-600 text-white" };
     case "arbitrage":
@@ -221,7 +221,7 @@ export default function HomePageContent() {
           (deals.filter((d) => discountPercent(d) > 0).length || 1)
       )
     : null;
-  const totalProfit = deals.reduce((s, d) => s + (d.net_profit || 0), 0);
+  const totalSavings = deals.reduce((s, d) => s + Math.max((d.historical_avg || 0) - d.buy_price, 0), 0);
   const hotDeals = [...deals].sort((a, b) => discountPercent(b) - discountPercent(a)).slice(0, 3);
 
   return (
@@ -240,18 +240,18 @@ export default function HomePageContent() {
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
               <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500"></span>
             </span>
-            {deals.length > 0 ? `${deals.length} live deals — all 20%+ off` : "Scanning 500+ retailers right now..."}
+            {deals.length > 0 ? `${deals.length} live deals — all 20%+ off` : "Scanning major retail and affiliate deal feeds right now..."}
           </div>
           <h1 className="text-4xl font-bold tracking-tight text-zinc-900 sm:text-6xl dark:text-zinc-50 leading-[1.05]">
             Find it underpriced.<br />
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-500 via-emerald-400 to-teal-400">
-              Flip it for profit.
+              Check the spread.
             </span>
           </h1>
           <p className="mt-5 text-base sm:text-lg text-zinc-600 dark:text-zinc-400 max-w-2xl mx-auto leading-relaxed">
-            BargainHuntrs scans retail prices, real estate, auctions and coupons around the clock —
-            catches price glitches within seconds, verifies the discount is real, and shows you the
-            profit spread before you spend a dollar.
+            BargainHuntrs checks retail, auction, real-estate, and coupon sources on a recurring schedule —
+            flags extreme markdowns, compares prices against tracked reference data,
+            and gives you numbers to verify before you spend a dollar.
           </p>
 
           {/* Search → deals page */}
@@ -302,13 +302,13 @@ export default function HomePageContent() {
             </div>
             <div className="rounded-xl border border-zinc-200 bg-white/70 px-3 py-2.5 backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/60">
               <p className="text-lg font-black text-zinc-900 dark:text-zinc-50">
-                {deals.length ? `$${Math.round(totalProfit).toLocaleString()}` : "—"}
+                {deals.length ? `$${Math.round(totalSavings).toLocaleString()}` : "—"}
               </p>
-              <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Est. profit on feed</p>
+              <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Potential savings on feed</p>
             </div>
             <div className="rounded-xl border border-zinc-200 bg-white/70 px-3 py-2.5 backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/60">
-              <p className="text-lg font-black text-zinc-900 dark:text-zinc-50">500+</p>
-              <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Retailers scanned</p>
+              <p className="text-lg font-black text-zinc-900 dark:text-zinc-50">Recurring</p>
+              <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Feed checks</p>
             </div>
           </div>
         </section>
@@ -329,8 +329,8 @@ export default function HomePageContent() {
                 {
                   href: "/deals",
                   icon: "🏷️",
-                  title: "Retail Glitches",
-                  desc: "Price errors & clearance",
+                  title: "Extreme Drops",
+                  desc: "Clearance & markdowns",
                   count: deals.length ? `${deals.length} live` : null,
                   accent: "emerald",
                 },
@@ -394,7 +394,7 @@ export default function HomePageContent() {
                   Hot right now
                 </h2>
                 <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-                  Biggest verified discounts on the feed this minute.
+                  Biggest tracked discounts on the feed right now.
                 </p>
                 <AffiliateDisclosure className="mt-1" />
               </div>
@@ -518,26 +518,26 @@ export default function HomePageContent() {
               {[
                 {
                   icon: "⚡",
-                  title: "Live glitch feed",
-                  desc: "Scanners watch 500+ retailers continuously. When a price drops below its verified average, it hits the feed in seconds — flagged PRICE ERROR, CLEARANCE, or DEAL so you know how hot it is.",
+                  title: "Extreme-drop feed",
+                  desc: "Scanners watch major retail and affiliate deal feeds on a recurring schedule. When a price drops below its tracked reference price, it is flagged as an extreme drop, clearance, or deal so you know what to inspect first.",
                   href: "/deals",
                 },
                 {
                   icon: "✅",
-                  title: "Verified discounts",
-                  desc: "We compare against real price history, not the retailer's inflated list price. The % off you see is the discount that actually exists.",
+                  title: "Discount tracking",
+                  desc: "We compare current prices against tracked reference data where available, not just the retailer's advertised list price. Always recheck the merchant price before buying.",
                   href: "/deals/best",
                 },
                 {
                   icon: "🎟️",
                   title: "Coupon stacking",
-                  desc: "Every deal is checked against active promo codes. If a code stacks, we show the effective price and total savings right on the card.",
+                  desc: "When a deal matches an active promo-code feed, we show a potentially relevant code and estimated savings. Confirm eligibility and exclusions at checkout.",
                   href: "/coupons",
                 },
                 {
                   icon: "🔔",
-                  title: "Early glitch access",
-                  desc: "Free members get email digests. Hunter members get early glitch access and priority deal alerts filtered to the niches you follow.",
+                  title: "Early extreme-drop access",
+                  desc: "Free members get email digests. Hunter members get early extreme-drop access and priority deal alerts filtered to the niches you follow.",
                   href: "/settings/notifications",
                 },
                 {
@@ -549,7 +549,7 @@ export default function HomePageContent() {
                 {
                   icon: "🏆",
                   title: "Hunter community",
-                  desc: "Post your own finds, vote on deals, and earn Aura. Top hunters climb the leaderboard and qualify for the monthly draw.",
+                  desc: "Post your own finds, vote on deals, and earn Aura. Top hunters climb the leaderboard.",
                   href: "/community",
                 },
               ].map((f) => (
@@ -571,16 +571,16 @@ export default function HomePageContent() {
         <section className="border-b border-zinc-200 px-6 py-12 dark:border-zinc-800">
           <div className="mx-auto max-w-5xl">
             <h2 className="text-sm font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-              How hunters profit
+              How hunters evaluate deals
             </h2>
             <p className="mt-1 mb-6 text-sm text-zinc-600 dark:text-zinc-400">
               The same three-step loop pros run every deal through — all tools free in your dashboard.
             </p>
             <div className="grid gap-3 sm:grid-cols-3">
               {[
-                { step: "1", icon: "🔎", title: "Spot it", desc: "Browse the live feed or set niche alerts. Price errors and clearance are flagged the second our scanners catch them — before they're fixed or sold out.", href: "/deals", cta: "Browse the feed" },
-                { step: "2", icon: "🧮", title: "Analyze it", desc: "Run the deal through the Profit Calculator: buy price, resale value, platform fees, shipping — see exact net profit and ROI before you spend a dollar.", href: "/tools/profit-calculator", cta: "Run the numbers" },
-                { step: "3", icon: "📦", title: "Flip it", desc: "The Listing Generator writes an optimized title, description and price for eBay, Facebook Marketplace or Poshmark. Post it, sell it, pocket the spread.", href: "/tools/listing-generator", cta: "Build a listing" },
+                { step: "1", icon: "🔎", title: "Spot it", desc: "Browse the live feed or set niche alerts. Extreme drops and clearance are flagged when detected — confirm the live merchant price before they change or sell out.", href: "/deals", cta: "Browse the feed" },
+                { step: "2", icon: "🧮", title: "Analyze it", desc: "Run the deal through the Profit Calculator: buy price, resale value, platform fees, shipping — estimate net profit and ROI before you spend a dollar.", href: "/tools/profit-calculator", cta: "Run the numbers" },
+                { step: "3", icon: "📦", title: "Flip it", desc: "The Listing Generator drafts a title, description and price for eBay, Facebook Marketplace or Poshmark. Review it, list it, and track your actual margin.", href: "/tools/listing-generator", cta: "Build a listing" },
               ].map((t) => (
                 <Link
                   key={t.step}
@@ -611,7 +611,7 @@ export default function HomePageContent() {
               Free vs. Hunter
             </h2>
             <p className="mt-1 mb-6 text-sm text-zinc-600 dark:text-zinc-400">
-              Start free forever. Upgrade when you&apos;re ready to move faster than everyone else.
+              Start free. Upgrade when you want earlier access and richer alerts.
             </p>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900">
@@ -620,7 +620,7 @@ export default function HomePageContent() {
                   <span className="text-lg font-black text-zinc-900 dark:text-zinc-50">$0</span>
                 </div>
                 <ul className="mt-4 space-y-2.5 text-sm text-zinc-600 dark:text-zinc-400">
-                  <li className="flex gap-2"><span className="text-emerald-500">✓</span> Full deals feed — every deal, every retailer</li>
+                  <li className="flex gap-2"><span className="text-emerald-500">✓</span> Deal feed with one-hour delay on new extreme drops</li>
                   <li className="flex gap-2"><span className="text-emerald-500">✓</span> Daily email alert digest</li>
                   <li className="flex gap-2"><span className="text-emerald-500">✓</span> Profit Calculator &amp; Listing Generator</li>
                   <li className="flex gap-2"><span className="text-emerald-500">✓</span> Community posting &amp; Aura rewards</li>
@@ -645,7 +645,7 @@ export default function HomePageContent() {
                 <ul className="mt-4 space-y-2.5 text-sm text-zinc-600 dark:text-zinc-400">
                   <li className="flex gap-2"><span className="text-emerald-500">✓</span> Everything in Free</li>
                   <li className="flex gap-2"><span className="text-emerald-500">✓</span> <strong className="text-zinc-900 dark:text-zinc-50">Early access</strong>&nbsp;— glitch deals before free members</li>
-                  <li className="flex gap-2"><span className="text-emerald-500">✓</span> <strong className="text-zinc-900 dark:text-zinc-50">Price errors first</strong>&nbsp;— glitches one hour before free members</li>
+                  <li className="flex gap-2"><span className="text-emerald-500">✓</span> <strong className="text-zinc-900 dark:text-zinc-50">Extreme drops first</strong>&nbsp;— new deep drops one hour before free members</li>
                   <li className="flex gap-2"><span className="text-emerald-500">✓</span> Niche filters &amp; early access to hot deals</li>
                 </ul>
                 <Link
@@ -706,28 +706,28 @@ export default function HomePageContent() {
             <div className="mt-6 space-y-3">
               {[
                 {
-                  q: "What exactly is a price glitch?",
-                  a: "A pricing error — a retailer lists an item far below its real price (a $500 item at $100). Our scanners catch them within seconds and flag them PRICE ERROR. Glitches are the highest-value finds and are unlocked for Hunter members because they get fixed fast.",
+                  q: "What is an extreme price drop?",
+                  a: "It is a tracked price far below its reference price. It may be clearance, a promo, a data mismatch, or occasionally a merchant pricing error. Confirm the live merchant price and terms before buying.",
                 },
                 {
                   q: "Is it actually free?",
-                  a: "Yes. Free accounts see the full deals feed, get daily email digests, and can use the Profit Calculator and Listing Generator forever. Hunter ($9.99/mo) adds instant multi-channel alerts and unlocks gated price errors.",
+                  a: "Yes. Free accounts see the full deals feed, get daily email digests, and can use the Profit Calculator and Listing Generator forever. Hunter ($9.99/mo) adds priority multi-channel alerts and unlocks new extreme drops one hour earlier.",
                 },
                 {
                   q: "How do I know the discount is real?",
-                  a: "We track price history. The percentage shown compares the current price against the item's verified historical average — not the inflated 'was' price retailers advertise.",
+                  a: "We track reference prices where available. Treat the percentage as a screening estimate and confirm the live merchant price before buying.",
                 },
                 {
                   q: "How do alerts reach me?",
-                  a: "Free members get email digests. Hunter members get early glitch access and priority deal alerts filtered to the niches and categories you subscribe to.",
+                  a: "Free members get email digests. Hunter members get earlier extreme-drop access and priority deal alerts filtered to the niches and categories you subscribe to.",
                 },
                 {
                   q: "Do I need experience to flip deals?",
-                  a: "No. The workflow is built in: spot a deal on the feed, run it through the Profit Calculator to see net profit after fees, then generate a ready-to-post resale listing for eBay, Facebook Marketplace, or Poshmark.",
+                  a: "No. The workflow is built in: spot a deal on the feed, run it through the Profit Calculator to estimate net profit after fees, then generate a resale-listing draft for eBay, Facebook Marketplace, or Poshmark.",
                 },
                 {
                   q: "Where do the deals come from?",
-                  a: "Automated scanners across 500+ retailers, plus community-submitted finds, government and retail auctions, real estate listings, and verified coupon codes submitted by sellers.",
+                  a: "Automated scanners across major retail and affiliate deal feeds, plus community-submitted finds, government and retail auctions, real estate listings, and coupon codes submitted by sellers.",
                 },
               ].map((f) => (
                 <details
@@ -757,29 +757,29 @@ export default function HomePageContent() {
               <div className="grid grid-cols-3 gap-4 text-center">
                 <div>
                   <p className="text-2xl font-black text-zinc-900 dark:text-zinc-50">
-                    {communityStats ? communityStats.total_members.toLocaleString() : "500k+"}
+                    {communityStats ? communityStats.total_members.toLocaleString() : "—"}
                   </p>
                   <p className="text-xs text-zinc-500">Members</p>
                 </div>
                 <div>
                   <p className="text-2xl font-black text-zinc-900 dark:text-zinc-50">
-                    {communityStats ? communityStats.deals_posted.toLocaleString() : "10k+"}
+                    {communityStats ? communityStats.deals_posted.toLocaleString() : "—"}
                   </p>
                   <p className="text-xs text-zinc-500">Deals Posted</p>
                 </div>
                 <div>
-                  <p className="text-2xl font-black text-emerald-600">$100</p>
-                  <p className="text-xs text-zinc-500">Monthly Draw</p>
+                  <p className="text-2xl font-black text-emerald-600">Aura</p>
+                  <p className="text-xs text-zinc-500">Non-cash reputation</p>
                 </div>
               </div>
               <p className="mt-4 text-sm text-zinc-600 dark:text-zinc-400">
-                Vote on deals, farm Aura points, and climb to GOAT status.
+                Vote on deals, earn non-cash Aura recognition, and climb the community leaderboard.
               </p>
               <Link
                 href="/community"
                 className="mt-4 inline-block rounded-lg bg-zinc-900 px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-zinc-800 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-200"
               >
-                Start farming Aura →
+                Join the community →
               </Link>
             </div>
 
@@ -821,11 +821,11 @@ export default function HomePageContent() {
         <section className="bg-zinc-50 dark:bg-zinc-900/50 px-6 py-16">
           <div className="mx-auto max-w-3xl text-center">
             <h2 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
-              Get alerted the moment a deal drops.
+              Get alerted when a deal drops.
             </h2>
             <p className="mt-3 text-sm text-zinc-600 dark:text-zinc-400 max-w-lg mx-auto">
-              Free forever. Browse every deal, get daily alerts, and save money from day one.
-              Upgrade to Hunter for early glitch access for just $9.99/mo.
+              Free to join. Browse the public deal feed, get email alerts, and verify prices before you buy.
+              Upgrade to Hunter for early extreme-drop access for $9.99/mo.
             </p>
             <div className="mt-6 flex flex-wrap justify-center gap-4">
               <Link

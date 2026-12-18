@@ -84,13 +84,13 @@ const CATEGORY_SECTIONS: { title: string; retailers: string[] }[] = [
 
 const FEATURE_CARDS = [
   {
-    title: "Real-Time Scanning",
-    body: "Our scanners check prices across 30+ retailers every few minutes, catching price drops the moment they happen.",
+    title: "Recurring Scanning",
+    body: "Our scanners check prices across major retail sources on an hourly scan schedule, catching price drops when they happen.",
     emoji: "⚡",
   },
   {
     title: "Price Glitch Detection",
-    body: "We spot pricing errors and glitches within seconds, before retailers fix them.",
+    body: "We surface extreme markdowns from tracked retail sources; confirm the live merchant price before buying.",
     emoji: "🔍",
   },
   {
@@ -269,7 +269,7 @@ export default function RetailersClient() {
               Tracked Retailers
             </h1>
             <p className="mx-auto mt-3 max-w-2xl text-sm text-zinc-600 dark:text-zinc-400">
-              We scan 30+ retailers for price drops, glitches, and clearance deals. Find the best deals at your favorite stores.
+              We scan major retail and affiliate sources for price drops, possible glitches, and clearance deals. Confirm the live merchant price before buying.
             </p>
           </div>
 
@@ -347,7 +347,7 @@ export default function RetailersClient() {
               Retailer Deal Statistics
             </h2>
             <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-              Live counts from our most recent scan. Updated every few minutes.
+              Live counts from our most recent scan. Updated on an hourly scan schedule.
             </p>
 
             {loadingStats ? (

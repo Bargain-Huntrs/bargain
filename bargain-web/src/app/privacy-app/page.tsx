@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/privacy-app" },
 };
 
-const LAST_UPDATED = "October 24, 2026";
+const LAST_UPDATED = "December 17, 2026";
 
 export default function AppPrivacyPage() {
   return (
@@ -34,7 +34,7 @@ export default function AppPrivacyPage() {
               <p>
                 This Mobile App Privacy Policy applies to the BargainHuntrs installable web app
                 (PWA) and any BargainHuntrs mobile application (collectively, the
-                &quot;App&quot;), operated by BargainHuntrs, Inc. (&quot;we&quot;, &quot;us&quot;,
+                &quot;App&quot;), operated by BargainHuntrs (&quot;we&quot;, &quot;us&quot;,
                 &quot;our&quot;). It supplements our{" "}
                 <Link
                   href="/privacy"
@@ -56,8 +56,8 @@ export default function AppPrivacyPage() {
               <p className="mt-3">
                 <strong className="text-zinc-800 dark:text-zinc-200">Deal activity.</strong>{" "}
                 Deals you view, save, watch, or click; pools you join or commit units to; coupon
-                codes you view, copy, or submit; searches and filters you use; and your alert
-                preferences.
+                codes you view, copy, or submit; community posts and referral activity; searches and
+                filters you use; seller-application details; and your alert preferences.
               </p>
               <p className="mt-3">
                 <strong className="text-zinc-800 dark:text-zinc-200">Push-notification data.</strong>{" "}
@@ -81,7 +81,7 @@ export default function AppPrivacyPage() {
             <section>
               <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">3. How the App uses information</h2>
               <ul className="list-disc pl-5 space-y-2">
-                <li>Provide deal feeds, arbitrage analysis, coupons, pools, and alerts;</li>
+                <li>Provide deal feeds, price comparison context, coupons, pools, and alerts;</li>
                 <li>Attribute affiliate clicks so partner networks can credit commissions;</li>
                 <li>Send push notifications and transactional SMS/email (alerts, verification codes);</li>
                 <li>Process subscriptions and pool commitments via Stripe;</li>
@@ -109,7 +109,7 @@ export default function AppPrivacyPage() {
                 We share app data only as needed to provide the service: affiliate networks (click
                 attribution), Stripe (payments and authorization holds), Firebase/Google (sign-in, phone verification,
                 and push delivery), email delivery providers, and
-                hosting/analytics infrastructure — plus law enforcement or regulators where
+                hosting and analytics infrastructure — plus law enforcement or regulators where
                 required by law. We do <strong>not</strong> sell your personal information.
               </p>
             </section>
@@ -165,8 +165,8 @@ export default function AppPrivacyPage() {
               <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">8. Children &amp; security</h2>
               <p>
                 The App is not directed to children under 13, and we do not knowingly collect their
-                personal information. We use encryption in transit, access controls, and secure
-                hosting to protect your data.
+                personal information. We use encryption in transit and access controls designed to protect your data,
+                but no online service can promise absolute security.
               </p>
             </section>
 

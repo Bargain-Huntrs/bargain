@@ -398,9 +398,8 @@ export default function CouponsPage() {
                       Real coupons coming soon
                     </h3>
                     <p className="mt-1 text-sm text-amber-700 dark:text-amber-300">
-                      We&apos;re integrating with the Impact affiliate network to bring you real,
-                      verified promo codes from Home Depot, Amazon, Walmart, Target, and more.
-                      No fake codes — every coupon will be a genuine code issued by the retailer.
+                      We&apos;re integrating with affiliate-network promo feeds to surface retailer-issued
+                      promo codes when available. Confirm eligibility, exclusions, and expiry at checkout.
                     </p>
                     <p className="mt-2 text-xs text-amber-600 dark:text-amber-400">
                       Check back soon for working coupon codes.
@@ -446,7 +445,7 @@ export default function CouponsPage() {
                 onChange={(e) => setVerifiedOnly(e.target.checked)}
                 className="h-4 w-4 rounded border-zinc-300 text-emerald-500 focus:ring-emerald-500"
               />
-              Verified only
+              Reported working only
             </label>
 
             {/* Search */}
@@ -491,7 +490,7 @@ export default function CouponsPage() {
             ) : coupons.length === 0 ? (
               <div className="text-center py-20">
                 <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                  No coupons found. Click &quot;Scrape New Coupons&quot; to fetch the latest codes.
+                  No coupons found. Check back as feeds and community submissions are reviewed.
                 </p>
               </div>
             ) : (
@@ -556,7 +555,7 @@ export default function CouponsPage() {
                               <svg className="h-3 w-3" fill="currentColor" viewBox="0 0 20 20">
                                 <path fillRule="evenodd" d="M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.05-.143z" clipRule="evenodd" />
                               </svg>
-                              Verified
+                              Reported working
                             </span>
                           )}
                           {votedCoupons.has(coupon.id) ? (
@@ -589,10 +588,10 @@ export default function CouponsPage() {
                           href={addUtmParameters(coupon.product_url, "bargainhuntrs", "coupon_card", "coupon_click")}
                           onClick={(e) => handleCouponClick(coupon, e)}
                           target="_blank"
-                          rel="noopener noreferrer"
+                          rel="sponsored noopener noreferrer"
                           className="mt-3 block text-xs font-medium text-emerald-600 hover:text-emerald-500 dark:text-emerald-400"
                         >
-                          View deal →
+                          View deal (affiliate) →
                         </a>
                       )}
                     </div>

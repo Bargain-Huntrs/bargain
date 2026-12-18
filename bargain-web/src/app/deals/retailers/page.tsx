@@ -4,6 +4,8 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { getPublicDeals, type ArbitrageDeal } from "@/lib/api";
 
+export const revalidate = 3600;
+
 export const metadata: Metadata = {
   title: "Browse Deals by Retailer | BargainHuntrs",
   description:
@@ -86,7 +88,7 @@ export default async function RetailersPage() {
           </h1>
           <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
             Find arbitrage opportunities from your favorite stores. Deal counts
-            update in real time as our scanners find new bargains.
+            update on a recurring schedule as our scanners find new bargains.
           </p>
 
           {error ? (

@@ -71,7 +71,7 @@ export default function ReferralsPage() {
 
   function shareOnX() {
     const text = encodeURIComponent(
-      "Join me on BargainHuntrs and start finding arbitrage deals. Use my referral link:"
+      "Join me on BargainHuntrs to track retail discounts and price history. Use my referral link:"
     );
     const url = encodeURIComponent(referralLink || "https://www.bargainhuntrs.com");
     window.open(`https://twitter.com/intent/tweet?text=${text}&url=${url}`, "_blank", "noopener,noreferrer");
@@ -107,7 +107,7 @@ export default function ReferralsPage() {
         <div className="mb-8 rounded-2xl border border-zinc-200 bg-white p-8 dark:border-zinc-800 dark:bg-zinc-900">
           <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">Your referral link</h2>
           <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-            Share this link with friends. You&apos;ll earn <strong>100 Aura</strong> when they sign up, and they&apos;ll get <strong>50 Aura</strong>.
+            Share this link with friends. You&apos;ll earn <strong>100 Aura</strong> when they sign up, and they&apos;ll get <strong>50 Aura</strong>. Aura is a non-cash community score and is not money, a prize entry, or a promise of value.
           </p>
 
           <div className="mt-6 flex flex-col gap-3 sm:flex-row">

@@ -67,7 +67,7 @@ export default function LeaderboardPage() {
               🏆 Aura Leaderboard
             </h1>
             <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-              Top deal hunters ranked by Aura points. Monthly $100 voucher draw for active hunters.
+              Top deal hunters ranked by Aura points and community contributions.
             </p>
           </div>
           <Link
@@ -188,13 +188,12 @@ export default function LeaderboardPage() {
           )}
         </div>
 
-        {/* Voucher Draw Info */}
+        {/* Aura recognition */}
         <div className="mt-8 rounded-2xl border border-purple-200 bg-purple-50 p-6 dark:border-purple-800 dark:bg-purple-950">
-          <h3 className="font-bold text-purple-900 dark:text-purple-300">🎁 Monthly $100 Voucher Draw</h3>
+          <h3 className="font-bold text-purple-900 dark:text-purple-300">🏆 Aura recognition</h3>
           <p className="mt-2 text-sm text-purple-700 dark:text-purple-400">
-            Every month, one active hunter wins a $100 voucher. Your Aura points are your entries —
-            the more deals you submit and the more upvotes you get, the better your chances.
-            Winners are announced on the first of each month.
+            Aura points are a non-cash reputation score for community contributions. Submit useful
+            deals and earn upvotes to climb the leaderboard. Aura has no cash value and is not a prize entry.
           </p>
         </div>
       </main>

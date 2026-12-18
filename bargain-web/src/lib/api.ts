@@ -115,6 +115,40 @@ export async function deleteWatchlistItem(token: string, itemId: string) {
   });
 }
 
+// ─── Alert inbox ────────────────────────────────────────────────────────────
+
+export interface UserAlert {
+  id: string;
+  type: string;
+  title: string;
+  description?: string | null;
+  source_url?: string | null;
+  potential_profit?: number | null;
+  status: string;
+  is_read: boolean;
+  read_at?: string | null;
+  sent_at?: string | null;
+  created_at: string;
+}
+
+export async function getAlerts(token: string, limit = 50): Promise<UserAlert[]> {
+  return fetchWithAuth(`/api/v1/alerts?limit=${encodeURIComponent(String(limit))}`, token, {
+    method: "GET",
+  });
+}
+
+export async function markAlertRead(token: string, alertId: string): Promise<UserAlert> {
+  return fetchWithAuth(`/api/v1/alerts/${alertId}/read`, token, {
+    method: "PATCH",
+  });
+}
+
+export async function deleteAlert(token: string, alertId: string): Promise<void> {
+  return fetchWithAuth(`/api/v1/alerts/${alertId}`, token, {
+    method: "DELETE",
+  });
+}
+
 // ─── Coupons ────────────────────────────────────────────────────────────────
 
 export interface Coupon {
@@ -275,6 +309,7 @@ export interface ArbitrageDeal {
   buy_url?: string;
   buy_price: number;
   sell_price: number;
+  sell_platform?: string;
   historical_avg?: number;
   discrepancy?: number;
   deal_tier: string;
@@ -314,12 +349,13 @@ export interface Niche {
 
 export async function getDeals(
   token: string,
-  params?: { tier?: string; niche?: string; min_profit?: number; limit?: number; offset?: number }
+  params?: { tier?: string; niche?: string; min_profit?: number; min_savings?: number; limit?: number; offset?: number }
 ) {
   const qs = new URLSearchParams();
   if (params?.tier) qs.set("tier", params.tier);
   if (params?.niche) qs.set("niche", params.niche);
   if (params?.min_profit) qs.set("min_profit", String(params.min_profit));
+  if (params?.min_savings) qs.set("min_savings", String(params.min_savings));
   if (params?.limit) qs.set("limit", String(params.limit));
   if (params?.offset) qs.set("offset", String(params.offset));
   const query = qs.toString();
@@ -872,14 +908,16 @@ export interface SellerProfile {
   is_verified_seller: boolean;
   seller_store_name: string | null;
   seller_website: string | null;
-  submission_count: number;
+  application_status?: "pending" | "approved" | "rejected" | null;
+  total_submissions: number;
+  submission_counts: Record<string, number>;
 }
 
 export async function applyAsSeller(token: string, store_name: string, website: string) {
   return fetchWithAuth("/api/v1/seller/apply", token, {
     method: "POST",
     body: JSON.stringify({ store_name, website }),
-  }) as Promise<{ success: boolean; profile: SellerProfile }>;
+  }) as Promise<{ success: boolean; status: "pending" | "approved"; message: string; profile: SellerProfile }>;
 }
 
 export async function getSellerProfile(token: string) {
@@ -941,7 +979,12 @@ export async function bulkSubmitSellerDeals(
   return fetchWithAuth("/api/v1/seller/submit/bulk", token, {
     method: "POST",
     body: JSON.stringify({ deals }),
-  }) as Promise<{ success: boolean; created: number; errors: string[] }>;
+  }) as Promise<{
+    success: boolean;
+    total_requested: number;
+    successful: number;
+    errors: Array<{ index: number; title?: string | null; error: string }>;
+  }>;
 }
 
 export async function getSellerSubmissions(token: string) {
@@ -1824,7 +1867,7 @@ export async function getDropshipCurated(token: string) {
 export async function toggleDropshipWatch(token: string, productId: string) {
   return fetchWithAuth(`/api/v1/dropship/products/${productId}/watch`, token, {
     method: "POST",
-  }) as Promise<{ watching: boolean; watchers: number; unlock_at?: number; pool_opened?: string | null }>;
+  }) as Promise<{ watching: boolean; watchers: number; unlock_at?: number; pool_review_created?: string | null }>;
 }
 
 export async function saveDropshipProduct(token: string, productId: string) {

@@ -5,6 +5,8 @@ import SeoPageLayout from "@/components/SeoPageLayout";
 
 export const dynamic = "force-static";
 
+export const revalidate = 3600;
+
 export const metadata: Metadata = {
   title: "Today's Best Deals — Daily Deals Updated Hourly | BargainHuntrs",
   description:
@@ -48,7 +50,7 @@ const FAQS = [
   {
     question: "Are these deals available for a limited time?",
     answer:
-      "Yes. Most deals are temporary and can sell out or expire quickly. Price glitches and clearance items especially tend to disappear within hours. We recommend acting fast on any deal that interests you.",
+      "Yes. Most deals are temporary and can sell out or expire quickly. Extreme markdowns and clearance items can disappear within hours. Verify the live merchant price and terms promptly before relying on a deal.",
   },
   {
     question: "Do I need to pay to see today's deals?",
@@ -58,7 +60,7 @@ const FAQS = [
   {
     question: "Which retailers are included in today's deals?",
     answer:
-      "We scan over 500 retailers including Amazon, Walmart, Target, Best Buy, Home Depot, Costco, Lowe's, eBay, Newegg, and many more. Deals from all of these retailers appear on this page.",
+      "We scan major retail and affiliate deal feeds. Coverage can include large retailers such as Amazon, Walmart, Target, Best Buy, Home Depot, eBay, and Newegg when live matching offers are available.",
   },
 ];
 
@@ -109,7 +111,7 @@ export default async function TodayDealsPage() {
           <>
             <p>
               Welcome to <strong>Today's Best Deals</strong> from BargainHuntrs. Every day,
-              our scanners monitor over 500 retailers to find the biggest discounts, steepest
+              our scanners monitor major retail and affiliate deal feeds to find the biggest discounts, steepest
               price drops, and hidden clearance items. This page is updated hourly so you
               never miss a bargain.
             </p>

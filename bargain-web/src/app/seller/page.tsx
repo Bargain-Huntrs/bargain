@@ -87,8 +87,13 @@ export default function SellerPortalPage() {
     try {
       const result = await applyAsSeller(idToken, applyForm.store_name, applyForm.website);
       setProfile(result.profile);
-      setSuccess("Seller account activated! You can now submit coupon codes and price drops.");
-      setActiveTab("coupons");
+      if (result.profile.is_verified_seller) {
+        setSuccess("Seller account approved. You can now submit coupon codes and price drops.");
+        setActiveTab("coupons");
+      } else {
+        setSuccess("Seller application submitted. We will review it before enabling publishing access.");
+        setActiveTab("apply");
+      }
       setTimeout(() => setSuccess(""), 5000);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to apply");
@@ -163,7 +168,10 @@ export default function SellerPortalPage() {
       const deals = JSON.parse(bulkText);
       if (!Array.isArray(deals)) throw new Error("Input must be a JSON array of deals");
       const result = await bulkSubmitSellerDeals(idToken, deals);
-      setSuccess(`Submitted ${result.created} deals!${result.errors.length ? ` Errors: ${result.errors.join(", ")}` : ""}`);
+      const errorSummary = result.errors
+        .map((entry) => `${entry.title || `Deal ${entry.index + 1}`}: ${entry.error}`)
+        .join("; ");
+      setSuccess(`Submitted ${result.successful} deals!${errorSummary ? ` Errors: ${errorSummary}` : ""}`);
       setBulkText("");
       const subs = await getSellerSubmissions(idToken).catch(() => []);
       setSubmissions(subs);
@@ -245,12 +253,30 @@ export default function SellerPortalPage() {
           </div>
         )}
 
-        {/* Apply Form */}
-        {!isSeller && (
-          <div className="max-w-lg rounded-2xl border border-zinc-200 bg-white p-8 dark:border-zinc-800 dark:bg-zinc-900">
-            <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">Become a Verified Seller</h2>
+        {/* Application status */}
+        {!isSeller && profile?.application_status === "pending" && (
+          <div className="max-w-lg rounded-2xl border border-amber-200 bg-amber-50 p-8 dark:border-amber-900 dark:bg-amber-950/30">
+            <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">Application pending review</h2>
             <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-              Submit your coupon codes and price drops directly to our deal feed. Verified sellers get instant publishing — no moderation queue.
+              Your seller application for {profile.seller_store_name || "your store"} is pending admin review. Publishing access is enabled after approval.
+            </p>
+          </div>
+        )}
+        {!isSeller && profile?.application_status === "rejected" && (
+          <div className="max-w-lg rounded-2xl border border-red-200 bg-red-50 p-6 dark:border-red-900 dark:bg-red-950/30">
+            <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">Application not approved</h2>
+            <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
+              Your previous seller application was not approved. You may update the store details and apply again.
+            </p>
+          </div>
+        )}
+
+        {/* Apply Form */}
+        {!isSeller && profile?.application_status !== "pending" && (
+          <div className="max-w-lg rounded-2xl border border-zinc-200 bg-white p-8 dark:border-zinc-800 dark:bg-zinc-900">
+            <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">Apply for Seller Access</h2>
+            <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
+              Approved sellers can submit coupon codes and price drops directly to the deal feed. Applications are reviewed before publishing access is enabled.
             </p>
             {!idToken ? (
               <button
@@ -286,7 +312,7 @@ export default function SellerPortalPage() {
                 disabled={applying}
                 className="w-full rounded-lg bg-blue-600 py-2.5 text-sm font-bold text-white transition-colors hover:bg-blue-700 disabled:opacity-50"
               >
-                {applying ? "Activating..." : "Activate Seller Account"}
+                {applying ? "Submitting..." : "Apply for Seller Access"}
               </button>
             </form>
             )}
@@ -322,6 +348,7 @@ export default function SellerPortalPage() {
         {isSeller && activeTab === "price-drops" && (
           <div className="rounded-2xl border border-zinc-200 bg-white p-8 dark:border-zinc-800 dark:bg-zinc-900">
             <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">Submit a Price Drop</h2>
+            <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">Price drops must be at least 20% below the original price to enter the public deal feed.</p>
             <form onSubmit={handlePriceDropSubmit} className="mt-6 grid gap-4 sm:grid-cols-2">
               <input type="text" placeholder="Title *" required value={priceDropForm.title} onChange={(e) => setPriceDropForm({ ...priceDropForm, title: e.target.value })} className="rounded-lg border border-zinc-300 px-3 py-2 text-zinc-900 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50 sm:col-span-2" />
               <input type="url" placeholder="Product URL *" required value={priceDropForm.url} onChange={(e) => setPriceDropForm({ ...priceDropForm, url: e.target.value })} className="rounded-lg border border-zinc-300 px-3 py-2 text-zinc-900 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50 sm:col-span-2" />
@@ -343,7 +370,7 @@ export default function SellerPortalPage() {
           <div className="rounded-2xl border border-zinc-200 bg-white p-8 dark:border-zinc-800 dark:bg-zinc-900">
             <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">Bulk Submit Deals</h2>
             <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-              Paste a JSON array of deals. Each deal needs: title, url, retailer, original_price, sale_price. Optional: image_url, category, description.
+              Paste a JSON array of deals. Each deal needs: title, url, retailer, original_price, sale_price. Optional: image_url, category, description. Each price drop must be at least 20% below its original price.
             </p>
             <form onSubmit={handleBulkSubmit} className="mt-6">
               <textarea
@@ -469,7 +496,7 @@ export default function SellerPortalPage() {
             </div>
             {!isSeller && (
               <p className="mt-4 text-xs text-zinc-400">
-                Verified sellers publish instantly — apply above to list your own deals.
+                Approved sellers can publish directly — apply above to list your own deals.
               </p>
             )}
           </div>
@@ -481,12 +508,13 @@ export default function SellerPortalPage() {
             Partner offer · Sponsored
           </p>
           <h2 className="mt-2 text-lg font-semibold text-zinc-900 dark:text-zinc-50">
-            Bank your business with Mercury — $250 bonus
+            Business banking partner offer
           </h2>
           <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-            Running a reselling operation? Mercury offers fee-free business banking with no
-            minimums. Sign up through our referral link and when you deposit $10K in your first
-            90 days, you get a $250 bonus — and so do we.
+            Running a reselling operation? You can review Mercury&apos;s current business-banking
+            offer through our referral link. Account eligibility, fees, bonuses, deposit
+            requirements, and other terms are set by Mercury and may change — read the current
+            terms before opening an account.
           </p>
           <a
             href="https://mercury.com/r/prime-transit"
@@ -497,7 +525,7 @@ export default function SellerPortalPage() {
             Open a Mercury account →
           </a>
           <p className="mt-3 text-xs text-zinc-400 dark:text-zinc-500">
-            Referral link — we earn the same $250 bonus when you qualify.
+            Referral link — BargainHuntrs may earn a referral bonus if you qualify under Mercury&apos;s current terms.
           </p>
         </div>
       </main>

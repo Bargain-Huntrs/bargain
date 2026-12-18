@@ -5,17 +5,19 @@ import SeoPageLayout from "@/components/SeoPageLayout";
 
 export const dynamic = "force-static";
 
+export const revalidate = 3600;
+
 export const metadata: Metadata = {
   title: "Deals Under $10 — Cheapest Live Bargains Today | BargainHuntrs",
   description:
-    "Live deals under $10 across Amazon, Walmart, Target, and hundreds of retailers. Impulse-buy bargains and stocking stuffers ranked by discount. Updated hourly.",
+    "Live deals under $10 across Amazon, Walmart, Target, and major retail and affiliate deal feeds. Impulse-buy bargains and stocking stuffers ranked by discount. Updated hourly.",
   alternates: { canonical: "/deals/under-10" },
   openGraph: {
     type: "website",
     siteName: "BargainHuntrs",
     title: "Deals Under $10 — Cheapest Live Bargains Today | BargainHuntrs",
     description:
-      "Live deals under $10 across Amazon, Walmart, Target, and hundreds of retailers. Updated hourly.",
+      "Live deals under $10 across Amazon, Walmart, Target, and major retail and affiliate deal feeds. Updated hourly.",
     url: "/deals/under-10",
     images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "Deals Under $10" }],
   },
@@ -102,7 +104,7 @@ export default async function UnderTenPage() {
       config={{
         title: "Deals Under $10",
         description:
-          "Every live deal under ten dollars across Amazon, Walmart, Target, and hundreds of retailers — ranked by discount. Cheap thrills, zero guilt. Updated hourly.",
+          "Every live deal under ten dollars across Amazon, Walmart, Target, and major retail and affiliate deal feeds — ranked by discount. Cheap thrills, zero guilt. Updated hourly.",
         source: "under_10",
         showRank: true,
         faqs: FAQS,

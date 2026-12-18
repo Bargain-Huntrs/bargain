@@ -6,6 +6,7 @@ import {
   type ArbitrageDeal,
   type DealPriceHistory,
 } from "@/lib/api";
+import { hasResaleCompMath } from "@/lib/deal-math";
 
 interface PriceHistoryChartProps {
   deal: ArbitrageDeal;
@@ -174,20 +175,21 @@ export default function PriceHistoryChart({ deal, initialHistory }: PriceHistory
   const trendColor =
     historicalAvg && buyPrice < historicalAvg ? "#10b981" : "#f59e0b";
 
-  const isGoodDeal = discount >= 20;
+  const hasMeaningfulDiscount = discount >= 20;
   const recommendation =
     discount >= 40
-      ? { label: "Buy now", color: "bg-emerald-600" }
+      ? { label: "Large tracked drop", color: "bg-emerald-600" }
       : discount >= 20
-        ? { label: "Good deal", color: "bg-emerald-500" }
+        ? { label: "Tracked discount", color: "bg-emerald-500" }
         : discount >= 10
-          ? { label: "Fair price", color: "bg-amber-500" }
-          : { label: "Wait for better", color: "bg-zinc-500" };
+          ? { label: "Small tracked discount", color: "bg-amber-500" }
+          : { label: "No strong tracked discount", color: "bg-zinc-500" };
 
   // `roi` is stored as a fraction (0.95 = 95%) — normalize to percent for
-  // thresholds and display, consistent with deals/page.tsx.
-  const roi = (deal.roi ?? 0) * 100;
-  const netProfit = deal.net_profit ?? 0;
+  // thresholds and display. Most rows are discount deals, not resale comps.
+  const resaleMath = hasResaleCompMath(deal);
+  const roi = resaleMath ? (deal.roi ?? 0) * 100 : 0;
+  const netProfit = resaleMath ? (deal.net_profit ?? 0) : 0;
   const resalePotential =
     netProfit > 0 && roi >= 30
       ? { label: "High", color: "text-emerald-600 dark:text-emerald-400" }
@@ -411,23 +413,23 @@ export default function PriceHistoryChart({ deal, initialHistory }: PriceHistory
         <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-50">Price Analysis</h2>
 
         <div className="mt-4 space-y-4">
-          {/* Is this a good deal? */}
+          {/* Tracked discount signal */}
           <div className="flex items-center justify-between border-b border-zinc-100 pb-3 dark:border-zinc-800">
-            <span className="text-sm text-zinc-500">Is this a good deal?</span>
+            <span className="text-sm text-zinc-500">Tracked discount signal</span>
             <span
               className={`text-sm font-bold ${
-                isGoodDeal
+                hasMeaningfulDiscount
                   ? "text-emerald-600 dark:text-emerald-400"
                   : "text-zinc-500"
               }`}
             >
-              {isGoodDeal ? "Yes" : "Not really"}
+              {hasMeaningfulDiscount ? "20%+ below reference" : "Below 20% threshold"}
             </span>
           </div>
 
           {/* Buy recommendation */}
           <div className="flex items-center justify-between border-b border-zinc-100 pb-3 dark:border-zinc-800">
-            <span className="text-sm text-zinc-500">Buy recommendation</span>
+            <span className="text-sm text-zinc-500">Reference-price comparison</span>
             <span
               className={`rounded-md px-2.5 py-1 text-xs font-bold text-white ${recommendation.color}`}
             >
@@ -435,13 +437,14 @@ export default function PriceHistoryChart({ deal, initialHistory }: PriceHistory
             </span>
           </div>
 
-          {/* Resale potential */}
+          {/* Resale potential — only for rows backed by marketplace comps */}
+          {resaleMath && (
           <div className="flex items-center justify-between border-b border-zinc-100 pb-3 dark:border-zinc-800">
             <span className="text-sm text-zinc-500">
               Resale potential
               {netProfit > 0 && (
                 <span className="ml-1 text-xs text-zinc-400">
-                  ({formatCurrency(netProfit)} profit · {roi.toFixed(0)}% ROI)
+                  ({formatCurrency(netProfit)} est. profit · {roi.toFixed(0)}% ROI)
                 </span>
               )}
             </span>
@@ -449,6 +452,7 @@ export default function PriceHistoryChart({ deal, initialHistory }: PriceHistory
               {resalePotential.label}
             </span>
           </div>
+          )}
 
           {/* Risk level */}
           <div className="flex items-center justify-between">

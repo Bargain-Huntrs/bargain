@@ -5,6 +5,8 @@ import Footer from "@/components/Footer";
 import AffiliateDisclosure from "@/components/AffiliateDisclosure";
 import { getPublicDeals, type ArbitrageDeal } from "@/lib/api";
 
+export const revalidate = 3600;
+
 export const metadata: Metadata = {
   title: "Amazon Deals — Today's Best Amazon Bargains | BargainHuntrs",
   description:

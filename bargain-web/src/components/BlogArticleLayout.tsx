@@ -68,7 +68,7 @@ export default function BlogArticleLayout({
                 Start finding deals today
               </h2>
               <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-                Get instant alerts when prices drop. Join BargainHuntrs for free.
+                Get deal alerts when tracked prices drop. Join BargainHuntrs for free.
               </p>
               <div className="mt-4 flex flex-wrap justify-center gap-3">
                 <Link

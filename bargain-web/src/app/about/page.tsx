@@ -41,8 +41,8 @@ export default function AboutPage() {
               What we do
             </h2>
             <p className="mt-3">
-              We monitor hundreds of retailers, marketplaces, and deal feeds to
-              surface genuine discounts, price errors, and arbitrage
+              We monitor major retailers, marketplaces, and affiliate deal feeds to
+              surface tracked discounts, extreme markdowns, and resale
               opportunities — then add the analysis that makes them actionable:
               margin estimates, resale demand signals, price-history context,
               and community verification. Subscribers get early glitch access and priority alerts so

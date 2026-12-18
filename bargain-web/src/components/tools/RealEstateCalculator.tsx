@@ -1096,7 +1096,7 @@ export default function RealEstateCalculator({ embedded = false }: { embedded?: 
                 Hunting retail deals too?
               </h2>
               <p className="mt-3 text-sm text-zinc-400 dark:text-zinc-600 max-w-lg mx-auto">
-                BargainHuntrs scans 500+ retailers for clearance deals and price glitches —
+                BargainHuntrs checks major retail and affiliate deal feeds for clearance deals and extreme markdowns —
                 the original bargain hunting, updated throughout the day.
               </p>
               <div className="mt-6">

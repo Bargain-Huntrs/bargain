@@ -107,12 +107,12 @@ export default function DeleteAccountClient() {
           <ul className="list-disc pl-5 space-y-1.5">
             <li>Remove your sign-in, profile, and personal details;</li>
             <li>Delete your watchlist, saved deals, alerts, and lists;</li>
-            <li>Cancel any active subscription so you&apos;re never billed again;</li>
-            <li>Stop all email, SMS, and push notifications.</li>
+            <li>Request cancellation of any active subscription at the end of the current billing period;</li>
+            <li>Stop email, SMS, push, Discord, and Telegram notifications.</li>
           </ul>
           <p>
             Community posts you made stay visible, credited to &quot;Deleted user&quot;,
-            and anonymized payment records are kept where the law requires. This
+            and limited financial or transaction records may be retained for legitimate legal, security, accounting, or billing purposes. This
             cannot be undone — you can always create a new account later.
           </p>
           {error && <p className="text-red-600 dark:text-red-400">{error}</p>}
@@ -145,7 +145,7 @@ export default function DeleteAccountClient() {
           </p>
           <p>
             Your sign-in, profile, watchlist, alerts, and preferences were removed
-            and any subscription was cancelled. You&apos;ve been signed out of this
+            and subscription cancellation was requested. You&apos;ve been signed out of this
             device.
           </p>
           <Link

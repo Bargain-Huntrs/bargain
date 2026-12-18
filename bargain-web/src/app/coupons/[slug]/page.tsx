@@ -78,7 +78,7 @@ export async function generateMetadata({
     ? retailerDisplayName(retailer)
     : retailerDisplayName(slug);
   const title = `${name} Coupon Codes & Promo Codes`;
-  const description = `Verified ${name} coupon codes, promo codes, and discounts. Codes are crowd-tested by shoppers and updated as new offers arrive.`;
+  const description = `${name} coupon codes, promo codes, and discounts with shopper feedback. Confirm eligibility, exclusions, and expiry at checkout.`;
   return {
     title,
     description,
@@ -114,7 +114,7 @@ export default async function StoreCouponsPage({
   }
 
   const verifiedCount = coupons.filter((c) => c.verified).length;
-  const lastVerified = coupons
+  const lastFeedUpdate = coupons
     .map((c) => c.scraped_at)
     .filter(Boolean)
     .sort()
@@ -137,11 +137,11 @@ export default async function StoreCouponsPage({
             {name} Coupon Codes &amp; Promo Codes
           </h1>
           <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-            Working {name} promo codes, verified by real shoppers.{" "}
+            {name} promo codes with shopper feedback.{" "}
             {verifiedCount > 0 &&
-              `${verifiedCount} code${verifiedCount !== 1 ? "s" : ""} currently verified. `}
-            {lastVerified &&
-              `Last checked ${formatDate(lastVerified)}.`}{" "}
+              `${verifiedCount} code${verifiedCount !== 1 ? "s" : ""} reported working. `}
+            {lastFeedUpdate &&
+              `Last feed update ${formatDate(lastFeedUpdate)}.`}{" "}
             We may earn a commission when you shop through links on this page.
           </p>
 
@@ -153,7 +153,7 @@ export default async function StoreCouponsPage({
             <div className="mt-12 text-center">
               <p className="text-sm text-zinc-500 dark:text-zinc-400">
                 No {name} coupon codes available right now. Check back soon —
-                new codes are added as our sources verify them.
+                new codes are added as feeds and shopper feedback identify them.
               </p>
               <Link
                 href={`/stores/${slug}`}
@@ -184,7 +184,7 @@ export default async function StoreCouponsPage({
                           </span>
                           {coupon.verified && (
                             <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400">
-                              Verified
+                              Reported working
                             </span>
                           )}
                         </div>
@@ -214,10 +214,10 @@ export default async function StoreCouponsPage({
                               `coupon_${slug}`
                             )}
                             target="_blank"
-                            rel="noopener noreferrer"
+                            rel="sponsored noopener noreferrer"
                             className="text-xs text-zinc-500 underline hover:text-zinc-700 dark:hover:text-zinc-300"
                           >
-                            Source →
+                            Source (affiliate) →
                           </a>
                         )}
                       </div>
@@ -229,10 +229,10 @@ export default async function StoreCouponsPage({
               <div className="mt-8 rounded-xl border border-zinc-200 bg-zinc-50 p-4 text-xs text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
                 <p>
                   <strong className="text-zinc-700 dark:text-zinc-300">
-                    How we verify codes:
+                    How reported-working status is earned:
                   </strong>{" "}
                   shoppers report whether each code worked at checkout. Codes
-                  with consistently successful reports earn a Verified badge;
+                  with consistently successful reports earn a Reported-working badge;
                   codes that stop working are removed.{" "}
                   <Link href="/disclosure" className="underline">
                     Affiliate disclosure

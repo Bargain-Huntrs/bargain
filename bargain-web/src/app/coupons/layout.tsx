@@ -4,25 +4,25 @@ import type { Metadata } from "next";
 // component and can't export its own metadata; /coupons/[slug] overrides
 // this via generateMetadata.
 export const metadata: Metadata = {
-  title: "Coupon Codes & Promo Codes — Verified Retailer Discounts",
+  title: "Coupon Codes & Promo Codes — Retailer Discounts",
   description:
-    "Real promo codes from affiliate networks and deal feeds — crowd-tested by shoppers. Stack codes on top of deals for extra savings at Amazon, Walmart, Target, and more.",
+    "Promo codes reported through affiliate networks, deal feeds, and shopper reports. Stack codes on top of deals for extra savings at Amazon, Walmart, Target, and more.",
   alternates: { canonical: "/coupons" },
   openGraph: {
     type: "website",
     siteName: "BargainHuntrs",
-    title: "Coupon Codes & Promo Codes — Verified Retailer Discounts | BargainHuntrs",
+    title: "Coupon Codes & Promo Codes — Retailer Discounts | BargainHuntrs",
     description:
-      "Real promo codes from affiliate networks and deal feeds — crowd-tested by shoppers.",
+      "Promo codes reported through affiliate networks, deal feeds, and shopper reports.",
     url: "/coupons",
   },
   twitter: {
     card: "summary_large_image",
     site: "@bargain4huntrs",
     creator: "@bargain4huntrs",
-    title: "Coupon Codes & Promo Codes — Verified Retailer Discounts | BargainHuntrs",
+    title: "Coupon Codes & Promo Codes — Retailer Discounts | BargainHuntrs",
     description:
-      "Real promo codes from affiliate networks and deal feeds — crowd-tested by shoppers.",
+      "Promo codes reported through affiliate networks, deal feeds, and shopper reports.",
   },
 };
 

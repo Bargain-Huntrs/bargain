@@ -5,6 +5,8 @@ import SeoPageLayout from "@/components/SeoPageLayout";
 
 export const dynamic = "force-static";
 
+export const revalidate = 3600;
+
 export const metadata: Metadata = {
   title: "Amazon Deals Today — Best Amazon Bargains & Discounts | BargainHuntrs",
   description:
@@ -43,7 +45,7 @@ const FAQS = [
   {
     question: "How do I find the best Amazon deals today?",
     answer:
-      "Our scanners continuously monitor Amazon for price drops, clearance items, and pricing errors. This page automatically shows the best Amazon deals available right now, sorted by discount percentage. Bookmark this page and check back throughout the day for fresh deals.",
+      "Our scanners check Amazon deal sources on a recurring schedule for price drops, clearance items, and extreme markdowns. This page shows matching tracked deals sorted by discount percentage. Bookmark this page and check back throughout the day for fresh deals.",
   },
   {
     question: "Are Amazon deals time-limited?",
@@ -53,7 +55,7 @@ const FAQS = [
   {
     question: "What is an Amazon price glitch?",
     answer:
-      "A price glitch is when Amazon's pricing system makes an error, resulting in an unusually low price. These are rare and typically corrected within minutes or hours. Our scanners detect these glitches in real time so you can take advantage before they're fixed.",
+      "A price glitch is a merchant pricing error that results in an unusually low price. BargainHuntrs cannot confirm intent; deep drops may instead be clearance, promotions, or data mismatches. Always confirm the live Amazon price, seller, and terms before buying.",
   },
 ];
 
@@ -102,8 +104,8 @@ export default async function AmazonDealsLandingPage() {
           <>
             <p>
               Welcome to the ultimate destination for <strong>Amazon deals today</strong>.
-              BargainHuntrs scans Amazon around the clock to find the biggest discounts,
-              steepest price drops, and rare pricing glitches. This page is updated
+              BargainHuntrs checks Amazon deal sources on a recurring schedule to find the biggest tracked discounts,
+              steepest price drops, and extreme markdowns. This page is updated
               automatically as new deals are detected.
             </p>
           </>
@@ -118,23 +120,22 @@ export default async function AmazonDealsLandingPage() {
             </p>
             <h3>Check the discount percentage</h3>
             <p>
-              Each deal card shows the discount percentage based on the historical average
-              price. Deals with higher percentages offer the best value, but always check the
-              actual product to make sure it's something you need.
+              Each deal card shows the discount percentage based on the tracked reference price. Deals with higher percentages may offer better value, but always check the
+              actual product, seller, shipping, and price before buying.
             </p>
-            <h3>Act fast on price glitches</h3>
+            <h3>Check extreme drops carefully</h3>
             <p>
-              Items labeled "PRICE ERROR" are Amazon pricing glitches. These are rare
-              opportunities where Amazon's system has incorrectly priced an item. They are
-              typically corrected within minutes, so if you see one, add it to your cart and
-              checkout immediately.
+              Items labeled "EXTREME DROP" are far below their tracked reference price.
+              They may be clearance, promotions, data mismatches, or occasionally merchant
+              pricing errors. Confirm the live price, seller, shipping, and return terms before
+              buying; retailers can cancel pricing-error orders.
             </p>
-            <h3>Compare with the historical average</h3>
+            <h3>Compare with the tracked reference price</h3>
             <p>
-              The strikethrough price on each deal card shows the historical average price.
-              This helps you understand whether the current deal is genuinely a good price or
-              just a temporary promotion. Deals that are significantly below the historical
-              average are the best opportunities.
+              The strikethrough price on each deal card shows the tracked reference price.
+              This helps you screen the current deal against tracked reference data.
+              Deals that are significantly below the reference price deserve closer verification
+              before you rely on them.
             </p>
             <h3>Watch for clearance items</h3>
             <p>
@@ -145,8 +146,8 @@ export default async function AmazonDealsLandingPage() {
             <h3>Sign up for alerts</h3>
             <p>
               Don't want to check this page all day? Sign up for a free BargainHuntrs account
-              to get instant alerts when new Amazon deals are detected. Upgrade to our Hunter
-              plan for real-time push notifications on price glitches.
+              to get deal alerts. Upgrade to our Hunter plan for earlier access to new
+              extreme-drop detections and priority notifications.
             </p>
           </>
         ),

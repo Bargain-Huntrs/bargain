@@ -38,7 +38,7 @@ const dealsJsonLd = {
   name: "Today's Top Deals",
   url: "https://www.bargainhuntrs.com",
   description:
-    "Live arbitrage deals and price errors from major retailers, updated throughout the day.",
+    "Live discount deals and extreme markdowns from major retail sources, updated throughout the day.",
 };
 
 export default function HomePage() {

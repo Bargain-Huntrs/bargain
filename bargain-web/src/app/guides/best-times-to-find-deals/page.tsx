@@ -68,7 +68,7 @@ export default function BestTimesGuide() {
         <div className="mt-8 prose prose-zinc dark:prose-invert max-w-none">
           <h2>Best Times of Day to Find Deals</h2>
           <ul>
-            <li><strong>11 PM - 6 AM ET</strong> — Price glitches are most common during system updates. Fewer shoppers means glitches last longer.</li>
+            <li><strong>11 PM - 6 AM ET</strong> — Some deal hunters watch overnight system-update windows, but timing varies by retailer and is not guaranteed.</li>
             <li><strong>3 AM - 5 AM ET</strong> — Many retailers update prices overnight. This is when new clearance items appear.</li>
             <li><strong>Early morning (6-9 AM)</strong> — New daily deals are posted. Walmart and Amazon refresh their deal pages.</li>
             <li><strong>Sunday night</strong> — Many retailers start their weekly markdowns on Sunday evening.</li>
@@ -141,11 +141,11 @@ export default function BestTimesGuide() {
           <p>
             Instead of checking every retailer manually, use{" "}
             <Link href="/" className="text-blue-600 hover:text-blue-700">BargainHuntrs</Link> to
-            scan 500+ retailers in real time. You&apos;ll get alerts the moment a price glitch or
+            check major retail and affiliate deal feeds on a recurring schedule. You&apos;ll get alerts when an extreme markdown or
             major discount is detected.
           </p>
           <ul>
-            <li>Real-time deal scanning across 500+ retailers</li>
+            <li>Recurring deal scanning across major retail and affiliate deal feeds</li>
             <li>Price glitch detection (75%+ discounts)</li>
             <li>Email and push notification alerts</li>
             <li>Profit calculator for arbitrage sellers</li>

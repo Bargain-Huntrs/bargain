@@ -69,16 +69,6 @@ const PREFERENCE_ITEMS: {
     description: "Get notified when new arbitrage deals match your niches.",
   },
   {
-    key: "discord_alerts",
-    label: "Discord alerts",
-    description: "Receive deal pings in your linked Discord channel.",
-  },
-  {
-    key: "telegram_alerts",
-    label: "Telegram alerts",
-    description: "Get deal alerts via Telegram messages.",
-  },
-  {
     key: "push_notifications",
     label: "Push notifications",
     description: "Browser push alerts when deals are detected. Use the Enable button below.",
@@ -86,12 +76,12 @@ const PREFERENCE_ITEMS: {
   {
     key: "weekly_digest",
     label: "Weekly digest",
-    description: "A weekly summary of the best deals and price glitches.",
+    description: "A weekly summary of notable deals and extreme markdowns.",
   },
   {
     key: "glitch_alerts",
-    label: "Glitch alerts (instant)",
-    description: "Immediate alerts for pricing glitches and clearance errors.",
+    label: "Extreme-drop alerts",
+    description: "Alerts for new extreme markdowns and large tracked price drops.",
   },
 ];
 
@@ -344,7 +334,9 @@ export default function NotificationSettingsPage() {
             )}
           </div>
           <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-            Toggle the channels you want to receive deal alerts on.
+            Toggle the channels you want to receive deal alerts on. Discord and Telegram posts are
+            community-channel broadcasts today; personal Discord/Telegram delivery is not offered
+            until account linking exists.
           </p>
 
           <div className="mt-6 space-y-4">

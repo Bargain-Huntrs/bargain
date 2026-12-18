@@ -40,7 +40,7 @@ export default function SeoDealCard({
         )}
         {deal.deal_tier === "glitch" && (
           <div className="absolute bottom-2 left-2 rounded-md bg-gradient-to-r from-amber-500 to-yellow-400 px-2 py-1 text-xs font-bold text-white shadow-sm">
-            PRICE ERROR
+            EXTREME DROP
           </div>
         )}
         {deal.deal_tier === "clearance" && (
@@ -73,10 +73,9 @@ export default function SeoDealCard({
               </span>
             )}
           </div>
-          {deal.net_profit != null && deal.net_profit > 0 && (
+          {deal.historical_avg && deal.historical_avg > deal.buy_price && (
             <p className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
-              Profit ${deal.net_profit.toFixed(2)}
-              {deal.roi != null && <span className="ml-1">({Math.round(deal.roi * 100)}% ROI)</span>}
+              Save ${(deal.historical_avg - deal.buy_price).toFixed(2)}
             </p>
           )}
           <p className="text-[11px] text-zinc-400 dark:text-zinc-500">

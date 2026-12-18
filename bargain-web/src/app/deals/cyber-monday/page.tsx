@@ -6,6 +6,8 @@ import SeoPageLayout from "@/components/SeoPageLayout";
 
 export const dynamic = "force-static";
 
+export const revalidate = 3600;
+
 export const metadata: Metadata = {
   title: "Cyber Monday Deals 2026 — Online-Only Markdowns & Promo Codes | BargainHuntrs",
   description:
@@ -54,12 +56,12 @@ const FAQS = [
   {
     question: "How do I stack savings on Cyber Monday?",
     answer:
-      "Combine three layers: the retailer's Cyber Monday markdown, a promo code from our live coupon list at checkout, and cashback through a rewards portal. Promo codes from this page come directly from affiliate networks — they're real codes issued by the retailers.",
+      "Combine three layers: the retailer's Cyber Monday markdown, a promo code from our live coupon list at checkout, and cashback through a rewards portal. Promo codes from this page are reported through affiliate networks and retailer deal feeds; confirm the final discount at checkout.",
   },
   {
     question: "How often is this Cyber Monday page updated?",
     answer:
-      "Our scanners detect new deals and price drops continuously throughout Cyber Monday weekend. Promo codes are refreshed as affiliate networks issue them — including codes embargoed until Cyber Monday itself, which appear here the moment they go live.",
+      "Our scanners detect new deals and price drops continuously throughout Cyber Monday weekend. Promo codes are refreshed as affiliate networks issue them — including codes embargoed until Cyber Monday itself, which appear here when they go live.",
   },
 ];
 
@@ -137,7 +139,7 @@ export default async function CyberMondayDealsPage() {
                   Live promo codes
                 </h2>
                 <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-                  Real codes issued through retailer affiliate networks — stack them at checkout on
+                  Retailer-issued codes reported through affiliate networks — confirm eligibility and stackability at checkout on
                   top of the deals below.
                 </p>
                 <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -189,7 +191,7 @@ export default async function CyberMondayDealsPage() {
             <p>
               The biggest Cyber Monday savings come from stacking: the retailer's markdown plus a
               promo code at checkout plus cashback through a rewards portal. The codes listed above
-              come directly from affiliate networks — they're issued by the retailers themselves,
+              are reported through affiliate networks and retailer deal feeds,
               not scraped from coupon farms.
             </p>
             <h3>Electronics and small appliances lead</h3>
@@ -198,11 +200,11 @@ export default async function CyberMondayDealsPage() {
               fashion. TVs and laptops that held price through the weekend often drop Monday. Sort
               the deals above by discount — the steepest cuts surface first.
             </p>
-            <h3>Price glitches don't wait</h3>
+            <h3>Extreme drops can end quickly</h3>
             <p>
               Deal week is when pricing mistakes happen most — mistyped decimals, broken promo
               stacking, clearance items double-marked-down. Our scanners flag these the moment they
-              appear. Check back through the day; the best glitches rarely last an hour.
+              appear. Check back through the day; deep discounts can sell out or be corrected quickly.
             </p>
           </>
         ),

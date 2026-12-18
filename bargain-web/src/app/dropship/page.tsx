@@ -472,8 +472,8 @@ export default function DropshipPage() {
         p.id === product.id ? { ...p, watching: res.watching, watchers: res.watchers, unlock_at: res.unlock_at } : p;
       setProducts((prev) => prev.map(upd));
       setCurated((prev) => (prev ? { ...prev, items: prev.items.map(upd) } : prev));
-      if (res.pool_opened) {
-        setNotice(`${product.title.slice(0, 50)} just unlocked a pool — the group rate is live.`);
+      if (res.pool_review_created) {
+        setNotice(`${product.title.slice(0, 50)} hit the demand threshold — it is now in supplier/fulfillment review before a pool can open.`);
         void load();
       }
     } catch {

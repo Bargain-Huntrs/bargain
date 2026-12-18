@@ -18,10 +18,9 @@ const comparisonRows = [
   { feature: "Browse all deals", free: true, hunter: true },
   { feature: "Coupon codes", free: true, hunter: true },
   { feature: "Email alerts", free: true, hunter: true },
-  { feature: "Early access to glitches", free: false, hunter: true },
+  { feature: "Early access to extreme drops", free: false, hunter: true },
   { feature: "Watchlist items", free: "10", hunter: "Unlimited" },
   { feature: "Price history", free: true, hunter: true },
-  { feature: "Full prediction analysis", free: false, hunter: true },
   { feature: "Support", free: "Community", hunter: "Email" },
 ];
 
@@ -32,11 +31,11 @@ const faqs = [
   },
   {
     q: "What do I get with Hunter?",
-    a: "Unlimited watchlist items, full prediction analysis, and early access when we spot price glitches — all before free users see them.",
+    a: "Unlimited watchlist items, price-history analysis when enough snapshots exist, and early access to new extreme-drop detections before free users see them.",
   },
   {
     q: "Can I cancel anytime?",
-    a: "Yes. Cancel with one click, no questions asked. You'll keep Hunter access until the end of your billing period, then drop back to Free.",
+    a: "Yes. Cancel from your account settings or by contacting support. You'll keep Hunter access until the end of your billing period, then drop back to Free.",
   },
   {
     q: "Is there a free trial for Hunter?",
@@ -44,11 +43,11 @@ const faqs = [
   },
   {
     q: "Will you add more plans later?",
-    a: "We may add Pro and Team plans in the future with advanced features like API access and multi-seat accounts. Existing Hunter subscribers will always keep their pricing.",
+    a: "We may add Pro and Team plans in the future with advanced features like API access and multi-seat accounts. Any pricing changes are governed by the Terms of Service.",
   },
   {
     q: "How are deals found?",
-    a: "We monitor prices across hundreds of online retailers and surface the best bargains, price drops, coupons, and limited-time promotions to our users.",
+    a: "We check major retail and affiliate deal feeds on a recurring schedule and surface tracked bargains, price drops, coupons, and limited-time promotions when available.",
   },
 ];
 

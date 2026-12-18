@@ -57,7 +57,7 @@ async function getPriceHistory(
 
 const FALLBACK: Metadata = {
   title: "Deal Details",
-  description: "View this deal on BargainHuntrs — find it, flip it, profit.",
+  description: "View this tracked deal on BargainHuntrs — verify the live merchant price before buying.",
 };
 
 // Per-deal metadata: indexed deal pages and shared/social links get the real
@@ -82,8 +82,8 @@ export async function generateMetadata({
       ? Math.round((1 - deal.buy_price / deal.historical_avg) * 100)
       : 0;
   const description = discount
-    ? `${deal.title} — ${price} at ${retailer} (${discount}% off). Live deal on BargainHuntrs.`
-    : `${deal.title} — ${price} at ${retailer}. Live deal on BargainHuntrs.`;
+    ? `${deal.title} — ${price} at ${retailer} (${discount}% below tracked reference). Tracked deal on BargainHuntrs.`
+    : `${deal.title} — ${price} at ${retailer}. Tracked deal on BargainHuntrs.`;
   const title = `${deal.title} — ${price}`;
 
   return {
@@ -139,9 +139,9 @@ export default async function DealByIdPage({
     name: deal.title,
     image: deal.image_url ? [deal.image_url] : undefined,
     description: savings
-      ? `$${deal.buy_price.toFixed(2)} (was $${deal.historical_avg!.toFixed(
+      ? `$${deal.buy_price.toFixed(2)} at ${retailer}; tracked reference price $${deal.historical_avg!.toFixed(
           2,
-        )}) at ${retailer}. Save $${savings.toFixed(2)}.`
+        )}. Tracked savings estimate $${savings.toFixed(2)}.`
       : `$${deal.buy_price.toFixed(2)} at ${retailer}.`,
     brand: { "@type": "Brand", name: retailer },
     offers: {
@@ -149,17 +149,6 @@ export default async function DealByIdPage({
       price: deal.buy_price.toFixed(2),
       priceCurrency: "USD",
       url: deal.buy_url || `https://www.bargainhuntrs.com/deals/${deal.id}`,
-      availability:
-        deal.status === "active"
-          ? "https://schema.org/InStock"
-          : "https://schema.org/OutOfStock",
-      // Offer-expiry is legitimately relative to render time (server
-      // component on an ISR page), so the purity rule is waived here.
-      /* eslint-disable react-hooks/purity */
-      priceValidUntil: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
-        .toISOString()
-        .split("T")[0],
-      /* eslint-enable react-hooks/purity */
     },
   };
 

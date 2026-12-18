@@ -191,10 +191,10 @@ export default function CalendarClient() {
         {/* ── CTA ──────────────────────────────────────────────────────── */}
         <section className="border-t border-zinc-200 dark:border-zinc-800 bg-zinc-900 dark:bg-zinc-50 px-6 py-16 text-center">
           <h2 className="text-2xl font-bold tracking-tight text-white dark:text-zinc-900">
-            Get alerted the moment prices drop.
+            Get alerted when prices drop.
           </h2>
           <p className="mt-3 text-sm text-zinc-400 dark:text-zinc-600 max-w-lg mx-auto">
-            BargainHuntrs watches every major sale event so you don&apos;t have to. Sign up for instant alerts.
+            BargainHuntrs tracks major sale events so you don&apos;t have to. Sign up for deal alerts.
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-4">
             <Link

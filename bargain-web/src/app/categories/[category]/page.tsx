@@ -57,25 +57,25 @@ function dealsForCategory(name: string, deals: ArbitrageDeal[]): ArbitrageDeal[]
 // indexable body text even when the deal feed is momentarily empty.
 const CATEGORY_INTROS: Record<string, string> = {
   electronics:
-    "BargainHuntrs scans hundreds of electronics retailers around the clock for laptops, headphones, TVs, wearables, and accessories. This page collects every live price drop, clearance markdown, and coupon-stacked bargain we detect in electronics — sorted by discount so the deepest cuts surface first. Price glitches and limited-stock doorbusters move fast, so check back hourly.",
+    "BargainHuntrs checks major retail and affiliate deal feeds on a recurring schedule for laptops, headphones, TVs, wearables, and accessories. This page collects every live price drop, clearance markdown, and coupon-stacked bargain we detect in electronics — sorted by discount so the deepest cuts surface first. Extreme markdowns and limited-stock doorbusters can change quickly, so check back hourly.",
   "home-kitchen":
-    "From air fryers and blenders to mattresses and furniture, our scanners watch major home and kitchen retailers for markdowns you can flip or keep. We track price drops, clearance events, and verified promo codes across the category and rank everything by percentage off. New finds land here throughout the day as our crawlers refresh.",
+    "From air fryers and blenders to mattresses and furniture, our scanners watch major home and kitchen retailers for markdowns you can flip or keep. We track price drops, clearance events, and promo-code feeds across the category and rank everything by percentage off. New finds land here throughout the day as our crawlers refresh.",
   "beauty-care":
     "Beauty and personal care deals move quickly — skincare serums, fragrance, hair tools, and cosmetics get discounted hard during sales events. BargainHuntrs flags each price drop and clearance find with the discount percentage so you can spot the real bargains at a glance. Bookmark this page for the freshest beauty deals of the day.",
   "clothing-shoes":
-    "Apparel and footwear discounts are some of the most flip-friendly deals online. We monitor clothing, shoe, and accessory listings across major retailers and surface price errors, clearance racks, and coupon deals the moment they're detected. Every card links to the live deal so you can verify the price before it disappears.",
+    "Apparel and footwear discounts are some of the most flip-friendly deals online. We check clothing, shoe, and accessory listings across major retail sources and surface extreme markdowns, clearance racks, and coupon deals when they're detected. Every card links to the live deal so you can verify the price before it disappears.",
   "toys-games":
     "Toys and games see dramatic price swings around holidays and new releases — exactly when resellers win. Our scanners catch the dips: LEGO sets, board games, action figures, and gaming accessories at their lowest detected prices. Check this page daily during peak shopping seasons for the deepest cuts.",
   "sports-outdoors":
     "Fitness gear, camping equipment, and outdoor recreation products are discounted heavily by season. BargainHuntrs tracks price drops, clearance events, and promo-code savings across sports and outdoors retailers, ranking each find by how far below its typical price it sits. Great for stocking up before peak season or flipping into it.",
   "tools-auto":
-    "Power tools and automotive parts carry some of the highest margins in retail arbitrage. We watch tool brands like DeWalt, Milwaukee, and Ryobi plus tires, mechanics' supplies, and car accessories for price glitches and clearance. Deals here are sorted by discount percentage — the biggest spreads sit at the top.",
+    "Power tools and automotive parts carry some of the highest margins in retail arbitrage. We check tool brands like DeWalt, Milwaukee, and Ryobi plus tires, mechanics' supplies, and car accessories for extreme markdowns and clearance. Deals here are sorted by discount percentage — the biggest spreads sit at the top.",
   "baby-kids":
     "Baby gear and kids' products — strollers, car seats, diapers, toys — are expensive new and discounted fast. Our scanners catch price drops and clearance events across baby and kids' retailers so you can buy low whether you're a parent or a reseller. New finds appear here as soon as they're detected.",
   "pet-supplies":
     "Pet owners spend consistently, which makes pet supplies a reliable arbitrage category. BargainHuntrs tracks food, toys, aquarium gear, and accessories for price drops and coupon savings across major pet retailers. Every listing shows the discount off the typical price so you know exactly how good the deal is.",
   "grocery-health":
-    "Vitamins, supplements, snacks, and health products are discounted constantly by online retailers. We monitor grocery and health listings for price errors, bulk-buy savings, and promo-code deals, surfacing the deepest percentage cuts first. Stock up on staples or flip the big-ticket wellness items.",
+    "Vitamins, supplements, snacks, and health products are discounted constantly by online retailers. We check grocery and health listings for extreme markdowns, bulk-buy savings, and promo-code deals, surfacing the deepest tracked percentage cuts first. Stock up on staples or flip the big-ticket wellness items.",
   other:
     "This catch-all bucket holds live deals our scanners couldn't place into a specific category — everything from unusual finds to newly discovered product types. Even uncategorized deals get the same treatment: price-drop detection, discount percentages, and direct links to verify at the retailer. Check back often as new products and categories emerge.",
 };

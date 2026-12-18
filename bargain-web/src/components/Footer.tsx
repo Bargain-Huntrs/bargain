@@ -118,6 +118,7 @@ export default function Footer() {
             <h4 className="text-xs font-semibold uppercase tracking-wider text-zinc-900 dark:text-zinc-50 mb-4">Account</h4>
             <ul className="space-y-2.5 text-sm text-zinc-500 dark:text-zinc-400 mb-6">
               <li><Link href="/dashboard" className="hover:text-zinc-900 dark:hover:text-zinc-50 transition-colors">Dashboard</Link></li>
+              <li><Link href="/settings/security" className="hover:text-zinc-900 dark:hover:text-zinc-50 transition-colors">Security</Link></li>
               <li><Link href="/settings/notifications" className="hover:text-zinc-900 dark:hover:text-zinc-50 transition-colors">Notifications</Link></li>
               <li><Link href="/referrals" className="hover:text-zinc-900 dark:hover:text-zinc-50 transition-colors">Referrals</Link></li>
               <li><Link href="/delete-account" className="hover:text-zinc-900 dark:hover:text-zinc-50 transition-colors">Delete Account</Link></li>

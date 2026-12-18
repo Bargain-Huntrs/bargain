@@ -72,7 +72,9 @@ export default function PhoneVerify({ phone, onVerified, onError, compact }: Pro
             value={code}
             onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
             placeholder="6-digit code"
-            className="flex-1 px-3 py-2 rounded-lg bg-white/10 border border-white/20 text-white placeholder-slate-500 text-base focus:outline-none focus:border-blue-500"
+            className={compact
+              ? "flex-1 rounded-lg border border-amber-300 bg-white px-3 py-2 text-base text-zinc-900 placeholder-zinc-400 focus:border-blue-500 focus:outline-none dark:border-amber-800 dark:bg-zinc-950 dark:text-zinc-50 dark:placeholder-zinc-500"
+              : "flex-1 px-3 py-2 rounded-lg bg-white/10 border border-white/20 text-white placeholder-slate-500 text-base focus:outline-none focus:border-blue-500"}
           />
           <button
             type="button"
@@ -84,8 +86,12 @@ export default function PhoneVerify({ phone, onVerified, onError, compact }: Pro
           </button>
         </div>
       )}
-      {step === "sent" && <p className="text-xs text-slate-400">Code sent to {phone}</p>}
-      {error && <p className="text-xs text-red-400">{error}</p>}
+      {step === "sent" && (
+        <p className={`text-xs ${compact ? "text-amber-800 dark:text-amber-300" : "text-slate-400"}`}>
+          Code sent to {phone}
+        </p>
+      )}
+      {error && <p className={`text-xs ${compact ? "text-red-700 dark:text-red-300" : "text-red-400"}`}>{error}</p>}
     </div>
   );
 }

@@ -1402,21 +1402,37 @@ export default function DashboardPage() {
           )}
         </div>
 
-        {/* Notification settings link */}
-        <Link
-          href="/settings/notifications"
-          className="mt-8 block rounded-2xl border border-blue-200 bg-blue-50 p-6 transition-colors hover:bg-blue-100 dark:border-blue-900 dark:bg-blue-950 dark:hover:bg-blue-900/40"
-        >
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-sm font-medium text-blue-700 dark:text-blue-400">Notification Settings</h2>
-              <p className="mt-1 text-sm text-blue-900 dark:text-blue-300">
-                Manage alert channels, niches, and delivery preferences.
-              </p>
+        {/* Account settings links */}
+        <div className="mt-8 grid gap-4 sm:grid-cols-2">
+          <Link
+            href="/settings/security"
+            className="block rounded-2xl border border-indigo-200 bg-indigo-50 p-6 transition-colors hover:bg-indigo-100 dark:border-indigo-900 dark:bg-indigo-950 dark:hover:bg-indigo-900/40"
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-sm font-medium text-indigo-700 dark:text-indigo-400">Security & Passkeys</h2>
+                <p className="mt-1 text-sm text-indigo-900 dark:text-indigo-300">
+                  Register a passkey and review account protection.
+                </p>
+              </div>
+              <span className="text-2xl font-semibold text-indigo-900 dark:text-indigo-300">→</span>
             </div>
-            <span className="text-2xl font-semibold text-blue-900 dark:text-blue-300">→</span>
-          </div>
-        </Link>
+          </Link>
+          <Link
+            href="/settings/notifications"
+            className="block rounded-2xl border border-blue-200 bg-blue-50 p-6 transition-colors hover:bg-blue-100 dark:border-blue-900 dark:bg-blue-950 dark:hover:bg-blue-900/40"
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-sm font-medium text-blue-700 dark:text-blue-400">Notification Settings</h2>
+                <p className="mt-1 text-sm text-blue-900 dark:text-blue-300">
+                  Manage alert channels, niches, and delivery preferences.
+                </p>
+              </div>
+              <span className="text-2xl font-semibold text-blue-900 dark:text-blue-300">→</span>
+            </div>
+          </Link>
+        </div>
       </main>
     </div>
   );

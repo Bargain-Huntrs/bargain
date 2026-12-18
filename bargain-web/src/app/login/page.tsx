@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { authService } from "@/lib/authService";
@@ -16,6 +16,15 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [nextPath, setNextPath] = useState("/dashboard");
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const next = params.get("next") || params.get("redirect");
+    if (next && next.startsWith("/") && !next.startsWith("//")) {
+      setNextPath(next);
+    }
+  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -24,7 +33,7 @@ export default function LoginPage() {
     const result = await authService.login({ email, password });
     if (result.success) {
       trackLogin("password");
-      router.push("/dashboard");
+      router.push(nextPath);
     } else {
       setError(result.error || "Login failed");
     }
@@ -139,8 +148,8 @@ export default function LoginPage() {
               <PasskeyButton
                 mode="login"
                 email={email}
+                redirectTo={nextPath}
                 onError={setError}
-                onSuccess={() => router.push("/dashboard")}
               />
               {!email && (
                 <p className="mt-2 text-center text-xs text-zinc-400 dark:text-zinc-600">

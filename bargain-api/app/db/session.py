@@ -190,6 +190,22 @@ def ensure_push_device_schema(db) -> None:
 
 
 
+def ensure_webauthn_schema(db) -> None:
+    """Create per-device passkey + ceremony-challenge tables idempotently.
+
+    Oracle production boots behind the alembic ledger; this follows the same
+    lazy-DDL pattern as auth sessions and push devices. Alembic revision 046
+    keeps migrated environments in sync.
+    """
+    try:
+        from app.db.models import WebAuthnCredential, WebAuthnChallenge
+        WebAuthnCredential.__table__.create(bind=db.get_bind(), checkfirst=True)
+        WebAuthnChallenge.__table__.create(bind=db.get_bind(), checkfirst=True)
+        db.commit()
+    except Exception:
+        db.rollback()
+
+
 def ensure_price_drop_schema(db) -> None:
     """Price-drop alert tables + user toggle — idempotent lazy DDL.
 

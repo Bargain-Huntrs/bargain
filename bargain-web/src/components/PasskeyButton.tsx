@@ -18,10 +18,13 @@ interface PasskeyButtonProps {
   email?: string;
   /** Optional label override. */
   label?: string;
-  /** Called after a successful login-mode passkey auth. */
-  onSuccess?: () => void;
+  /** Called after a successful passkey ceremony. Registration mode passes
+   *  the verified credential metadata returned by the API. */
+  onSuccess?: (result?: { credential_id?: string; aaguid?: string | null; verified?: boolean }) => void;
   /** Called when an error occurs. */
   onError?: (message: string) => void;
+  /** Internal post-login redirect. Must be a same-origin path. */
+  redirectTo?: string;
   className?: string;
 }
 
@@ -31,6 +34,7 @@ export default function PasskeyButton({
   label,
   onSuccess,
   onError,
+  redirectTo = "/dashboard",
   className,
 }: PasskeyButtonProps) {
   const router = useRouter();
@@ -87,8 +91,9 @@ export default function PasskeyButton({
       const data = await finishRes.json().catch(() => ({}));
       throw new Error(data?.detail || "Failed to verify passkey");
     }
+    const result = await finishRes.json().catch(() => ({}));
     onError?.("");
-    onSuccess?.();
+    onSuccess?.(result);
   }
 
   async function handleLogin() {
@@ -131,7 +136,8 @@ export default function PasskeyButton({
         data.user,
       );
       onSuccess?.();
-      router.push("/dashboard");
+      const safeRedirect = redirectTo.startsWith("/") && !redirectTo.startsWith("//") ? redirectTo : "/dashboard";
+      router.push(safeRedirect);
     } else {
       throw new Error("Passkey login did not return a session");
     }

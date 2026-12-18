@@ -37,22 +37,82 @@ from webauthn.helpers.structs import (
 
 from app.core.config import settings
 from app.db.models import User, WebAuthnCredential, WebAuthnChallenge
-from app.db.session import engine
 from datetime import datetime, timedelta
 from app.routers.auth import create_access_token, create_auth_session, ACCESS_TOKEN_EXPIRE_SECONDS, _user_payload, apply_login_streak
 
 logger = logging.getLogger(__name__)
-
-# In-memory challenge store. In production this should be replaced with a
-# shared cache (e.g. Redis) so challenges survive across processes/servers.
-_registration_challenges: dict[str, bytes] = {}
-_authentication_challenges: dict[str, bytes] = {}
 
 # ACCESS_TOKEN_EXPIRE_SECONDS is imported from app.routers.auth — the TTL
 # create_access_token actually signs. A stale local copy (30 days, matching
 # the pre-tightening auth TTL) made passkey logins report expiresIn=30d while
 # the token died in 1h — clients never refreshed in time and users were
 # silently logged out.
+
+CHALLENGE_TTL_MINUTES = 10
+
+
+def _ensure_tables(db: Session) -> None:
+    """Create passkey tables in environments whose alembic ledger lags.
+
+    The Oracle production boot path uses idempotent lazy DDL for additive
+    tables (same pattern as auth sessions/push devices); alembic revision 046
+    documents the same schema for migrated environments. ``checkfirst`` makes
+    this cheap and safe once the tables exist.
+    """
+    try:
+        WebAuthnCredential.__table__.create(bind=db.get_bind(), checkfirst=True)
+        WebAuthnChallenge.__table__.create(bind=db.get_bind(), checkfirst=True)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+
+
+def _challenge_bytes(value) -> bytes:
+    if isinstance(value, bytes):
+        return value
+    if isinstance(value, memoryview):
+        return value.tobytes()
+    if isinstance(value, bytearray):
+        return bytes(value)
+    return bytes(value)
+
+
+def _store_challenge(db: Session, key: str, challenge: bytes) -> None:
+    """Persist a one-time WebAuthn ceremony challenge.
+
+    Challenges must survive uvicorn restarts and must not be replayable. One
+    row is kept per ceremony key (``reg:{user_id}`` or ``auth:{email}``);
+    starting a new ceremony replaces the prior unconsumed challenge.
+    """
+    _ensure_tables(db)
+    now = datetime.utcnow()
+    db.query(WebAuthnChallenge).filter(
+        (WebAuthnChallenge.key == key) | (WebAuthnChallenge.expires_at < now)
+    ).delete(synchronize_session=False)
+    db.add(WebAuthnChallenge(
+        key=key,
+        challenge=_challenge_bytes(challenge),
+        expires_at=now + timedelta(minutes=CHALLENGE_TTL_MINUTES),
+    ))
+    db.commit()
+
+
+def _pop_challenge(db: Session, key: str) -> bytes | None:
+    """Return and consume a pending challenge, or None if missing/expired."""
+    _ensure_tables(db)
+    now = datetime.utcnow()
+    row = db.query(WebAuthnChallenge).filter(WebAuthnChallenge.key == key).first()
+    if row is None:
+        return None
+
+    challenge = _challenge_bytes(row.challenge)
+    expired = row.expires_at is not None and row.expires_at < now
+    db.delete(row)
+    db.commit()
+    if expired:
+        return None
+    return challenge
 
 
 def _rp_id() -> str:

@@ -5,6 +5,7 @@ Endpoints for browsing, searching, scraping, and applying coupon codes.
 """
 
 import hashlib
+import html
 import os
 from decimal import Decimal
 from fastapi import APIRouter, Depends, HTTPException, Query, BackgroundTasks, Request, status, Header
@@ -910,21 +911,25 @@ def _upsert_coupon(db: Session, sc: ScrapedCoupon) -> CouponCode:
     return coupon
 
 
+def _coupon_text(value):
+    return html.unescape(value) if isinstance(value, str) else value
+
+
 def _coupon_to_response(c: CouponCode) -> CouponResponse:
     return CouponResponse(
         id=str(c.id),
         code=c.code,
         retailer=c.retailer,
-        title=c.title,
-        description=c.description,
+        title=_coupon_text(c.title),
+        description=_coupon_text(c.description),
         discount_type=c.discount_type,
         discount_value=float(c.discount_value) if c.discount_value else 0,
         min_purchase=float(c.min_purchase) if c.min_purchase else None,
         max_discount=float(c.max_discount) if c.max_discount else None,
-        category=c.category,
-        product_url=c.product_url,
+        category=_coupon_text(c.category),
+        product_url=_coupon_text(c.product_url),
         source=c.source,
-        source_url=c.source_url,
+        source_url=_coupon_text(c.source_url),
         expires_at=c.expires_at.isoformat() if c.expires_at else None,
         verified=c.verified or False,
         times_used=c.times_used or 0,

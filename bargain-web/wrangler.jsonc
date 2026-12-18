@@ -20,6 +20,12 @@
     { "pattern": "www.bargainhuntrs.com", "custom_domain": true }
   ],
   "workers_dev": true,
+  // Cold-isolate mitigation (2026-12-18): account is on the FREE plan —
+  // limits.cpu_ms is unavailable and cold OpenNext isolate init (~8MB
+  // bundle) exceeds the free CPU budget → error 1102 bursts (30 req/10s
+  // observed). Minifying the worker shrinks parse+init cost; rollback:
+  // remove this flag and redeploy, or `wrangler rollback`.
+  "minify": true,
   "vars": {
     "NEXT_PUBLIC_API_URL": "https://api.bargainhuntrs.com",
     "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY": "pk_live_51TwveLGlmkIVHbkRWRzHZ1CpZUjla6n0DjTvEJUbyRRZpgfdXEg5eBjxmME1NINcSEW2m8ih2934Yg6GdkSdYyn100aOo8w2AP",

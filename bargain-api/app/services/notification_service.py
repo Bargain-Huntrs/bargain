@@ -277,8 +277,8 @@ async def send_facebook(deal: DealInfo) -> bool:
 
 # ─── SMS (Telnyx) ───────────────────────────────────────────────────────────
 
-async def send_sms(deal: DealInfo, phone_number: str) -> bool:
-    """Send a deal alert SMS via Telnyx. No-ops when Telnyx isn't configured."""
+async def send_plain_sms(phone_number: str, text: str) -> bool:
+    """Send a plain SMS via Telnyx. No-ops when Telnyx isn't configured."""
     if not settings.TELNYX_API_KEY or not settings.TELNYX_FROM_NUMBER:
         logger.debug("Telnyx not configured, skipping SMS")
         return False
@@ -286,7 +286,7 @@ async def send_sms(deal: DealInfo, phone_number: str) -> bool:
     payload: dict = {
         "from": settings.TELNYX_FROM_NUMBER,
         "to": phone_number,
-        "text": build_short_message(deal),
+        "text": text,
     }
     if settings.TELNYX_MESSAGING_PROFILE_ID:
         payload["messaging_profile_id"] = settings.TELNYX_MESSAGING_PROFILE_ID
@@ -302,11 +302,16 @@ async def send_sms(deal: DealInfo, phone_number: str) -> bool:
                 },
             )
             response.raise_for_status()
-            logger.info(f"SMS sent to ***{phone_number[-4:]} for {deal.asin}")
+            logger.info(f"SMS sent to ***{phone_number[-4:]}")
             return True
         except Exception as e:
             logger.error(f"SMS to ***{phone_number[-4:]} failed: {e}")
             return False
+
+
+async def send_sms(deal: DealInfo, phone_number: str) -> bool:
+    """Send a deal alert SMS via Telnyx. No-ops when Telnyx isn't configured."""
+    return await send_plain_sms(phone_number, build_short_message(deal))
 
 
 # ─── Push (Firebase Cloud Messaging) ────────────────────────────────────────

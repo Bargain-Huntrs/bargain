@@ -79,7 +79,7 @@ export default function PrivacyPage() {
               <ul className="list-disc pl-5 space-y-2">
                 <li>To create and manage your account.</li>
                 <li>To provide watchlist monitoring, price alerts, and deal-research features.</li>
-                <li>To send you alerts you explicitly opted into (such as email, push, Discord, or Telegram).</li>
+                <li>To send you alerts you explicitly opted into (such as email, SMS, push, Discord, or Telegram).</li>
                 <li>To process payments, subscriptions, and pool authorization holds.</li>
                 <li>To respond to support requests.</li>
                 <li>To improve the platform based on aggregate usage patterns.</li>
@@ -147,7 +147,8 @@ export default function PrivacyPage() {
                 <li>
                   <strong className="text-zinc-700 dark:text-zinc-300">Authentication and notifications:</strong>{" "}
                   Firebase/Google may process phone-verification, authentication, and push-notification
-                  tokens when those features are used.
+                  tokens when those features are used. Telnyx processes SMS delivery and reply keywords
+                  (such as STOP or HELP) when SMS deal alerts are used.
                 </li>
                 <li>
                   <strong className="text-zinc-700 dark:text-zinc-300">AI processing:</strong>{" "}

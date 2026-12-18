@@ -23,6 +23,8 @@ interface UserData {
   id: string;
   email: string;
   subscription_tier: string;
+  phoneNumber?: string | null;
+  phoneVerified?: boolean;
 }
 
 const DEFAULT_PREFERENCES: NotificationPreferences = {
@@ -78,6 +80,13 @@ const PREFERENCE_ITEMS: {
     label: "Extreme-drop alerts",
     description: "Alerts for new extreme markdowns and large tracked price drops.",
   },
+  {
+    key: "sms_deal_alerts",
+    label: "SMS deal alerts",
+    description:
+      "Text time-sensitive deal alerts to your verified mobile number. Optional; message frequency varies. Message and data rates may apply. Consent is not a condition of purchase. Turn off anytime here or reply STOP.",
+    paidOnly: true,
+  },
 ];
 
 export default function NotificationSettingsPage() {
@@ -115,6 +124,8 @@ export default function NotificationSettingsPage() {
         id: currentUser.id,
         email: currentUser.email,
         subscription_tier: currentUser.subscriptionTier || "free",
+        phoneNumber: currentUser.phoneNumber || null,
+        phoneVerified: currentUser.phoneVerified === true,
       });
       setPreferences({ ...DEFAULT_PREFERENCES, ...prefs });
       setAvailableNiches(nicheData.available_niches);
@@ -335,7 +346,9 @@ export default function NotificationSettingsPage() {
 
           <div className="mt-6 space-y-4">
             {PREFERENCE_ITEMS.map(({ key, label, description, paidOnly }) => {
-              const disabled = paidOnly && !isPaid;
+              const missingVerifiedPhone =
+                key === "sms_deal_alerts" && !(userData?.phoneNumber && userData?.phoneVerified);
+              const disabled = (paidOnly && !isPaid) || missingVerifiedPhone;
               return (
                 <label
                   key={key}
@@ -353,6 +366,11 @@ export default function NotificationSettingsPage() {
                       )}
                     </div>
                     <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{description}</p>
+                    {key === "sms_deal_alerts" && missingVerifiedPhone && (
+                      <p className="mt-2 text-sm text-amber-600 dark:text-amber-400">
+                        Verify a mobile number on your <Link href="/dashboard" className="font-medium underline underline-offset-4">dashboard</Link> before enabling SMS alerts.
+                      </p>
+                    )}
                   </div>
                   <input
                     type="checkbox"

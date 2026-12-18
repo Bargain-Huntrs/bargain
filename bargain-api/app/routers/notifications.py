@@ -4,21 +4,28 @@ Notification API Router
 Endpoints for viewing notification history and testing channels.
 """
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from typing import List, Optional
+import base64
+import time
 from uuid import UUID
 from datetime import datetime
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 from app.db.session import get_db
 from app.db.models import User, NotificationLog, ArbitrageDeal, PushDeviceToken
 from app.routers.auth import get_current_user
-from app.services.notification_service import distribute_deal, DealInfo
+from app.services.notification_service import distribute_deal, DealInfo, send_plain_sms
 from app.services.niche_service import get_all_niches, get_niche
 from app.core.config import settings
 
 router = APIRouter(prefix="/api/v1/notifications", tags=["notifications"])
+
+TELNYX_STOP_KEYWORDS = {"STOP", "STOPALL", "UNSUBSCRIBE", "CANCEL", "END", "QUIT"}
+TELNYX_START_KEYWORDS = {"START", "YES", "UNSTOP"}
+TELNYX_HELP_KEYWORDS = {"HELP", "INFO"}
 
 
 class NotificationResponse(BaseModel):
@@ -223,6 +230,11 @@ async def update_notification_preferences(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="SMS deal alerts require a paid subscription.",
             )
+        if not (current_user.phone_number and getattr(current_user, "phone_verified", False)):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Verify a mobile number before enabling SMS deal alerts.",
+            )
 
     # Validate the new limit fields before touching the user row.
     if body.alert_max_per_day is not None and not (0 <= body.alert_max_per_day <= 500):
@@ -245,6 +257,75 @@ async def update_notification_preferences(
     db.refresh(current_user)
 
     return _prefs_response(current_user)
+
+
+def _verify_telnyx_signature(payload: bytes, timestamp: Optional[str], signature: Optional[str]) -> bool:
+    if not (settings.TELNYX_PUBLIC_KEY and timestamp and signature):
+        return False
+    try:
+        if abs(time.time() - int(timestamp)) > 300:
+            return False
+        public_key = Ed25519PublicKey.from_public_bytes(base64.b64decode(settings.TELNYX_PUBLIC_KEY))
+        public_key.verify(base64.b64decode(signature), timestamp.encode() + b"|" + payload)
+        return True
+    except Exception:
+        return False
+
+
+def _inbound_message_parts(event: dict) -> tuple[str, str]:
+    payload = (event.get("data") or {}).get("payload") or {}
+    from_info = payload.get("from") or {}
+    phone = from_info.get("phone_number") or payload.get("from_phone_number") or ""
+    text = payload.get("text") or ""
+    return phone.strip(), text.strip()
+
+
+@router.post("/telnyx/webhook")
+async def telnyx_inbound_webhook(request: Request, db: Session = Depends(get_db)):
+    payload = await request.body()
+    timestamp = request.headers.get("telnyx-timestamp")
+    signature = request.headers.get("telnyx-signature-ed25519")
+    if not _verify_telnyx_signature(payload, timestamp, signature):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Invalid Telnyx signature")
+
+    try:
+        event = await request.json()
+    except Exception:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid JSON payload")
+
+    data = event.get("data") or {}
+    if data.get("event_type") != "message.received":
+        return {"received": True}
+
+    phone, text = _inbound_message_parts(event)
+    keyword = " ".join(text.upper().split())
+    if not phone or keyword not in TELNYX_STOP_KEYWORDS | TELNYX_START_KEYWORDS | TELNYX_HELP_KEYWORDS:
+        return {"received": True}
+
+    user = db.query(User).filter(User.phone_number == phone).first()
+    manage_url = "https://bargainhuntrs.com/settings/notifications"
+    reply = None
+
+    if keyword in TELNYX_STOP_KEYWORDS:
+        if user:
+            user.sms_deal_alerts = False
+            db.commit()
+        reply = f"BargainHuntrs: you are opted out of SMS deal alerts. Manage alerts: {manage_url}"
+    elif keyword in TELNYX_START_KEYWORDS:
+        paid = user and (user.subscription_tier or "").lower() in ("hunter", "pro", "agency")
+        verified = user and user.phone_number and getattr(user, "phone_verified", False)
+        if user and paid and verified:
+            user.sms_deal_alerts = True
+            db.commit()
+            reply = f"BargainHuntrs: SMS deal alerts are enabled. Manage alerts: {manage_url}"
+        else:
+            reply = f"BargainHuntrs: SMS deal alerts require a paid plan and verified phone. Manage alerts: {manage_url}"
+    elif keyword in TELNYX_HELP_KEYWORDS:
+        reply = f"BargainHuntrs SMS deal alerts. Manage alerts: {manage_url}. Support: hello@bargainhuntrs.com. Msg&data rates may apply."
+
+    if reply:
+        await send_plain_sms(phone, reply)
+    return {"received": True}
 
 
 # ─── Niche Subscriptions ────────────────────────────────────────────────────

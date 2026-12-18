@@ -735,7 +735,10 @@ async def forgot_password(
     # Reset emails to arbitrary addresses = email-bomb vector, so throttle
     # per IP. Trusted-worker calls (which already proxy real end users and
     # arrive from shared egress IPs) are exempt.
-    if not is_internal:
+    if is_internal:
+        trusted_client_ip = request.headers.get("x-bargain-client-ip", "").strip()
+        rate_limit_or_429("forgot-password", trusted_client_ip or "trusted-worker-unknown")
+    else:
         rate_limit_or_429("forgot-password", request_ip(request))
 
     result: dict = {"success": True, "message": "If an account exists with that email, a reset link has been sent."}

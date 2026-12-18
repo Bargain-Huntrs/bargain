@@ -112,6 +112,10 @@ export async function POST(req: NextRequest) {
           ...(process.env.INTERNAL_API_KEY
             ? { "x-internal-key": process.env.INTERNAL_API_KEY }
             : {}),
+          "x-bargain-client-ip":
+            req.headers.get("cf-connecting-ip") ||
+            req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+            "unknown",
         },
         body: JSON.stringify({ email }),
         signal: controller.signal,

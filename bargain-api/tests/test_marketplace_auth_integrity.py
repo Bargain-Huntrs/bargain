@@ -418,3 +418,18 @@ def test_alert_does_not_fabricate_amazon_link_from_hash_id():
 
     assert alert is not None
     assert alert.source_url is None
+
+
+def test_trusted_forgot_password_worker_is_rate_limited_by_end_user_ip(client, monkeypatch):
+    from app.core.config import settings
+    from app.core.rate_limit import _RATE_LIMIT_STATE
+
+    monkeypatch.setattr(settings, "INTERNAL_API_KEY", "internal-test-key")
+    _RATE_LIMIT_STATE.clear()
+    headers = {"x-internal-key": "internal-test-key", "x-bargain-client-ip": "203.0.113.44"}
+    codes = [
+        client.post("/api/v1/auth/forgot-password", json={"email": "nobody@test.com"}, headers=headers).status_code
+        for _ in range(6)
+    ]
+    assert codes[:5] == [200] * 5
+    assert codes[5] == 429

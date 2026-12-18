@@ -12,7 +12,7 @@ export interface Merchant {
   slug: string; // URL slug — must match retailerSlug() output
   name: string;
   retailers: string[]; // API retailer keys feeding this page
-  network: "amazon" | "impact" | "cj" | "awin" | "rakuten" | "epn" | "own" | "none";
+  network: "amazon" | "impact" | "cj" | "awin" | "rakuten" | "epn" | "avantlink" | "own" | "none";
   programStatus: MerchantStatus;
   category: string;
   tagline: string;
@@ -2339,6 +2339,531 @@ export const MERCHANTS: Record<string, Merchant> = {
       {
         q: "Does Bed Bath & Beyond have good deals?",
         a: "Sitewide percentage events and clearance carry real discounts — but cross-check against Wayfair and Amazon, since identical items often sell across the overlapping platforms at different prices.",
+      },
+    ],
+  },
+
+  rei: {
+    slug: "rei",
+    name: "REI",
+    retailers: ["rei"],
+    network: "avantlink",
+    programStatus: "joinable",
+    category: "Outdoor",
+    tagline: "The dividend is the discount — co-op math most shoppers leave on the table.",
+    about: [
+      "REI's deal structure runs on the co-op model: the $30 lifetime membership pays a ~10% annual dividend on eligible full-price purchases, which effectively reprices the entire store. The dividend doesn't apply to sale items — but REI's member coupons (typically 20% off one full-price item, several times a year) let you apply the discount exactly where you want it, including premium brands that never go on open sale like Garmin, Yeti, and Arc'teryx.",
+      "The Garage (formerly the Outlet) is the second channel: past-season and returned gear at 30-70% off, with the deepest cuts during Garage Sales. Returns are the interesting edge — REI's famously generous return policy means Garage inventory includes lightly-used gear at heavy markdowns, and stock rotates constantly, so checking regularly beats waiting for an event.",
+      "Timing-wise, the Anniversary Sale in May and the winter clearance cycle in January-February are the tentpoles, but the pattern that matters is simpler: member coupons make full-price items effectively 20-30% off (coupon + dividend), while Garage handles everything you can wait on. For high-ticket items like bikes and kayaks, the dividend alone returns $50-150 — that's real money against retailers that never discount at all.",
+    ],
+    tips: [
+      "Member coupons work on excluded-from-sale brands — that's the cheapest legitimate path to Garmin, Yeti, and Arc'teryx.",
+      "The ~10% dividend applies to full-price only — compare coupon-on-full-price versus sale price before checkout.",
+      "REI Garage inventory includes returned gear — check it repeatedly; stock is one-off and moves fast.",
+      "Free shipping to store kills the shipping fee on anything — useful under the free-ship threshold.",
+    ],
+    faqs: [
+      {
+        q: "Is the REI membership worth it?",
+        a: "For anyone buying gear more than once, yes — a one-time $30 buys lifetime ~10% back on full-price items plus member coupons. One mid-size purchase typically covers it.",
+      },
+      {
+        q: "When are REI's biggest sales?",
+        a: "The Anniversary Sale (May) and winter clearance (January-February) are the tentpoles. Member coupon events run several times a year and are often the better discount on premium brands.",
+      },
+      {
+        q: "What is REI Garage?",
+        a: "REI's outlet channel — past-season, discontinued, and returned gear at 30-70% off. Inventory is one-off and rotates constantly, so regular checks beat waiting for sales.",
+      },
+    ],
+  },
+
+  michaels: {
+    slug: "michaels",
+    name: "Michaels",
+    retailers: ["michaels"],
+    network: "impact",
+    programStatus: "joinable",
+    category: "Crafts",
+    tagline: "The perpetual coupon lives in the app — plus weekly 40-60% category rotations.",
+    about: [
+      "Michaels still runs the classic craft-store coupon economy: a perpetual 20-30% off regular-price coupon lives in the app and on the site, and weekly ad rotations take 40-60% off entire categories — framing, floral, storage, seasonal. The core rule: regular price at Michaels is a suggestion. Between the coupon and the category sale, one of the two almost always applies to whatever you're buying.",
+      "The stacking nuance matters: the percentage coupon typically excludes items already on sale, so the math is which mechanism beats the other per item — 40% off a category sale usually beats 25% off regular price, but on full-price staples the coupon wins. Michaels Rewards adds a slower layer: points per dollar converting to vouchers, worth having but not the main event.",
+      "Where the real markdowns live: clearance endcaps and the seasonal turnover. Post-holiday clearance hits 70-80% on seasonal craft supplies, decor, and kits — timing beats couponing by a wide margin. Custom framing is its own economy: perpetual 50-70% off framing promos are real discounts off inflated list prices, and the doorbuster-grade framing sales are when to commit.",
+    ],
+    tips: [
+      "The app coupon works on one regular-priced item — use it on the highest-ticket full-price item in the cart.",
+      "Compare the coupon against the weekly category sale per item — sale price usually wins when it applies.",
+      "Post-holiday clearance (70-80% off) is the deepest channel — stock craft staples then.",
+      "Framing promos of 50-70% are normal — never pay list for custom framing.",
+    ],
+    faqs: [
+      {
+        q: "Does Michaels always have a coupon?",
+        a: "Effectively yes — a 20-30% off one-regular-price-item coupon is perpetually available in the app and online. It excludes sale items, so compare against whatever category sale is running.",
+      },
+      {
+        q: "Can you stack Michaels coupons?",
+        a: "Generally one percentage coupon per transaction, but it can combine with different mechanism types (a coupon + a category sale on different items in the same order).",
+      },
+      {
+        q: "When is Michaels clearance deepest?",
+        a: "Post-holiday turnovers — seasonal craft and decor hit 70-80% off in the weeks after each holiday. The clearance endcaps add deeper cuts year-round.",
+      },
+    ],
+  },
+
+  bloomingdales: {
+    slug: "bloomingdales",
+    name: "Bloomingdale's",
+    retailers: ["bloomingdales"],
+    network: "rakuten",
+    programStatus: "joinable",
+    category: "Department Store",
+    tagline: "Loyallist points + the gift-card-event rhythm define the real price.",
+    about: [
+      "Bloomingdale's discount calendar is unusually predictable: Friends & Family events (typically 25-30% off) run several times a year, and the $25-reward-card-per-$100-spent promos create an effective 20-25% return on big buys — the catch is the reward lands as a gift card for a future visit, so it works if you shop there more than once.",
+      "The free Loyallist program is the base layer: points per dollar on every purchase (boosted on Bloomingdale's cardholder days) that convert to reward certificates. Loyallists also get early access to the big sale events — which matters because sizes move fast at markdown depth. The power-of-one sale structure — one item at X% off — targets exactly the purchase you're already making.",
+      "Clearance cycles are the deep end: end-of-season clearance events stack an additional percentage (often extra 25-50% off) onto already-marked ticket prices. Designer exclusions are the caveat — many luxury brands sit out promos entirely or appear only in gift-card events, which is why the reward-card promos matter: they often cover brands the percentage-off events exclude.",
+    ],
+    tips: [
+      "Gift-card reward events often cover designer brands excluded from percentage sales — the only real discount path on those labels.",
+      "Loyallist is free and early access actually matters — popular sizes clear out during preview windows.",
+      "End-of-season clearance stacks extra percentages on marked-down tickets — the cheapest legitimate designer pricing.",
+      "The reward-card promo only pays if you'll spend the card — factor the second visit into the deal math.",
+    ],
+    faqs: [
+      {
+        q: "When is Bloomingdale's Friends & Family sale?",
+        a: "Several times a year — typically spring and fall, with a holiday-window event. Expect ~25-30% off with designer exclusions.",
+      },
+      {
+        q: "How do Bloomingdale's gift card promos work?",
+        a: "Spend a threshold (commonly $100+), receive a reward card (commonly $25) for a future purchase window. It's a deferred discount — valuable if you shop regularly, less so for one-off buys.",
+      },
+      {
+        q: "Do designer brands go on sale at Bloomingdale's?",
+        a: "Many are excluded from percentage-off events but are often included in gift-card reward promos — and end-of-season clearance reaches brands that never appear in promo codes.",
+      },
+    ],
+  },
+
+  saks: {
+    slug: "saks",
+    name: "Saks Fifth Avenue",
+    retailers: ["saks"],
+    network: "rakuten",
+    programStatus: "joinable",
+    category: "Luxury",
+    tagline: "Spend-more-save-more tiers and the deepest designer clearance in the game.",
+    about: [
+      "Saks runs a tiered discount model rather than flat percentage sales: spend-more-save-more events (e.g. $250 off $600, $500 off $1200) reward consolidated carts — the effective rate climbs with basket size, so batching purchases into one event order beats buying piecemeal. Gift-card events ($XXX back at threshold) run on the same tier logic and frequently include brands the percentage events exclude.",
+      "SaksFirst is the loyalty layer — points per dollar converting to gift cards, with double/triple-point events that stack on top of sale pricing. The free shipping and returns policy removes the shipping math that complicates comparisons at other luxury retailers.",
+      "The real headline is clearance: Saks' end-of-season designer clearance reaches 60-70%+ off, and the Designer Sale events between seasons take first cuts on current-season goods. Saks OFF 5TH is the outlet channel — but note the outlet carries made-for-outlet lines alongside genuine clearance, so the main-line clearance is where verified original merchandise hits bottom price.",
+    ],
+    tips: [
+      "Consolidate into spend-more-save-more tiers — the effective discount rate rises with cart size.",
+      "Gift-card events cover designer brands excluded from percentage promos — check both event types before buying.",
+      "SaksFirst points + a promo event stack — the combo is the real floor on big purchases.",
+      "Main-line clearance beats OFF 5TH for verified original merchandise — the outlet mixes made-for-outlet lines.",
+    ],
+    faqs: [
+      {
+        q: "How do Saks spend-more-save-more events work?",
+        a: "Tiered discounts — larger carts hit better tiers (e.g. bigger flat amounts off higher thresholds). The effective percentage rises with order size, so batch purchases into one event order.",
+      },
+      {
+        q: "Do Saks promos apply to designer brands?",
+        a: "Many luxury brands are excluded from percentage events but included in gift-card promos — and clearance reaches brands that never take codes.",
+      },
+      {
+        q: "Is Saks OFF 5TH the same merchandise?",
+        a: "Partly — OFF 5TH carries genuine main-line clearance plus made-for-outlet lines. For verified original merchandise at bottom prices, main-line Saks clearance is the better channel.",
+      },
+    ],
+  },
+
+  dsw: {
+    slug: "dsw",
+    name: "DSW",
+    retailers: ["dsw"],
+    network: "cj",
+    programStatus: "joinable",
+    category: "Shoes",
+    tagline: "VIP rewards + clearance-floor markdowns — the last-10% is the easiest part.",
+    about: [
+      "DSW's pricing is built for the stack: the free VIP program earns points per dollar converting to $5 certificates, and its promo structure layers a percentage or dollar-off coupon on top of sale and clearance prices — a combination department stores abandoned years ago. The 20%-off-style coupons that circulate constantly apply to most clearance, which is where the effective discounts get silly.",
+      "The clearance floor is organized by markdown depth — the deeper-end racks (60-70% red-line markdowns) still take the coupon on top, producing designer and athletic footwear at fraction-of-list pricing. Brand exclusions apply on coupons (the usual suspects: Nike, Adidas, UGG rotate in and out), so checking the exclusion list before planning the buy matters.",
+      "VIP tiers change the math at volume: VIP Elite (unlocked by annual spend) adds free shipping with no minimum plus elevated point earnings, which matters for a store where shipping thresholds otherwise apply. Birthday discounts and surprise point-drop emails add small but real increments — DSW's model rewards the repeat customer more than the one-time coupon clipper.",
+    ],
+    tips: [
+      "Coupons apply on clearance — the red-line markdown section plus a percentage coupon is the deepest combo.",
+      "Check brand exclusions before planning — Nike/Adidas/UGG rotate in and out of coupon eligibility.",
+      "VIP is free and points become $5 certificates — slow layer but it stacks on top of everything.",
+      "Online-only styles + ship-to-store remove the shipping cost on small orders.",
+    ],
+    faqs: [
+      {
+        q: "Do DSW coupons work on clearance?",
+        a: "Usually yes — most promo codes apply to clearance, which is where the deepest combined discounts come from. Brand exclusions still apply.",
+      },
+      {
+        q: "Is DSW VIP worth joining?",
+        a: "It's free and points convert to $5 reward certificates automatically — for anyone buying shoes occasionally it pays small but steady returns on top of coupons.",
+      },
+      {
+        q: "What brands are excluded from DSW coupons?",
+        a: "The list rotates but typically includes hot athletic and comfort brands — Nike, Adidas, UGG, Birkenstock have all been excluded at times. Check the current exclusion list in the offer terms.",
+      },
+    ],
+  },
+
+  american_eagle: {
+    slug: "american-eagle",
+    name: "American Eagle",
+    retailers: ["american_eagle"],
+    network: "cj",
+    programStatus: "joinable",
+    category: "Apparel",
+    tagline: "Real Rewards stacked on perpetual 25-40% events — jeans math that actually works.",
+    about: [
+      "American Eagle runs a perpetual-promo model — 25-40% off events cycle continuously, so the list price is mostly fiction and the promo price is the real one. The standing plays: jeans (the core product) hit BOGO-50% and $25-30 price points during denim events, and the clearance section stacks an additional promo percentage on top in the deeper events.",
+      "Real Rewards is the second layer: free membership earns points converting to $5 rewards, and members get the early-access windows that matter at this price point — popular jean sizes clear out during member preview. The jeans recycling perk (bring old jeans, get a discount + points) is a genuine extra coupon most shoppers don't know exists.",
+      "Aerie (the sister brand) shares the cart and the rewards — combined orders hit free-shipping thresholds easier and promos often run across both. For timing: the deepest events are back-to-school, Black Friday week, and end-of-season clearance, but the standing 30-40% promos mean there's no bad time to buy — only a wrong way (paying full price on an excluded item, which is rare).",
+    ],
+    tips: [
+      "Denim events (BOGO-50% or $25-30/jean) are the recurring floor — never pay full price on AE jeans.",
+      "Real Rewards is free — early access windows matter because common sizes sell through during events.",
+      "The jeans recycling trade-in stacks a discount + points on top of any running promo.",
+      "AE + Aerie share cart and rewards — combine orders to clear shipping thresholds.",
+    ],
+    faqs: [
+      {
+        q: "How often does American Eagle have sales?",
+        a: "Continuously — 25-40% off events rotate constantly. The list price is rarely the real price; denim events and clearance-stacking promos are the deeper cuts.",
+      },
+      {
+        q: "Does AE price jeans go on sale?",
+        a: "Constantly — jeans are the most-promoted category, with BOGO-50% and sub-$30 event pricing recurring throughout the year.",
+      },
+      {
+        q: "Is Aerie included in AE promos?",
+        a: "Often — the brands share the site, cart, and Real Rewards program, and many promos apply across both.",
+      },
+    ],
+  },
+
+  victorias_secret: {
+    slug: "victorias-secret",
+    name: "Victoria's Secret",
+    retailers: ["victorias_secret"],
+    network: "cj",
+    programStatus: "joinable",
+    category: "Apparel",
+    tagline: "Semi-Annual is the real event — everything else is the waiting room.",
+    about: [
+      "Victoria's Secret pricing orbits the Semi-Annual Sale (January and June/July): bras, panties, sleepwear, and PINK drop 40-70% — it's the only time most categories hit true bottom, and the multi-buy structure (e.g. 5/$35 panties) drops further per-unit as the event progresses. Between events, the promo cadence is modest — rotate offers on specific categories rather than sitewide cuts.",
+      "The multi-buy mechanics are the everyday play: panties, bras, and PINK basics price significantly lower per unit in bundle tiers than singly — the shelf price exists mainly to make the bundle look good. VS Rewards (free) earns points converting to rewards, and cardholders get early Semi-Annual access — at markdown depth, early access is the difference between your size existing or not.",
+      "The non-obvious channel: online-only clearance carries deeper markdowns than most stores' floor clearance, and the final-days pattern on Semi-Annual is real — prices step down further as inventory clears, so late-window buyers get the best prices on what remains. Free-shipping thresholds and the absence of percentage-off-everything codes make bundling the dominant strategy year-round.",
+    ],
+    tips: [
+      "Semi-Annual (Jan + Jun/Jul) is when real bottom hits — prices step down further late in the event.",
+      "Multi-buy tiers are the everyday discount — per-unit panty/basics pricing is built for bundles.",
+      "VS Rewards is free; cardholders get early Semi-Annual access — which decides size availability at markdown depth.",
+      "Online clearance runs deeper than store racks — check it before store trips.",
+    ],
+    faqs: [
+      {
+        q: "When is the Victoria's Secret Semi-Annual Sale?",
+        a: "Twice yearly — January and June/July, running several weeks. Prices step down further as the event progresses; early access goes to cardholders.",
+      },
+      {
+        q: "Does Victoria's Secret have promo codes?",
+        a: "Occasionally for shipping or specific offers, but the model is multi-buy pricing + event markdowns rather than percentage-off codes.",
+      },
+      {
+        q: "What are the best VS deals?",
+        a: "Semi-Annual Sale markdowns (40-70%) and the standing multi-buy tiers on panties and basics — bundling is almost always cheaper per unit than single items.",
+      },
+    ],
+  },
+
+  bath_body_works: {
+    slug: "bath-body-works",
+    name: "Bath & Body Works",
+    retailers: ["bath_body_works"],
+    network: "cj",
+    programStatus: "joinable",
+    category: "Personal Care",
+    tagline: "Candle Day, the $4.95 body-care floor, and the stack that always applies.",
+    about: [
+      "Bath & Body Works runs the most predictable promo calendar in mall retail: rotating multi-buy tiers (3-wick candles 2-for, body care 3/$X-5/$X) are the standing price — nobody pays list — and the tentpoles are Candle Day (December, $9.95-ish 3-wicks), the Semi-Annual Sale (January + June, up to 75% off), and the periodic single-day $4.95 body-care events.",
+      "The coupon layer is real: $10-off-$30 and 15-20% coupons distribute through the app, email, and mailers, and they apply on top of most multi-buy pricing — the stack is the standard play. The catch: coupons exclude already-doorbuster-priced items during major events, so the best use is the regular multi-buy periods where the coupon adds 20-30% effective discount.",
+      "My Bath & Body Works rewards replaced the old app perks — points per dollar converting to free-product rewards, and member-exclusive pricing on some events. For the value buyer the calculus is simple: never buy 3-wicks above ~$12, never buy body care above ~$5-6, and treat everything between those floors and list as noise. Wallflowers and hand soaps hit their floors in the 5/$27 and multi-buy structures respectively.",
+    ],
+    tips: [
+      "Never pay list — multi-buy tiers are the standing price; coupons stack on top of them outside doorbuster events.",
+      "Candle Day (December) and Semi-Annual (Jan + Jun) are the two real floors for candles and seasonal items.",
+      "$4.95-ish body-care flash events recur — that's the unit-price floor on lotions, washes, and mists.",
+      "Check the app before checkout — the circulating coupon almost always beats whatever the current promo is.",
+    ],
+    faqs: [
+      {
+        q: "When is Bath & Body Works Candle Day?",
+        a: "Early December annually — 3-wick candles drop to roughly $9.95 (from ~$25 list). It's the single deepest candle event of the year.",
+      },
+      {
+        q: "Do Bath & Body Works coupons stack with sales?",
+        a: "On most multi-buy pricing, yes — a $10-off-$30 or percentage coupon applies on top. Major doorbuster events (Candle Day) typically exclude coupons since the pricing is already floored.",
+      },
+      {
+        q: "What's a good price on Bath & Body Works products?",
+        a: "Floors to know: 3-wick candles ~$10-12, body care ~$5-6, hand soaps in multi-buy ~$3-4, Wallflowers ~5/$27. Anything above that is the markup layer.",
+      },
+    ],
+  },
+
+  old_navy: {
+    slug: "old-navy",
+    name: "Old Navy",
+    retailers: ["old_navy"],
+    network: "impact",
+    programStatus: "joinable",
+    category: "Apparel",
+    tagline: "The 40-50% event is the everyday price — clearance takes it under wholesale.",
+    about: [
+      "Old Navy's list price is pure fiction — 40-50%-off-sitewide events run so continuously that the real model is 'find out what's excluded this week.' The pattern that matters: the deepest sitewide events (50%+ and the famous $1 flip-flop / $5-8 tee days) cluster around holidays and season changes, and promo codes at this tier almost never stack — the event price IS the price.",
+      "The clearance section is where the math gets extreme: markdowns on markdowns push basics to $3-8 and kids' items lower, and the periodic 'extra 30-50% off clearance' codes do stack on clearance tickets — the single best per-dollar pricing in mall retail. Old Navy Rewards (the free tier of the shared Gap Inc. program) earns points converting to rewards across Gap, Old Navy, Banana Republic, and Athleta — one wallet, four brands.",
+      "Categories to know: denim and activewear hit reliable event floors ($10-15 kids jeans, $12-20 adult), the uniform/basics lines are engineered for the multi-buy shopper, and the seasonal preview markdowns mean 'new' items get their first cut within weeks. The everyday trap is the excluded-brand rack — a small slice of premium collab items sits out promos, but it's a tiny fraction of the floor.",
+    ],
+    tips: [
+      "Never buy outside a 40-50% event — another one always starts within days.",
+      "Extra-percentage-off-clearance codes stack on clearance tickets — sub-$5 basics are routine.",
+      "Old Navy Rewards works across all Gap Inc. brands — points earned anywhere redeem everywhere.",
+      "Kids' denim and uniform items hit $10-15 floors every season — stock up during those events.",
+    ],
+    faqs: [
+      {
+        q: "How often is Old Navy 50% off?",
+        a: "Roughly monthly around holidays and season turns, with 40% events nearly continuous. Full price exists mostly to anchor the promo price.",
+      },
+      {
+        q: "Do Old Navy codes work on clearance?",
+        a: "Sitewide-event pricing usually applies automatically to regular merchandise; separate 'extra % off clearance' codes run periodically and DO stack on clearance tickets — the deepest channel.",
+      },
+      {
+        q: "Is Old Navy Rewards the same as Gap's?",
+        a: "Yes — one program covers Gap, Old Navy, Banana Republic, and Athleta, with points redeemable across all four.",
+      },
+    ],
+  },
+
+  adobe: {
+    slug: "adobe",
+    name: "Adobe",
+    retailers: ["adobe"],
+    network: "impact",
+    programStatus: "joinable",
+    category: "Software",
+    tagline: "Student pricing, annual-vs-monthly math, and the cancellation-retention game.",
+    about: [
+      "Adobe's pricing model is subscription-only — the deals live in plan structure, not coupon codes. The big levers: student/teacher pricing (~60% off Creative Cloud All Apps — the deepest legitimate discount Adobe offers), annual-prepaid plans (meaningfully cheaper than monthly-billed annual or true monthly), and the Black Friday window, when All Apps typically drops to its yearly floor.",
+      "The retention discount is the insider play: initiating cancellation on an annual plan surfaces retention offers — frequently several months free or a discounted rate — because churn prevention is priced into Adobe's model. It's the only 'coupon' Adobe effectively honors for existing subscribers, and it refreshes: the offer typically reappears at each billing cycle's cancellation attempt.",
+      "Per-app plans vs All Apps is the other math: if you use 3+ apps, All Apps wins; one or two apps, single-app plans undercut it. Free-tier options are real now too — Express, Acrobat Reader's edit-lite features, and the Firefly credits included with paid tiers cover light use without a subscription. For photography specifically, the Photography plan (Lightroom + Photoshop, ~$20/mo) is priced below buying the two apps separately — deliberately, to anchor the creative segment.",
+    ],
+    tips: [
+      "Student/teacher verification is the deepest legit discount (~60% off All Apps) — check eligibility first.",
+      "Start a cancellation to surface retention offers — months-free or discounted rates are standard playbook.",
+      "Photography plan (~$20/mo for Lightroom+Photoshop) beats buying either app alone.",
+      "Black Friday is the annual floor on All Apps — time new subscriptions or plan switches for it.",
+    ],
+    faqs: [
+      {
+        q: "Does Adobe ever discount Creative Cloud?",
+        a: "Yes — Black Friday is the reliable annual floor, plus perpetual ~60% student/teacher pricing. Existing subscribers can surface retention discounts by initiating cancellation.",
+      },
+      {
+        q: "Is it cheaper to pay Adobe annually?",
+        a: "Annual-prepaid is the cheapest tier; annual billed monthly costs more; true month-to-month is the priciest — the spread is meaningful over a year.",
+      },
+      {
+        q: "Can I use Adobe apps free?",
+        a: "Partially — Express, Acrobat Reader, and Firefly's free credits cover light use. Full desktop apps require a subscription; free trials run 7 days.",
+      },
+    ],
+  },
+
+  nordvpn: {
+    slug: "nordvpn",
+    name: "NordVPN",
+    retailers: ["nordvpn"],
+    network: "impact",
+    programStatus: "joinable",
+    category: "Software",
+    tagline: "The 2-year promotional rate is the only real price — ignore everything else.",
+    about: [
+      "NordVPN's pricing page is a perpetual 'sale' — the banner always shows 60-75% off, and that's because the promotional 2-year rate IS the product's real price; the monthly and 1-year tiers exist to anchor it. The actual variance is small: event windows (Black Friday, anniversary) shave a few more dollars or add bonus months, but the difference between a good day and a bad day is ~10%, not the advertised 70%.",
+      "Plan tiers are where the real choice lives: Basic/Standard covers the VPN itself, while Plus and Complete bundle the password manager, cloud storage, and threat protection — useful but often replicated by tools you already have. The honest assessment for most buyers: the base tier at the 2-year rate is the product; the bundles are convenience pricing.",
+      "The renewal trap is the thing to know: promotional pricing applies to the FIRST term only — renewals bill at the full standard rate, which is dramatically higher. The standard play is a new account at the next promo window or negotiating with support at renewal (retention discounts exist). The 30-day money-back guarantee is real and no-questions — effectively a free trial that requires a card.",
+    ],
+    tips: [
+      "Only the 2-year promo rate is real — monthly/1-year pricing exists to anchor it.",
+      "Renewal bills at full price — set a calendar reminder; a new promo-term account or a retention ask beats auto-renew by a wide margin.",
+      "Base tier covers the VPN; the Plus/Complete bundles are convenience add-ons you may already own elsewhere.",
+      "The 30-day guarantee is honored — it's the de-facto free trial.",
+    ],
+    faqs: [
+      {
+        q: "Is NordVPN always 70% off?",
+        a: "Functionally yes — the banner is perpetual because the promo rate is the real price. Genuine variance between event windows is small (~10%); Black Friday is the modest true floor.",
+      },
+      {
+        q: "Does NordVPN auto-renew at the sale price?",
+        a: "No — renewal bills at standard rate, significantly higher. Disable auto-renew or plan a fresh promo-term signup; support retention offers exist if you ask.",
+      },
+      {
+        q: "Which NordVPN plan is worth it?",
+        a: "Standard/Basic at the 2-year rate for most users — Plus and Complete bundle a password manager and cloud storage that many buyers already have.",
+      },
+    ],
+  },
+
+  hellofresh: {
+    slug: "hellofresh",
+    name: "HelloFresh",
+    retailers: ["hellofresh"],
+    network: "impact",
+    programStatus: "joinable",
+    category: "Meal Kit",
+    tagline: "The intro offer is the product's true price — churn-and-return is the meta-strategy.",
+    about: [
+      "HelloFresh's economics are built on acquisition discounts: the intro offer (commonly ~50-65% off first box plus free-shipping or free-item add-ons across the first month) is the only price worth paying, and the company knows it — retention offers chase cancelled subscribers almost immediately. The realistic play is treat it as a promotional product: subscribe at the deep intro rate, evaluate honestly, and cancel before full price hits.",
+      "The comeback offers are the second act — win-back emails arrive within weeks of cancellation with discounts rivaling the intro rate (often 'up to 60% off across boxes'). Cycling between new-customer and win-back promos across the meal-kit category (HelloFresh, Factor, EveryPlate — all the same parent) is the established value strategy; brand loyalty is strictly penalized by full-price billing.",
+      "Within the subscription itself, the levers are box size and premium meals: per-serving cost drops meaningfully at 4-serving/5-meal scale, while 'premium' recipes carry per-serving surcharges that quietly double a box's effective cost. Skipping weeks is free and unlimited — useful both for vacations and for slowing the burn rate between promos.",
+    ],
+    tips: [
+      "The intro offer is the real price — cancelling before full-rate billing is the expected move, not a hack.",
+      "Win-back offers rival intro pricing within weeks — churn-and-return beats continuous subscription.",
+      "Larger plans drop per-serving cost; 'premium' recipe surcharges are the hidden markup to avoid.",
+      "Skip-weeks is unlimited — use it to stretch promo pricing across more time.",
+    ],
+    faqs: [
+      {
+        q: "What's the best HelloFresh deal?",
+        a: "The new-customer intro (typically 50-65% off the first box plus freebies across the first weeks). Win-back offers after cancelling approach the same depth.",
+      },
+      {
+        q: "Can you pause HelloFresh instead of cancelling?",
+        a: "Yes — weeks can be skipped indefinitely at no charge. But cancellation triggers win-back promos that pausing doesn't, so cancelling usually prices better.",
+      },
+      {
+        q: "Are HelloFresh premium meals worth it?",
+        a: "They carry per-serving surcharges that can double a meal's effective cost — occasionally fine for special occasions, but they undermine the meal-kit value equation.",
+      },
+    ],
+  },
+
+  doordash: {
+    slug: "doordash",
+    name: "DoorDash",
+    retailers: ["doordash"],
+    network: "impact",
+    programStatus: "joinable",
+    category: "Delivery",
+    tagline: "DashPass is the floor — the menu markup is the part nobody quotes.",
+    about: [
+      "DoorDash's cost structure has three layers most users conflate: delivery fees (what DashPass removes), service fees (percentage-based, partially reduced by DashPass), and menu markup — restaurant prices inside the app frequently run 15-30% above the restaurant's own menu. The real deal-hunting is comparing the cart total against pickup or the restaurant's direct ordering channel; on many orders the 'free delivery' still loses to a phone call and a ten-minute drive.",
+      "DashPass (the subscription) pays for itself at roughly 2-3 orders/month on delivery-fee savings alone — and periodic promos (free months, student pricing, bundled trials through card perks like Chase) make the breakeven even easier. The pick-up option inside the app earns order credits and skips delivery fees entirely — an underused middle path.",
+      "Promo economics: the circulating 'X% off up to $Y' codes mostly target new or lapsed users — existing-account promo availability is sparse and targeted. The realistic discount channels for regulars: DashPass, the rotating restaurant-funded promos (specific chains subsidize discounts), and comparing the same cart across DoorDash/Uber Eats/Grubhub since restaurant-exclusive promos vary by platform.",
+    ],
+    tips: [
+      "Check the restaurant's own menu price first — in-app markups of 15-30% are common and no promo fixes them.",
+      "DashPass breaks even around 2-3 orders/month; card-perk and student promos often cover it free.",
+      "In-app pickup earns credits and skips delivery fees — underused middle option.",
+      "Compare the identical cart across delivery apps — restaurant-funded promos differ per platform.",
+    ],
+    faqs: [
+      {
+        q: "Is DashPass worth it?",
+        a: "At 2-3+ orders a month, yes — delivery-fee savings alone cover the subscription, and it also reduces service fees. Frequent card/student promos make it free or cheap to try.",
+      },
+      {
+        q: "Do DoorDash promo codes work for existing users?",
+        a: "Rarely — most codes target new or lapsed accounts. Existing users' discounts come from DashPass and rotating restaurant-funded offers.",
+      },
+      {
+        q: "Are DoorDash prices the same as the restaurant's?",
+        a: "Often not — many restaurants mark up in-app menus 15-30% over their own prices. Comparing against the restaurant's direct channel is the real savings move.",
+      },
+    ],
+  },
+
+  expedia: {
+    slug: "expedia",
+    name: "Expedia",
+    retailers: ["expedia"],
+    network: "cj",
+    programStatus: "joinable",
+    category: "Travel",
+    tagline: "One Key cash + package bundling — the bundle discount is real, the 'deals' aren't always.",
+    about: [
+      "Expedia's deal layer is One Key — the unified rewards program across Expedia, Hotels.com, and Vrbo: OneKeyCash earns ~2% back on most bookings (higher on app bookings and member-tier boosts) and spends like cash on future travel. Member prices — the logged-in rates that knock 10%+ off participating hotels — are the immediate value: creating a free account reprices a meaningful share of hotel inventory instantly.",
+      "The bundle play is the structural discount: flight+hotel packages price below the components booked separately because Expedia subsidizes the package from margin — genuine savings of 10-30% on the hotel portion are common. The honest caveat: 'deal' badges on Expedia compare against flexible rack rates that nobody pays — verify the hotel's direct rate and a meta-search before trusting the tag.",
+      "Price-tracking and refundable-booking strategy matter more here than coupons: most rates are refundable until close-in dates, so the play is book refundable early, re-check prices, cancel-and-rebook if rates drop — the platform's free-cancellation inventory makes this routine. App-exclusives and the periodic member-sale events (seasonal) stack on OneKeyCash for the real compounding.",
+    ],
+    tips: [
+      "Member prices (free account) cut 10%+ on many hotels instantly — always book logged in.",
+      "Flight+hotel bundles genuinely undercut separate bookings — the package discount is subsidized, not fictional.",
+      "Book refundable early, re-check rates, cancel-and-rebook on drops — the platform's own inventory makes it routine.",
+      "Ignore 'deal' badges — compare against the hotel's direct rate and a meta-search first.",
+    ],
+    faqs: [
+      {
+        q: "Is Expedia One Key worth it?",
+        a: "It's free — OneKeyCash (~2% back, more via app/member tiers) spends like cash across Expedia, Hotels.com, and Vrbo, and member prices alone justify the account.",
+      },
+      {
+        q: "Do Expedia packages actually save money?",
+        a: "Usually yes — flight+hotel bundles carry a subsidized discount, commonly 10-30% off the hotel portion versus booking separately.",
+      },
+      {
+        q: "Are Expedia 'deal' prices real discounts?",
+        a: "Sometimes — they compare against high reference rates. Verify against the hotel's own site and a meta-search before treating the badge as a bargain.",
+      },
+    ],
+  },
+
+  crocs: {
+    slug: "crocs",
+    name: "Crocs",
+    retailers: ["crocs"],
+    network: "cj",
+    programStatus: "joinable",
+    category: "Shoes",
+    tagline: "2-for events, outlet channel, and the Jibbitz accessory markup to dodge.",
+    about: [
+      "Crocs' promo model is event-driven rather than code-driven: the recurring multi-buy events (2/$XX on classics, percentage-off select styles) and the periodic sitewide 20-30% events are where real pricing lives — list price on the site is the anchor, not the ask. The Crocs Club (free) adds a standing discount layer and early access to collab drops — which is the point: limited collabs sell out at retail, while classic styles are perpetually discounted somewhere.",
+      "The outlet channel (Crocs' own outlet stores and the online clearance) carries genuine previous-season and colorway markdowns at 30-50% — Jibbitz charms included, which matters because the charms carry the highest markup in the catalog relative to cost. Clearance events add extra percentages on top of outlet tickets periodically.",
+      "Third-party retail is the arbitrage surface: Crocs distributes widely (Amazon, DSW, Famous Footwear, Kohl's), and the same classic clog floats $5-15 between channels on any given day — the brand's own site isn't usually the floor on core styles. What the site IS the floor on: new releases, collabs, and sizes/colors that third parties never stock — plus the multi-buy promos that don't exist elsewhere.",
+    ],
+    tips: [
+      "Multi-buy and sitewide events are the real price — full price on classics is the anchor, not the ask.",
+      "Cross-check Amazon/DSW/Kohl's on classic styles — third parties routinely beat the brand site's price.",
+      "Jibbitz carry outsized markup — buy them in outlet/clearance or bundled promos, not list.",
+      "Collab drops and new releases are the exception — those are retail-or-nothing and sell through.",
+    ],
+    faqs: [
+      {
+        q: "Do Crocs go on sale?",
+        a: "Constantly — sitewide events, multi-buy offers on classics, and the outlet channel all discount regularly. Only new collabs reliably sell at full retail.",
+      },
+      {
+        q: "Where are Crocs cheapest?",
+        a: "For classic styles, cross-shop the brand site against Amazon, DSW, and Kohl's — pricing floats between channels. For new releases and collabs, the brand site is the only reliable source.",
+      },
+      {
+        q: "Are Jibbitz worth buying?",
+        a: "At clearance/outlet pricing, sure — but they carry the catalog's highest markup relative to cost, so avoid list price.",
       },
     ],
   },

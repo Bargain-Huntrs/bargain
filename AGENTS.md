@@ -27,7 +27,7 @@
 - Frontend (`bargain-web`) deploys to **Cloudflare Workers** via OpenNext (`@opennextjs/cloudflare`)
 - Account: `b1bbb4b15c23a085297612bcb6800edb` (Bargain4huntrs@gmail.com's Account)
 - Worker: `bargain-web` — serves `bargainhuntrs.com`, `www.bargainhuntrs.com`, `bargain-web.bargain4huntrs.workers.dev`
-- Deploy: `cd bargain-web && CLOUDFLARE_API_TOKEN=<token> pnpm run deploy` (use `pnpm run deploy`, NOT bare `pnpm deploy` — that collides with pnpm's workspace deploy command)
+- Deploy: `cd bargain-web && CLOUDFLARE_API_TOKEN=<token> pnpm build:cf && pnpm run deploy` (use `pnpm run deploy`, NOT bare `pnpm deploy` — that collides with pnpm's workspace deploy command). **GOTCHA (verified 2026-12-17): `pnpm run deploy` alone can ship a STALE `.open-next`** — wrangler reports "No updated asset files to upload" and the old UI stays live. Always run `pnpm build:cf` first and confirm the deploy output shows new assets uploaded.
 - Token lives in `bargain-web/.env.cloudflare` (gitignored via `.env*`)
 - The old Render `bargain-web` service is suspended — do not redeploy it
 

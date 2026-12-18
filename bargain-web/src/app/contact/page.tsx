@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import ContactForm from "./ContactForm";
@@ -16,18 +17,21 @@ const channels = [
     title: "Email us",
     body: "hello@bargainhuntrs.com",
     sub: "We respond within 24 hours on business days",
+    href: "mailto:hello@bargainhuntrs.com",
   },
   {
     icon: "💬",
     title: "Community",
-    body: "Join our Discord",
-    sub: "2,300+ resellers sharing deals, tips & tricks",
+    body: "Community board",
+    sub: "Vote and discuss live deals with other members",
+    href: "/community",
   },
   {
     icon: "🏪",
     title: "Sell with us",
     body: "Seller portal",
     sub: "Submit coupon codes and price drops directly",
+    href: "/seller",
   },
 ];
 
@@ -68,7 +72,7 @@ export default function ContactPage() {
               </h2>
               <div className="space-y-8">
                 {channels.map((c) => (
-                  <div key={c.title} className="flex gap-4">
+                  <Link key={c.title} href={c.href} className="flex gap-4 rounded-2xl transition-opacity hover:opacity-80">
                     <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-zinc-200 bg-zinc-50 text-xl dark:border-zinc-800 dark:bg-zinc-900">
                       {c.icon}
                     </div>
@@ -77,20 +81,19 @@ export default function ContactPage() {
                       <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{c.body}</p>
                       <p className="mt-0.5 text-xs text-zinc-400 dark:text-zinc-600">{c.sub}</p>
                     </div>
-                  </div>
+                  </Link>
                 ))}
               </div>
 
               <div className="mt-10 rounded-2xl border border-zinc-200 bg-zinc-50 p-5 dark:border-zinc-800 dark:bg-zinc-900">
                 <p className="text-xs font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider mb-2">
-                  Looking for early access instead?
+                  Ready to start hunting deals?
                 </p>
                 <p className="text-sm text-zinc-600 dark:text-zinc-400">
-                  The waitlist is a separate list —{" "}
-                  <a href="/waitlist" className="font-medium text-blue-600 hover:text-blue-700 dark:text-blue-400">
-                    join it here
+                  <a href="/signup" className="font-medium text-blue-600 hover:text-blue-700 dark:text-blue-400">
+                    Create a free account
                   </a>{" "}
-                  to lock in founder pricing.
+                  — no invite or payment card required.
                 </p>
               </div>
             </div>

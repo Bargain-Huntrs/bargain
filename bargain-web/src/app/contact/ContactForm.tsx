@@ -17,7 +17,7 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || "https://api.bargainhuntrs.co
 
 export default function ContactForm() {
   const [state, setState] = useState<FormState>("idle");
-  const [form, setForm] = useState({ name: "", email: "", topic: "general", message: "" });
+  const [form, setForm] = useState({ name: "", email: "", topic: "general", message: "", website: "" });
 
   function handleChange(
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
@@ -126,6 +126,18 @@ export default function ContactForm() {
           className="w-full rounded-xl border border-zinc-300 bg-white px-4 py-3 text-base text-zinc-900 placeholder-zinc-400 focus:border-zinc-500 focus:outline-none focus:ring-1 focus:ring-zinc-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50 dark:placeholder-zinc-600 resize-none"
         />
       </div>
+
+      {/* Honeypot — invisible to humans, attractive to simple form bots. */}
+      <input
+        type="text"
+        name="website"
+        value={form.website}
+        onChange={handleChange}
+        tabIndex={-1}
+        autoComplete="off"
+        aria-hidden="true"
+        className="hidden"
+      />
 
       <button
         type="submit"

@@ -27,6 +27,7 @@ class ContactRequest(BaseModel):
     email: EmailStr
     topic: str = "general"
     message: str
+    website: Optional[str] = None  # honeypot — must stay empty
 
     @field_validator("name", "message")
     @classmethod
@@ -48,14 +49,71 @@ class ContactRequest(BaseModel):
         return v if v in TOPICS else "general"
 
 
+_contact_table_ensured = False
+
+
+def _ensure_contact_table(db: Session) -> None:
+    """Lazy contact-submission ledger — mirrors the feedback table pattern.
+
+    Email forwarding is best-effort infrastructure; the durable row ensures a
+    customer message is not silently lost when the outbound provider is down.
+    """
+    global _contact_table_ensured
+    if _contact_table_ensured:
+        return
+    try:
+        db.execute(text(
+            """CREATE TABLE IF NOT EXISTS contact_submissions (
+                id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                name VARCHAR(200) NOT NULL,
+                email VARCHAR(255) NOT NULL,
+                topic VARCHAR(40) NOT NULL DEFAULT 'general',
+                message TEXT NOT NULL,
+                ip VARCHAR(64),
+                created_at TIMESTAMP NOT NULL DEFAULT NOW()
+            )"""
+        ))
+        db.commit()
+    except Exception:
+        db.rollback()
+    _contact_table_ensured = True
+
+
 class ContactResponse(BaseModel):
     success: bool
     message: str
 
 
 @router.post("", response_model=ContactResponse, status_code=status.HTTP_201_CREATED)
-async def submit_contact(body: ContactRequest):
-    """Forward a contact-form submission to the team inbox."""
+async def submit_contact(body: ContactRequest, request: Request, db: Session = Depends(get_db)):
+    """Persist and forward a contact-form submission to the team inbox."""
+    if body.website:
+        # Honeypot tripped — pretend it worked, send nothing.
+        return ContactResponse(success=True, message="Your message has been sent.")
+    rate_limit_or_429("contact-form", request_ip(request))
+
+    persisted = False
+    try:
+        _ensure_contact_table(db)
+        db.execute(
+            text(
+                "INSERT INTO contact_submissions (name, email, topic, message, ip) "
+                "VALUES (:name, :email, :topic, :message, :ip)"
+            ),
+            {
+                "name": body.name,
+                "email": str(body.email),
+                "topic": body.topic,
+                "message": body.message,
+                "ip": request_ip(request),
+            },
+        )
+        db.commit()
+        persisted = True
+    except Exception as e:
+        db.rollback()
+        logger.warning(f"contact persist failed (email still attempted): {e}")
+
     esc = html.escape
     html_body = f"""
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
@@ -71,6 +129,11 @@ async def submit_contact(body: ContactRequest):
     sent = _send_email(CONTACT_INBOX, f"[Contact] {body.topic}: {body.name}", html_body)
     if not sent:
         logger.warning(f"Contact form email not delivered (no RESEND key or send failure) — from {body.email}, topic {body.topic}")
+    if not sent and not persisted:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Contact delivery is temporarily unavailable. Please email hello@bargainhuntrs.com directly.",
+        )
     return ContactResponse(success=True, message="Your message has been sent.")
 
 

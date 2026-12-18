@@ -92,7 +92,7 @@ export default function Footer() {
             <ul className="space-y-2.5 text-sm text-zinc-500 dark:text-zinc-400">
               <li><Link href="/about" className="hover:text-zinc-900 dark:hover:text-zinc-50 transition-colors">About</Link></li>
               <li><Link href="/contact" className="hover:text-zinc-900 dark:hover:text-zinc-50 transition-colors">Contact</Link></li>
-              <li><Link href="/waitlist" className="hover:text-zinc-900 dark:hover:text-zinc-50 transition-colors">Join Waitlist</Link></li>
+              <li><Link href="/signup" className="hover:text-zinc-900 dark:hover:text-zinc-50 transition-colors">Create Free Account</Link></li>
               <li><Link href="/roadmap" className="hover:text-zinc-900 dark:hover:text-zinc-50 transition-colors">Feature Roadmap</Link></li>
               <li>
                 <a

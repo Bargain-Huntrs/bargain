@@ -1,9 +1,9 @@
 // Sign in / create account — one screen, segmented mode toggle, hitting
 // bargain-api's real routes:
 //   sign in → POST /api/v1/auth/login    {email, password}
-//   sign up → POST /api/v1/auth/register {email, password, firstName,
-//              lastName}   (strong password enforced; phone verification
-//              happens later on web for users who want SMS alerts)
+//   sign up → POST /api/v1/auth/register {email, password, optional names}
+//              (strong password enforced; phone verification happens later
+//              on web for users who want SMS alerts)
 //   forgot  → POST /api/v1/auth/forgot-password {email}
 // Guest browse is offered — the deals feed is public (app review can see it
 // without an account).
@@ -51,10 +51,7 @@ export default function Login() {
       }
     } else {
       // Mirror the API's RegisterRequest validators so errors are instant.
-      if (!firstName.trim() || !lastName.trim()) {
-        setError('First and last name are required.');
-        return;
-      }
+      // Names are optional here exactly as they are on web signup.
       if (
         password.length < 8 ||
         !/[A-Z]/.test(password) ||
@@ -136,10 +133,10 @@ export default function Login() {
             <>
               <View style={styles.nameRow}>
                 <View style={{ flex: 1 }}>
-                  <Field label="First name" value={firstName} onChangeText={setFirstName} textContentType="givenName" />
+                  <Field label="First name (optional)" value={firstName} onChangeText={setFirstName} textContentType="givenName" />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Field label="Last name" value={lastName} onChangeText={setLastName} textContentType="familyName" />
+                  <Field label="Last name (optional)" value={lastName} onChangeText={setLastName} textContentType="familyName" />
                 </View>
               </View>
             </>

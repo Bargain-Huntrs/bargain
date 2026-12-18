@@ -149,11 +149,18 @@ export async function signIn(email: string, password: string): Promise<SessionUs
 export async function signUp(
   email: string,
   password: string,
-  firstName: string,
-  lastName: string,
+  firstName?: string,
+  lastName?: string,
 ): Promise<SessionUser> {
+  const first = firstName?.trim();
+  const last = lastName?.trim();
   const res = await api<AuthResponse>('/api/v1/auth/register', {
-    body: { email, password, firstName, lastName },
+    body: {
+      email,
+      password,
+      ...(first ? { firstName: first } : {}),
+      ...(last ? { lastName: last } : {}),
+    },
   });
   return storeSession(res);
 }
@@ -244,7 +251,11 @@ export async function signOut(): Promise<void> {
   await secureDel(TOKEN_KEY);
   await secureDel(REFRESH_KEY);
   await AsyncStorage.removeItem(USER_KEY).catch(() => {});
-  await cacheClear('watchlist').catch(() => {}); // user-scoped snapshots
+  // User-scoped snapshots must not linger for the next account on this device.
+  await Promise.all([
+    cacheClear('watchlist'),
+    cacheClear('alerts'),
+  ]).catch(() => {});
 }
 
 export const getToken = () => getFreshToken();

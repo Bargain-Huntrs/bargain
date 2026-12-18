@@ -18,8 +18,8 @@ type Status = 'restoring' | 'guest' | 'authed';
 interface SignUpFields {
   email: string;
   password: string;
-  firstName: string;
-  lastName: string;
+  firstName?: string;
+  lastName?: string;
 }
 
 interface AuthCtx {

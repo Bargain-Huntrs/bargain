@@ -115,20 +115,18 @@ def _send_email(to_email: str, subject: str, html_body: str, text_body: Optional
 
 
 def send_welcome_email(email: str, first_name: Optional[str] = None) -> bool:
-    """Send the canonical founder welcome email to a newly registered user."""
+    """Send the canonical team-voice welcome email to a newly registered user."""
     name = (first_name or "").strip() or "there"
     text = f"""Hi {name},
 
-I'm Obdul, the founder of BargainHuntrs. Welcome aboard — you now have the deal
-feed, the arbitrage tools, all of it.
+Welcome to BargainHuntrs — you now have the deal feed, the arbitrage tools, all of it.
 
-One question: what are you hunting? Flips, retail arbitrage, a specific category?
+One question from the team: what are you hunting? Flips, retail arbitrage, a
+specific category?
 
-I ask because I'm reading every reply personally right now — and what you're
-hunting shapes what the feed prioritizes next.
+We read every reply — and what you're hunting shapes what the feed prioritizes next.
 
-Obdul Reid
-BargainHuntrs"""
+The BargainHuntrs Team"""
     return _send_email(
         email,
         "Welcome to BargainHuntrs — one question",

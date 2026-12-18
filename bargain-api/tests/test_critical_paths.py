@@ -67,7 +67,7 @@ class TestAuthFlow:
         assert data["refreshToken"].count(".") == 2
 
     def test_registration_welcome_email_canonical_copy(self):
-        """The registration welcome is the approved founder/plain-text copy."""
+        """The registration welcome is the approved team-voice/plain-text copy."""
         from app.services.email_service import send_welcome_email
 
         with patch("app.services.email_service._send_email", return_value=True) as send:
@@ -78,16 +78,16 @@ class TestAuthFlow:
         assert subject == "Welcome to BargainHuntrs — one question"
         assert text == """Hi there,
 
-I'm Obdul, the founder of BargainHuntrs. Welcome aboard — you now have the deal
-feed, the arbitrage tools, all of it.
+Welcome to BargainHuntrs — you now have the deal feed, the arbitrage tools, all of it.
 
-One question: what are you hunting? Flips, retail arbitrage, a specific category?
+One question from the team: what are you hunting? Flips, retail arbitrage, a
+specific category?
 
-I ask because I'm reading every reply personally right now — and what you're
-hunting shapes what the feed prioritizes next.
+We read every reply — and what you're hunting shapes what the feed prioritizes next.
 
-Obdul Reid
-BargainHuntrs"""
+The BargainHuntrs Team"""
+        assert "Obdul" not in text
+        assert "founder" not in text.lower()
         assert "white-space:pre-wrap" in html
         assert "Start Hunting Deals" not in html
         assert "Upgrade to Hunter" not in html

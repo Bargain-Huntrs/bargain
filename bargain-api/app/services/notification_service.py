@@ -327,11 +327,16 @@ async def send_push(deal: DealInfo, fcm_token: str) -> bool:
     title = f"🔥 {deal.deal_tier.upper()}" if deal.deal_tier != "clearance" else "💰 Deal Alert"
     body = f"{deal.title[:60]}\n${deal.deal_price} (was ${deal.original_price}) at {deal.retailer}"
 
+    deal_url = (
+        f"https://www.bargainhuntrs.com/deals/{deal.deal_id}"
+        if deal.deal_id
+        else deal.deal_url
+    )
     result = await send_push_notification(
         token=fcm_token,
         title=title,
         body=body,
-        url=deal.deal_url,
+        url=deal_url,
         image_url=deal.image_url,
     )
     if result.get("status") == "invalid_token":

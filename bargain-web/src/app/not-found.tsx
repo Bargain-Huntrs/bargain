@@ -7,9 +7,8 @@ export const metadata = {
 export default function NotFound() {
   return (
     <main className="mx-auto flex max-w-2xl flex-1 flex-col items-center justify-center px-4 py-24 text-center">
-      <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-zinc-900 text-sm font-black text-white dark:bg-zinc-50 dark:text-zinc-900">
-        BH
-      </span>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/icons/icon-fox-192.png" alt="BargainHuntrs" width={48} height={48} className="h-12 w-12" />
       <h1 className="mt-6 text-3xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
         Page not found
       </h1>

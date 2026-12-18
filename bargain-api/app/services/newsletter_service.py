@@ -4,11 +4,13 @@ Fetches top deals from the database, groups them by retailer/category,
 renders a dark-themed HTML email, and sends via Resend to all active
 subscribers. Falls back to console logging when RESEND_API_KEY is unset.
 """
+import html
 import logging
 from datetime import datetime, timedelta
 from decimal import Decimal
 from types import SimpleNamespace
 from typing import Optional
+from urllib.parse import quote_plus, urlparse
 
 from app.core.config import settings
 from app.db.session import SessionLocal
@@ -20,6 +22,33 @@ FROM_EMAIL = "noreply@bargainhuntrs.com"
 SITE_URL = "https://www.bargainhuntrs.com"
 DEALS_URL = f"{SITE_URL}/deals"
 UNSUB_URL = f"{SITE_URL}/newsletter"
+
+BRAND_ICON_URL = "https://bargainhuntrs.com/icons/icon-fox-192.png"
+BRAND_HEADER_HTML = (
+    f'<img src="{BRAND_ICON_URL}" width="32" height="32" alt="BargainHuntrs" '
+    'style="display:inline-block;width:32px;height:32px;vertical-align:middle;" />'
+    '<span style="color:#fafafa;font-size:18px;font-weight:800;letter-spacing:-0.5px;vertical-align:middle;margin-left:8px;">BargainHuntrs</span>'
+)
+
+
+def _escape(value) -> str:
+    """HTML/attribute-escape interpolated email content."""
+    return html.escape(str(value or ""), quote=True)
+
+
+def _safe_http_url(value: Optional[str], fallback: str) -> str:
+    """Only http/https URLs may enter email href/src attributes."""
+    raw = (value or "").strip()
+    parsed = urlparse(raw)
+    if parsed.scheme in ("http", "https") and parsed.hostname:
+        return raw
+    return fallback
+
+
+def _mailing_address_html() -> str:
+    """CAN-SPAM postal-address line when the owner configures it."""
+    address = (getattr(settings, "MAILING_ADDRESS", "") or "").strip()
+    return f"{_escape(address)}<br />" if address else ""
 
 
 def _send_email(to_email: str, subject: str, html_body: str) -> bool:
@@ -130,11 +159,11 @@ def _render_deal_card(deal: ArbitrageDeal) -> str:
     discount = _deal_discount(deal)
     original = f"${float(deal.historical_avg):.2f}" if deal.historical_avg else ""
     sale = f"${float(deal.buy_price):.2f}"
-    image = deal.image_url or f"{SITE_URL}/logos/profile-icon-dark.png"
-    title = (deal.title or "")[:120]
-    url = deal.buy_url or f"{DEALS_URL}"
+    image = _escape(_safe_http_url(deal.image_url, f"{SITE_URL}/logos/profile-icon-dark.png"))
+    title = _escape((deal.title or "")[:120])
+    url = _escape(_safe_http_url(deal.buy_url, DEALS_URL))
     tier = getattr(deal, "deal_tier", "arbitrage") or "arbitrage"
-    tier_label = tier.upper()
+    tier_label = _escape(str(tier).upper())
     tier_colors = {
         "glitch": "#f59e0b",
         "clearance": "#a855f7",
@@ -183,12 +212,12 @@ def _render_digest_html(deals, subscriber: NewsletterSubscriber, is_weekly: bool
         cards = "".join(_render_deal_card(d) for d in retailer_deals)
         sections_html += f"""
         <div style="margin-bottom:24px;">
-          <h3 style="color:#a1a1aa;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:1px;margin:0 0 12px;">{retailer}</h3>
+          <h3 style="color:#a1a1aa;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:1px;margin:0 0 12px;">{_escape(retailer)}</h3>
           {cards}
         </div>"""
 
-    name = subscriber.name or "there"
-    unsub_link = f"{UNSUB_URL}?email={subscriber.email}"
+    name = _escape(subscriber.name or "there")
+    unsub_link = _escape(f"{UNSUB_URL}?email={quote_plus(subscriber.email or '')}")
 
     return f"""
     <!DOCTYPE html>
@@ -203,8 +232,7 @@ def _render_digest_html(deals, subscriber: NewsletterSubscriber, is_weekly: bool
         <!-- Header -->
         <div style="background:linear-gradient(135deg,#18181b 0%,#27272a 100%);padding:32px 24px;text-align:center;border-bottom:1px solid #27272a;">
           <div style="display:inline-flex;align-items:center;gap:8px;margin-bottom:12px;">
-            <span style="background:#fafafa;color:#18181b;font-size:14px;font-weight:900;padding:4px 10px;border-radius:8px;">BH</span>
-            <span style="color:#fafafa;font-size:18px;font-weight:800;letter-spacing:-0.5px;">BargainHuntrs</span>
+            {BRAND_HEADER_HTML}
           </div>
           <h1 style="color:#fafafa;font-size:24px;margin:0;font-weight:800;">{subject_period} Deal Digest</h1>
           <p style="color:#a1a1aa;font-size:14px;margin:8px 0 0;">{period}'s top {deal_count} deals hand-picked for you</p>
@@ -226,7 +254,7 @@ def _render_digest_html(deals, subscriber: NewsletterSubscriber, is_weekly: bool
           <!-- Footer -->
           <div style="border-top:1px solid #27272a;padding:24px 0;text-align:center;">
             <p style="color:#71717a;font-size:12px;line-height:1.6;margin:0 0 8px;">
-              BargainHuntrs -- retail price tracking and deal research<br>
+              {_mailing_address_html()}BargainHuntrs -- retail price tracking and deal research<br>
               You received this email because you subscribed to our deal digest.
             </p>
             <a href="{unsub_link}" style="color:#52525b;font-size:12px;text-decoration:underline;">Unsubscribe</a>
@@ -340,8 +368,8 @@ def send_newsletter_confirmation(email: str, name: Optional[str] = None, api_bas
     """Send the double-opt-in confirmation email (not a welcome — the
     subscription only activates when the recipient clicks the link, so an
     unauthenticated POST can't enrol (and spam) arbitrary inboxes)."""
-    display_name = name or "there"
-    confirm_url = f"{api_base_url}/api/v1/newsletter/confirm?token={token}"
+    display_name = _escape(name or "there")
+    confirm_url = _escape(f"{api_base_url}/api/v1/newsletter/confirm?token={quote_plus(token)}")
     html = f"""
     <!DOCTYPE html>
     <html>
@@ -350,8 +378,7 @@ def send_newsletter_confirmation(email: str, name: Optional[str] = None, api_bas
       <div style="max-width:600px;margin:0 auto;background:#09090b;">
         <div style="background:linear-gradient(135deg,#18181b 0%,#27272a 100%);padding:32px 24px;text-align:center;border-bottom:1px solid #27272a;">
           <div style="display:inline-flex;align-items:center;gap:8px;margin-bottom:12px;">
-            <span style="background:#fafafa;color:#18181b;font-size:14px;font-weight:900;padding:4px 10px;border-radius:8px;">BH</span>
-            <span style="color:#fafafa;font-size:18px;font-weight:800;letter-spacing:-0.5px;">BargainHuntrs</span>
+            {BRAND_HEADER_HTML}
           </div>
           <h1 style="color:#fafafa;font-size:24px;margin:0;font-weight:800;">Confirm your subscription</h1>
           <p style="color:#a1a1aa;font-size:14px;margin:8px 0 0;">One click and the daily deal digest is yours</p>
@@ -372,7 +399,7 @@ def send_newsletter_confirmation(email: str, name: Optional[str] = None, api_bas
           </p>
           <div style="border-top:1px solid #27272a;padding:20px 0;margin-top:24px;text-align:center;">
             <p style="color:#71717a;font-size:12px;margin:0;">
-              BargainHuntrs -- Arbitrage Intelligence Platform
+              {_mailing_address_html()}BargainHuntrs -- Arbitrage Intelligence Platform
             </p>
           </div>
         </div>
@@ -384,7 +411,7 @@ def send_newsletter_confirmation(email: str, name: Optional[str] = None, api_bas
 
 def send_welcome_newsletter(email: str, name: Optional[str] = None) -> bool:
     """Send a welcome email to a new newsletter subscriber."""
-    display_name = name or "there"
+    display_name = _escape(name or "there")
     html = f"""
     <!DOCTYPE html>
     <html>
@@ -393,8 +420,7 @@ def send_welcome_newsletter(email: str, name: Optional[str] = None) -> bool:
       <div style="max-width:600px;margin:0 auto;background:#09090b;">
         <div style="background:linear-gradient(135deg,#18181b 0%,#27272a 100%);padding:32px 24px;text-align:center;border-bottom:1px solid #27272a;">
           <div style="display:inline-flex;align-items:center;gap:8px;margin-bottom:12px;">
-            <span style="background:#fafafa;color:#18181b;font-size:14px;font-weight:900;padding:4px 10px;border-radius:8px;">BH</span>
-            <span style="color:#fafafa;font-size:18px;font-weight:800;letter-spacing:-0.5px;">BargainHuntrs</span>
+            {BRAND_HEADER_HTML}
           </div>
           <h1 style="color:#fafafa;font-size:24px;margin:0;font-weight:800;">You're In!</h1>
           <p style="color:#a1a1aa;font-size:14px;margin:8px 0 0;">Daily deal digest starts tomorrow</p>
@@ -420,8 +446,8 @@ def send_welcome_newsletter(email: str, name: Optional[str] = None) -> bool:
           </div>
           <div style="border-top:1px solid #27272a;padding:20px 0;text-align:center;">
             <p style="color:#71717a;font-size:12px;margin:0;">
-              BargainHuntrs -- retail price tracking and deal research<br>
-              <a href="{UNSUB_URL}?email={email}" style="color:#52525b;text-decoration:underline;">Unsubscribe</a>
+              {_mailing_address_html()}BargainHuntrs -- retail price tracking and deal research<br>
+              <a href="{UNSUB_URL}?email={quote_plus(email or '')}" style="color:#52525b;text-decoration:underline;">Unsubscribe</a>
             </p>
           </div>
         </div>

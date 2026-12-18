@@ -67,9 +67,8 @@ export default function SignupPage() {
           {/* Logo mark */}
           <div className="mb-8 text-center">
             <Link href="/" className="inline-flex items-center gap-2 group">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-zinc-900 text-sm font-black text-white dark:bg-zinc-50 dark:text-zinc-900">
-                BH
-              </span>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/icons/icon-fox-192.png" alt="BargainHuntrs" width={36} height={36} className="h-9 w-9" />
             </Link>
           </div>
 

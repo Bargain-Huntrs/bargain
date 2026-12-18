@@ -117,3 +117,40 @@ def test_unsubscribe_disables_newsletter_and_account_weekly_preference(client, d
     assert subscriber.is_active is False
     assert subscriber.unsubscribed_at is not None
     assert user.weekly_digest is False
+
+
+def test_digest_uses_fox_brand_and_escapes_feed_content():
+    deal = _deal()
+    deal.title = '<img src=x onerror=alert(1)>'
+    deal.image_url = 'javascript:alert(1)'
+    deal.buy_url = 'javascript:alert(1)'
+    subscriber = _subscriber(name='<script>alert(1)</script>')
+
+    html = newsletter_service._render_digest_html([deal], subscriber, is_weekly=True)
+
+    assert newsletter_service.BRAND_ICON_URL in html
+    assert '>BH</span>' not in html
+    assert '&lt;script&gt;alert(1)&lt;/script&gt;' in html
+    assert '<script>alert(1)</script>' not in html
+    assert '&lt;img src=x onerror=alert(1)&gt;' in html
+    assert 'javascript:alert(1)' not in html
+    assert '/logos/profile-icon-dark.png' in html
+
+
+def test_newsletter_confirmation_and_welcome_escape_display_name(monkeypatch):
+    sent = []
+    monkeypatch.setattr(
+        newsletter_service,
+        "_send_email",
+        lambda email, subject, html: sent.append((subject, html)) or True,
+    )
+    payload = '<img src=x onerror=alert(1)>'
+
+    assert newsletter_service.send_newsletter_confirmation("reader@test.com", payload, token="tok") is True
+    assert newsletter_service.send_welcome_newsletter("reader@test.com", payload) is True
+
+    assert len(sent) == 2
+    for _, html in sent:
+        assert newsletter_service.BRAND_ICON_URL in html
+        assert '&lt;img src=x onerror=alert(1)&gt;' in html
+        assert '<img src=x onerror=alert(1)>' not in html

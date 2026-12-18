@@ -31,22 +31,14 @@ export default function GlobalError({
         }}
       >
         <div style={{ maxWidth: 420, padding: 24, textAlign: "center" }}>
-          <div
-            style={{
-              display: "inline-flex",
-              height: 48,
-              width: 48,
-              alignItems: "center",
-              justifyContent: "center",
-              borderRadius: 12,
-              background: "#fafafa",
-              color: "#09090b",
-              fontSize: 14,
-              fontWeight: 900,
-            }}
-          >
-            BH
-          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/icons/icon-fox-192.png"
+            alt="BargainHuntrs"
+            width={48}
+            height={48}
+            style={{ display: "inline-block", height: 48, width: 48 }}
+          />
           <h1 style={{ marginTop: 20, fontSize: 28, fontWeight: 700 }}>
             Something went wrong
           </h1>

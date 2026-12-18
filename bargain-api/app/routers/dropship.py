@@ -43,6 +43,7 @@ from app.db.models import (
 )
 from app.routers.auth import get_current_user
 from app.services import llm_client
+from app.core.config import settings
 from app.services.dropship_catalog import CATALOG
 from app.services.niche_service import get_all_niches
 
@@ -51,6 +52,35 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/v1/dropship", tags=["dropship"])
 
 PAID_DETAIL = "Pools are a Hunter-tier feature. Upgrade to commit units."
+
+PURCHASES_DISABLED_DETAIL = (
+    "Dropship pool purchases are disabled while supplier procurement, fulfillment, "
+    "tax, and legal review are completed. Catalog rows may be browsed as labeled "
+    "samples, but no payment hold or inventory commitment can be placed."
+)
+
+
+def _is_demo_product(product: DropshipProduct | None) -> bool:
+    """Seeded catalog rows are illustrative samples, not verified supplier offers."""
+    if product is None:
+        return False
+    return (product.source or "") == "curated" or (product.status or "") in {"demo", "demo_disabled"}
+
+
+def _require_purchases_enabled() -> None:
+    if not settings.DROPSHIP_PURCHASES_ENABLED:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=PURCHASES_DISABLED_DETAIL)
+
+
+def _require_purchasable_pool(pool: DropshipPool) -> None:
+    """Even if the global gate is later enabled, sample pools never become purchasable."""
+    _require_purchases_enabled()
+    if _is_demo_product(pool.product):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This is a sample/unverified pool deal sheet, not a purchasable supplier offer.",
+        )
+
 
 _tables_ensured = False
 
@@ -163,8 +193,32 @@ def _ensure_tables(db: Session) -> None:
 
 
 def _seed(db: Session) -> None:
-    """Load the starter catalog + a few live pools when the table is empty.
-    Upserts by sku so later runs update prices without duplicating."""
+    """Load sample deal-sheet rows only in explicit demo mode.
+
+    The hard-coded catalog is useful for product/UX review, but its supplier,
+    cost, stock, and margin facts are not verified purchase offers. Rows are
+    therefore always marked ``demo`` and are hidden entirely when
+    DROPSHIP_DEMO_MODE=false. Supplier-imported rows use a separate source and
+    remain draft until admin review.
+    """
+    demo_mode = bool(settings.DROPSHIP_DEMO_MODE)
+
+    # Keep every hard-coded/curated row explicitly in the demo lifecycle. This
+    # also repairs production rows created before the demo flag existed.
+    curated_rows = db.query(DropshipProduct).filter(DropshipProduct.source == "curated").all()
+    changed = False
+    for row in curated_rows:
+        desired_active = demo_mode
+        if row.status != "demo" or row.is_active != desired_active:
+            row.status = "demo"
+            row.is_active = desired_active
+            changed = True
+    if changed:
+        db.commit()
+
+    if not demo_mode:
+        return
+
     existing = db.query(func.count(DropshipProduct.id)).scalar() or 0
     if not existing:
         for row in CATALOG:
@@ -177,10 +231,13 @@ def _seed(db: Session) -> None:
                 shipping_days_max=row.get("shipping_days_max", 5),
                 image_url=row.get("image_url"), supplier_url=row.get("supplier_url"),
                 trending_score=row.get("trending_score", 0), source="curated",
+                status="demo", is_active=True,
             ))
         db.commit()
 
-    # Seed pools on the hottest catalog items if none exist.
+    # Seed sample pools on the hottest catalog items if none exist. They are
+    # non-purchasable samples: the commit path rejects demo products even when
+    # the global purchase gate is eventually enabled for reviewed supplier rows.
     if (db.query(func.count(DropshipPool.id)).scalar() or 0) > 0:
         return
     # sku: (moq, unit_cost, origin, freight_mode, delivery_days_max)
@@ -198,11 +255,13 @@ def _seed(db: Session) -> None:
         if not prod:
             continue
         notes = (
-            "SI deal sheet — bulk rate negotiated below single-unit wholesale. "
-            "Hunters buy and own their units; each resells on their own store."
+            "SAMPLE/UNVERIFIED deal sheet for workflow review — supplier, stock, "
+            "cost, freight, and target price must be independently verified before "
+            "any real pool can open. Hunters would buy and own their units; each "
+            "would resell on their own store."
         )
         if origin == "china":
-            notes += " China-direct via air freight — freight cost is baked into the unit rate."
+            notes += " China-direct via air freight — sample freight assumption only."
         db.add(DropshipPool(
             product_id=prod.id, moq_units=moq, unit_cost=unit_cost,
             target_price=prod.suggested_price,
@@ -323,7 +382,14 @@ def _product_out(p: DropshipProduct, watching: set, saved: set,
         "description": p.description,
         "niche": p.niche,
         "supplier": p.supplier,
+        "supplier_url": p.supplier_url,
         "warehouse_state": p.warehouse_state,
+        "is_demo": _is_demo_product(p),
+        "verification_status": (
+            "sample_unverified" if _is_demo_product(p)
+            else "admin_reviewed" if (p.source or "") == "supplier_import" and (p.status or "") == "active"
+            else "unverified"
+        ),
         "cost": cost,
         "suggested_price": price,
         "est_margin_pct": round((price - cost) / price * 100) if price > 0 else None,
@@ -361,6 +427,13 @@ def _pool_out(pool: DropshipPool, my_commit: Optional[DropshipPoolCommit] = None
         "freight_mode": pool.freight_mode or "us_stock",
         "delivery_days_max": pool.delivery_days_max or 7,
         "deal_notes": pool.deal_notes,
+        "is_demo": _is_demo_product(p),
+        "verification_status": (
+            "sample_unverified" if _is_demo_product(p)
+            else "admin_reviewed" if p and (p.source or "") == "supplier_import" and (p.status or "") == "active"
+            else "unverified"
+        ),
+        "purchases_enabled": bool(settings.DROPSHIP_PURCHASES_ENABLED),
         # Honest cash timeline — inbound transit → sell-through window →
         # marketplace reserve (Amazon holds ~7d post-delivery even on
         # seasoned accounts) → payout. Hunters should see when money lands.
@@ -717,11 +790,13 @@ def commit_units(
     charged until fill; wire Stripe auth-holds here when payments go live)."""
     _ensure_tables(db)
     _expire_stale_pools(db)
+    _require_purchases_enabled()
     _require_paid(user)
 
     pool = db.query(DropshipPool).filter(DropshipPool.id == pool_id).first()
     if not pool or pool.status != "open":
         raise HTTPException(status_code=409, detail="This pool is no longer open")
+    _require_purchasable_pool(pool)
     if pool.closes_at < datetime.utcnow():
         raise HTTPException(status_code=409, detail="This pool has closed")
 
@@ -795,8 +870,8 @@ def my_commits(
 # ── Channels + payment method ────────────────────────────────────────────
 
 CHANNELS = [
-    {"key": "amazon_fba", "label": "Amazon FBA", "live": True,
-     "desc": "Units ship to YOUR seller account — you sell, you keep the proceeds"},
+    {"key": "amazon_fba", "label": "Amazon FBA", "live": False,
+     "desc": "Planned first integration — units would ship to YOUR seller account after supplier/legal review"},
     {"key": "managed_fba", "label": "Managed by Bargain", "live": False,
      "desc": "We sell on our seasoned FBA account as your agent — needs consignment terms"},
     {"key": "walmart_wfs", "label": "Walmart WFS", "live": False,
@@ -868,8 +943,9 @@ def payment_method_status(
     Stripe is configured at all (dev/staging run without it)."""
     stripe_lib = _stripe()
     return {
-        "has_card": bool(_user_card_pm(stripe_lib, user)) if stripe_lib else False,
+        "has_card": bool(_user_card_pm(stripe_lib, user)) if stripe_lib and settings.DROPSHIP_PURCHASES_ENABLED else False,
         "payments_configured": bool(stripe_lib),
+        "purchases_enabled": bool(settings.DROPSHIP_PURCHASES_ENABLED),
     }
 
 
@@ -880,6 +956,7 @@ def setup_payment_method(
 ):
     """Return a SetupIntent client_secret so the web can collect a card for
     pool auth-holds (Stripe PaymentElement). Hold captures only on fill."""
+    _require_purchases_enabled()
     stripe_lib = _stripe()
     if not stripe_lib:
         raise HTTPException(status_code=503, detail="Payments not configured yet")

@@ -28,6 +28,7 @@ from app.services.coupon_scraper import (
 )
 from app.services.arbitrage import apply_coupon_to_opportunity, ArbitrageOpportunity
 from app.services.profit_calculator import calculate_profit, Platform, ProductCategory
+from app.services.price_integrity import has_comp_backed_resale_math
 
 router = APIRouter(prefix="/api/v1/coupons", tags=["coupons"])
 
@@ -180,6 +181,7 @@ class AppliedCouponResponse(BaseModel):
     new_net_profit: Optional[float] = None
     original_roi: Optional[float] = None
     new_roi: Optional[float] = None
+    resale_math_source: str = "none"
 
 
 # ─── Endpoints ──────────────────────────────────────────────────────────────
@@ -607,16 +609,20 @@ async def apply_coupon_to_deal(
     if discount <= 0:
         raise HTTPException(status_code=400, detail="Coupon does not provide a discount for this deal")
 
-    # Recalculate profit
-    from app.services.arbitrage import _map_category
-    category = _map_category(deal.category or "")
-
-    new_profit = calculate_profit(
-        buy_price=effective_price,
-        sell_price=deal.sell_price,
-        sell_platform=Platform.EBAY,
-        category=category,
-    )
+    # Recalculate resale profit only for rows whose sell price really is an
+    # eBay sold-comp estimate. Most feed rows are consumer discounts: their
+    # internal spread is shopper savings, not proof of resale margin.
+    resale_math = has_comp_backed_resale_math(deal)
+    new_profit = None
+    if resale_math:
+        from app.services.arbitrage import _map_category
+        category = _map_category(deal.category or "")
+        new_profit = calculate_profit(
+            buy_price=effective_price,
+            sell_price=deal.sell_price,
+            sell_platform=Platform.EBAY,
+            category=category,
+        )
 
     # Update coupon usage stats
     coupon.times_used = (coupon.times_used or 0) + 1
@@ -628,10 +634,11 @@ async def apply_coupon_to_deal(
         effective_buy_price=float(effective_price),
         coupon_code=coupon.code,
         coupon_discount=float(discount),
-        original_net_profit=float(deal.net_profit) if deal.net_profit else None,
-        new_net_profit=float(new_profit.net_profit),
-        original_roi=float(deal.roi) if deal.roi else None,
-        new_roi=float(new_profit.roi),
+        original_net_profit=float(deal.net_profit) if resale_math and deal.net_profit else None,
+        new_net_profit=float(new_profit.net_profit) if new_profit else None,
+        original_roi=float(deal.roi) if resale_math and deal.roi else None,
+        new_roi=float(new_profit.roi) if new_profit else None,
+        resale_math_source="ebay_comp_backed" if resale_math else "none",
     )
 
 

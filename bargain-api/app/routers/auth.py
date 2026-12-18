@@ -39,6 +39,7 @@ from app.db.models import (
     WebAuthnChallenge,
     WebAuthnCredential,
     AuthSession,
+    PasswordResetToken,
 )
 from app.services.niche_service import get_all_niches, get_niche
 from app.services.email_service import send_welcome_email, send_password_reset_email, send_verification_email
@@ -151,6 +152,27 @@ def _compute_aura_tier(points: int) -> str:
     return "hunter"
 
 
+def _user_payload(user: User) -> dict:
+    """Consistent auth user shape for register/login/refresh-profile clients.
+
+    Missing keys here used to make mobile/web render a brand-new paid session
+    as free-tier until the next /me refresh.
+    """
+    return {
+        "id": str(user.id),
+        "email": user.email,
+        "firstName": user.first_name,
+        "lastName": user.last_name,
+        "nickname": user.nickname,
+        "role": user.role,
+        "subscriptionTier": user.subscription_tier,
+        "subscribedNiches": user.subscribed_niches or [],
+        "phoneNumber": user.phone_number,
+        "emailVerified": user.email_verified,
+        "phoneVerified": user.phone_verified,
+    }
+
+
 # Aura rewards for successful referrals
 AURA_REFERRER_BONUS = 100
 AURA_REFEREE_BONUS = 50
@@ -234,7 +256,7 @@ async def register(
         verified_phone = _verify_firebase_phone_token(body.phoneIdToken)
         if not verified_phone:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Phone verification failed — please verify your number again")
-        if phone_number and verified_phone != phone_number:
+        if body.phoneNumber and verified_phone != body.phoneNumber:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Verified phone number doesn't match the number entered")
         phone_number = verified_phone
         phone_verified = True
@@ -330,16 +352,7 @@ async def register(
         "accessToken": access_token,
         "refreshToken": refresh_token,
         "expiresIn": ACCESS_TOKEN_EXPIRE_SECONDS,
-        "user": {
-            "id": str(user.id),
-            "email": user.email,
-            "firstName": user.first_name,
-            "lastName": user.last_name,
-            "role": user.role,
-            "phoneNumber": user.phone_number,
-            "emailVerified": user.email_verified,
-            "phoneVerified": user.phone_verified,
-        },
+        "user": _user_payload(user),
     }
 
 
@@ -485,16 +498,7 @@ async def login(request: Request, body: LoginRequest, db: Session = Depends(get_
         "accessToken": access_token,
         "refreshToken": refresh_token,
         "expiresIn": ACCESS_TOKEN_EXPIRE_SECONDS,
-        "user": {
-            "id": str(user.id),
-            "email": user.email,
-            "firstName": user.first_name,
-            "lastName": user.last_name,
-            "role": user.role,
-            "phoneNumber": user.phone_number,
-            "emailVerified": user.email_verified,
-            "phoneVerified": user.phone_verified,
-        },
+        "user": _user_payload(user),
         "auraBonus": aura_bonus,
         "loginStreak": user.login_streak,
     }
@@ -502,39 +506,13 @@ async def login(request: Request, body: LoginRequest, db: Session = Depends(get_
 
 @router.get("/profile")
 async def profile(current_user: User = Depends(get_current_user)):
-    return {
-        "success": True,
-        "id": str(current_user.id),
-        "email": current_user.email,
-        "firstName": current_user.first_name,
-        "lastName": current_user.last_name,
-        "nickname": current_user.nickname,
-        "role": current_user.role,
-        "subscriptionTier": current_user.subscription_tier,
-        "subscribedNiches": current_user.subscribed_niches or [],
-        "phoneNumber": current_user.phone_number,
-        "emailVerified": current_user.email_verified,
-        "phoneVerified": current_user.phone_verified,
-    }
+    return {"success": True, **_user_payload(current_user)}
 
 
 @router.get("/me")
 async def me(current_user: User = Depends(get_current_user)):
     """Alias for /profile that the frontend calls as /api/v1/auth/me."""
-    return {
-        "success": True,
-        "id": str(current_user.id),
-        "email": current_user.email,
-        "firstName": current_user.first_name,
-        "lastName": current_user.last_name,
-        "nickname": current_user.nickname,
-        "role": current_user.role,
-        "subscriptionTier": current_user.subscription_tier,
-        "subscribedNiches": current_user.subscribed_niches or [],
-        "phoneNumber": current_user.phone_number,
-        "emailVerified": current_user.email_verified,
-        "phoneVerified": current_user.phone_verified,
-    }
+    return {"success": True, **_user_payload(current_user)}
 
 
 class UpdateMeRequest(BaseModel):
@@ -698,6 +676,27 @@ class ResetPasswordRequest(BaseModel):
         return v
 
 
+def _issue_password_reset_token(db: Session, user: User) -> str:
+    """Mint a one-time reset JWT and persist its jti server-side."""
+    jti = secrets.token_urlsafe(18)
+    expires_at = datetime.utcnow() + timedelta(hours=1)
+    db.add(PasswordResetToken(
+        user_id=user.id,
+        jti=jti,
+        expires_at=expires_at,
+    ))
+    return jwt.encode(
+        {
+            "sub": str(user.id),
+            "type": "password_reset",
+            "jti": jti,
+            "exp": datetime.now(timezone.utc) + timedelta(hours=1),
+        },
+        settings.SECRET_KEY,
+        algorithm=settings.ALGORITHM,
+    )
+
+
 @router.post("/forgot-password")
 async def forgot_password(
     body: ForgotPasswordRequest,
@@ -724,12 +723,9 @@ async def forgot_password(
 
     user = db.query(User).filter(User.email == body.email).first()
     if user:
-        # Generate a short-lived reset token (1 hour)
-        reset_token = jwt.encode(
-            {"sub": str(user.id), "type": "password_reset", "exp": datetime.now(timezone.utc) + timedelta(hours=1)},
-            settings.SECRET_KEY,
-            algorithm=settings.ALGORITHM,
-        )
+        # Generate a short-lived one-time reset token (1 hour)
+        reset_token = _issue_password_reset_token(db, user)
+        db.commit()  # persist the one-time jti even if the mail provider fails
         email_sent = send_password_reset_email(user.email, reset_token, user.first_name)
 
         if is_internal:
@@ -752,17 +748,41 @@ async def reset_password(body: ResetPasswordRequest, db: Session = Depends(get_d
     except JWTError:
         raise HTTPException(status_code=400, detail="Invalid or expired reset token")
 
+    jti = payload.get("jti")
+    if not jti:
+        raise HTTPException(status_code=400, detail="Invalid reset token")
+
     user = db.query(User).filter(User.id == user_id).first()
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
 
+    now = datetime.utcnow()
+    reset_row = db.query(PasswordResetToken).filter(PasswordResetToken.jti == jti).first()
+    if (
+        reset_row is None
+        or reset_row.user_id != user.id
+        or reset_row.used_at is not None
+        or reset_row.revoked_at is not None
+        or reset_row.expires_at <= now
+    ):
+        raise HTTPException(status_code=400, detail="Invalid or expired reset token")
+
     user.hashed_password = hash_password(body.new_password)
-    # Invalidate all existing refresh tokens after password reset.
+    reset_row.used_at = now
+    # A password reset invalidates every other outstanding reset link and all
+    # existing refresh sessions. The token just consumed is single-use even if
+    # the link remains inside its nominal one-hour JWT lifetime.
+    db.query(PasswordResetToken).filter(
+        PasswordResetToken.user_id == user.id,
+        PasswordResetToken.id != reset_row.id,
+        PasswordResetToken.used_at.is_(None),
+        PasswordResetToken.revoked_at.is_(None),
+    ).update({PasswordResetToken.revoked_at: now}, synchronize_session=False)
     user.refresh_token = None
     db.query(AuthSession).filter(
         AuthSession.user_id == user.id,
         AuthSession.revoked_at.is_(None),
-    ).update({AuthSession.revoked_at: datetime.utcnow()}, synchronize_session=False)
+    ).update({AuthSession.revoked_at: now}, synchronize_session=False)
     db.commit()
 
     return {"success": True, "message": "Password reset successfully."}

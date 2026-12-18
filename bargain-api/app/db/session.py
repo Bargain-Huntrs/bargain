@@ -151,3 +151,13 @@ def ensure_auth_session_schema(db) -> None:
         db.commit()
     except Exception:
         db.rollback()
+
+
+def ensure_password_reset_schema(db) -> None:
+    """Create the one-time reset-token ledger where migrations are behind."""
+    try:
+        from app.db.models import PasswordResetToken
+        PasswordResetToken.__table__.create(bind=db.get_bind(), checkfirst=True)
+        db.commit()
+    except Exception:
+        db.rollback()

@@ -86,6 +86,13 @@ class Settings(BaseSettings):
     COUPON_AUTO_SCRAPE: bool = True
     COUPON_SCRAPE_INTERVAL_HOURS: int = 6
 
+    # Dropship group-buy integrity gates. The seeded catalog is illustrative
+    # deal-sheet data, not a verified supplier offer; real-money commits stay
+    # disabled until procurement, fulfillment, title, tax, and counsel review
+    # are complete. Demo rows may be shown only when explicitly labeled.
+    DROPSHIP_DEMO_MODE: bool = False
+    DROPSHIP_PURCHASES_ENABLED: bool = False
+
     # ─── Notification Channels ────────────────────────────────────────────
 
     # Discord

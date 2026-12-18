@@ -26,6 +26,24 @@ class AuthSession(Base):
     ip_address = Column(String(64))
 
 
+class PasswordResetToken(Base):
+    """One-time password-reset token ledger.
+
+    Reset links are bearer credentials, so the JWT alone is not enough: a link
+    that remains valid for an hour must not be replayable after it is used.
+    Only the token id (jti) is stored server-side — never the raw token.
+    """
+    __tablename__ = "password_reset_tokens"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False, index=True)
+    jti = Column(String(64), nullable=False, unique=True, index=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    expires_at = Column(DateTime, nullable=False, index=True)
+    used_at = Column(DateTime)
+    revoked_at = Column(DateTime)
+
+
 class User(Base):
     __tablename__ = "users"
 

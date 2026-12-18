@@ -39,7 +39,7 @@ from app.core.config import settings
 from app.db.models import User, WebAuthnCredential, WebAuthnChallenge
 from app.db.session import engine
 from datetime import datetime, timedelta
-from app.routers.auth import create_access_token, create_auth_session, ACCESS_TOKEN_EXPIRE_SECONDS
+from app.routers.auth import create_access_token, create_auth_session, ACCESS_TOKEN_EXPIRE_SECONDS, _user_payload
 
 logger = logging.getLogger(__name__)
 
@@ -253,11 +253,5 @@ def verify_authentication(credential: str, email: str, db: Session) -> dict[str,
         "accessToken": access_token,
         "refreshToken": refresh_token,
         "expiresIn": ACCESS_TOKEN_EXPIRE_SECONDS,
-        "user": {
-            "id": str(user.id),
-            "email": user.email,
-            "firstName": user.first_name,
-            "lastName": user.last_name,
-            "role": user.role,
-        },
+        "user": _user_payload(user),
     }

@@ -1,0 +1,249 @@
+"""Cross-feature integrity regressions for deal math, coupons, and auth tokens."""
+import uuid
+from datetime import datetime, timedelta
+from decimal import Decimal
+from types import SimpleNamespace
+
+from app.routers.arbitrage import _deal_to_response
+from app.routers.auth import create_access_token
+
+
+def _user(role="user", tier="hunter"):
+    return SimpleNamespace(
+        id=uuid.uuid4(),
+        role=role,
+        subscription_tier=tier,
+        is_active=True,
+        email=f"{role}@test.com",
+        first_name="Test",
+    )
+
+
+def _consumer_discount_deal():
+    """Retail markdown rows misuse sell_price as the merchant reference price."""
+    return SimpleNamespace(
+        id=uuid.uuid4(),
+        asin="B0CONSUMER",
+        title="Consumer markdown",
+        image_url=None,
+        buy_url="https://example.com/deal",
+        buy_price=Decimal("20.00"),
+        sell_price=Decimal("40.00"),
+        sell_platform="amazon",
+        historical_avg=Decimal("40.00"),
+        discrepancy=None,
+        deal_tier="arbitrage",
+        retailer="amazon",
+        buy_platform="amazon",
+        deal_source="online",
+        net_profit=Decimal("20.00"),
+        roi=0.5,
+        total_costs=None,
+        platform_fee=None,
+        bsr=None,
+        category=None,
+        niche=None,
+        is_profitable=True,
+        status="active",
+        detected_at=datetime.utcnow(),
+    )
+
+
+def test_public_deal_response_does_not_call_plain_retail_discount_profitable():
+    resp = _deal_to_response(_consumer_discount_deal())
+
+    assert resp.is_profitable is False
+    assert resp.net_profit is None
+    assert resp.roi is None
+
+
+def test_public_deal_response_preserves_comp_backed_resale_profitability():
+    deal = _consumer_discount_deal()
+    deal.sell_platform = "ebay"
+    deal.total_costs = Decimal("5.00")
+    deal.platform_fee = Decimal("4.00")
+    deal.net_profit = Decimal("12.00")
+    deal.roi = 0.6
+
+    resp = _deal_to_response(deal)
+
+    assert resp.is_profitable is True
+    assert resp.net_profit == 12.0
+    assert resp.roi == 0.6
+
+
+def test_coupon_apply_omits_resale_profit_for_plain_consumer_discount(client, db_mock):
+    user = _user()
+    deal = _consumer_discount_deal()
+    coupon = SimpleNamespace(
+        id=uuid.uuid4(),
+        code="SAVE10",
+        retailer="amazon",
+        title="$10 off",
+        discount_type="fixed",
+        discount_value=Decimal("10.00"),
+        min_purchase=None,
+        max_discount=None,
+        status="active",
+        expires_at=None,
+        times_used=0,
+    )
+    db_mock.first_return = user
+    db_mock.first_return_for(type(deal), deal)  # not used; documents the mock shape
+    db_mock.first_return_for(__import__("app.db.models", fromlist=["ArbitrageDeal"]).ArbitrageDeal, deal)
+    db_mock.first_return_for(__import__("app.db.models", fromlist=["CouponCode"]).CouponCode, coupon)
+
+    token = create_access_token(str(user.id))
+    resp = client.post(
+        "/api/v1/coupons/apply",
+        json={"deal_id": str(deal.id), "coupon_id": str(coupon.id)},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["effective_buy_price"] == 10.0
+    assert body["original_net_profit"] is None
+    assert body["new_net_profit"] is None
+    assert body["original_roi"] is None
+    assert body["new_roi"] is None
+    assert body["resale_math_source"] == "none"
+
+
+def test_password_reset_token_is_single_use(client, db_mock, monkeypatch):
+    from app.db.models import PasswordResetToken
+
+    user = SimpleNamespace(
+        id=uuid.uuid4(),
+        email="reset@test.com",
+        first_name="Reset",
+        is_active=True,
+        hashed_password="old",
+        refresh_token=None,
+    )
+    db_mock.first_return = user
+
+    resp = client.post("/api/v1/auth/forgot-password", json={"email": user.email})
+    assert resp.status_code == 200, resp.text
+
+    reset_rows = [obj for obj in db_mock.added if isinstance(obj, PasswordResetToken)]
+    assert reset_rows, "forgot-password must persist a one-time reset-token row"
+    row = reset_rows[0]
+
+    # Reconstruct the signed token the same way the route does, using the persisted jti.
+    from jose import jwt
+    from app.core.config import settings
+    token = jwt.encode(
+        {"sub": str(user.id), "type": "password_reset", "jti": row.jti, "exp": datetime.utcnow() + timedelta(hours=1)},
+        settings.SECRET_KEY,
+        algorithm=settings.ALGORITHM,
+    )
+
+    db_mock.first_return_for(PasswordResetToken, row)
+    first = client.post("/api/v1/auth/reset-password", json={"token": token, "new_password": "Newpass123"})
+    assert first.status_code == 200, first.text
+    assert row.used_at is not None
+
+    second = client.post("/api/v1/auth/reset-password", json={"token": token, "new_password": "Otherpass123"})
+    assert second.status_code == 400
+
+
+def test_dropship_purchases_fail_closed_by_default(monkeypatch):
+    from fastapi import HTTPException
+    from app.core.config import settings
+    from app.routers.dropship import _require_purchases_enabled
+
+    monkeypatch.setattr(settings, "DROPSHIP_PURCHASES_ENABLED", False)
+    try:
+        _require_purchases_enabled()
+        raise AssertionError("purchases must be disabled by default")
+    except HTTPException as exc:
+        assert exc.status_code == 503
+        assert "review" in exc.detail.lower() or "disabled" in exc.detail.lower()
+
+
+def test_seeded_dropship_catalog_is_explicitly_marked_demo(monkeypatch):
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from app.core.config import settings
+    from app.db.models import DropshipPool, DropshipProduct
+    from app.routers.dropship import _product_out, _seed
+
+    monkeypatch.setattr(settings, "DROPSHIP_DEMO_MODE", True)
+    engine = create_engine("sqlite:///:memory:")
+    DropshipProduct.__table__.create(engine)
+    DropshipPool.__table__.create(engine)
+    db = sessionmaker(bind=engine)()
+    try:
+        _seed(db)
+        product = db.query(DropshipProduct).first()
+        assert product is not None
+        assert product.source == "curated"
+        assert product.status == "demo"
+        out = _product_out(product, set(), set())
+        assert out["is_demo"] is True
+        assert out["verification_status"] == "sample_unverified"
+    finally:
+        db.close()
+
+
+def test_demo_catalog_hides_when_demo_mode_disabled(monkeypatch):
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from app.core.config import settings
+    from app.db.models import DropshipPool, DropshipProduct
+    from app.routers.dropship import _seed
+
+    engine = create_engine("sqlite:///:memory:")
+    DropshipProduct.__table__.create(engine)
+    DropshipPool.__table__.create(engine)
+    db = sessionmaker(bind=engine)()
+    try:
+        monkeypatch.setattr(settings, "DROPSHIP_DEMO_MODE", True)
+        _seed(db)
+        assert db.query(DropshipProduct).filter(DropshipProduct.is_active == True).count() > 0
+        monkeypatch.setattr(settings, "DROPSHIP_DEMO_MODE", False)
+        _seed(db)
+        assert db.query(DropshipProduct).filter(
+            DropshipProduct.source == "curated",
+            DropshipProduct.is_active == True,
+        ).count() == 0
+    finally:
+        db.close()
+
+
+def test_demo_pool_never_becomes_purchasable_even_if_global_gate_enabled(monkeypatch):
+    from fastapi import HTTPException
+    from app.core.config import settings
+    from app.routers.dropship import _require_purchasable_pool
+
+    monkeypatch.setattr(settings, "DROPSHIP_PURCHASES_ENABLED", True)
+    pool = SimpleNamespace(product=SimpleNamespace(source="curated", status="demo"))
+    try:
+        _require_purchasable_pool(pool)
+        raise AssertionError("sample pools must never accept real-money commits")
+    except HTTPException as exc:
+        assert exc.status_code == 409
+        assert "sample" in exc.detail.lower()
+
+
+def test_passkey_login_uses_full_auth_user_payload_shape():
+    from app.routers.auth import _user_payload
+
+    user = SimpleNamespace(
+        id=uuid.uuid4(),
+        email="passkey@test.com",
+        first_name="Pass",
+        last_name="Key",
+        nickname="pk",
+        role="user",
+        subscription_tier="pro",
+        subscribed_niches=["tech"],
+        phone_number=None,
+        email_verified=True,
+        phone_verified=False,
+    )
+    payload = _user_payload(user)
+    assert payload["subscriptionTier"] == "pro"
+    assert payload["subscribedNiches"] == ["tech"]
+    assert payload["nickname"] == "pk"

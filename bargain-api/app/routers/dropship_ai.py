@@ -25,6 +25,14 @@ router = APIRouter(prefix="/api/v1/dropship", tags=["dropship-ai"])
 PAID_DETAIL = "Pools are a Hunter-tier feature. Upgrade to see SI reads."
 
 
+def _is_demo_product(product) -> bool:
+    if product is None:
+        return False
+    return (getattr(product, "source", None) or "") == "curated" or (
+        getattr(product, "status", None) or ""
+    ) in {"demo", "demo_disabled"}
+
+
 def _paid(user: User) -> bool:
     return (user.subscription_tier or "free").lower() != "free"
 
@@ -146,8 +154,11 @@ async def pool_ai_read(
     read = _score(pool)
     product = pool.product
     product_name = getattr(product, "title", None) or "this product"
+    is_demo = _is_demo_product(product)
 
     # Narrative — LLM writes color commentary on the deterministic facts.
+    # Sample deal sheets never get an investment-style read: their supplier,
+    # stock, freight, price, and margin inputs are unverified illustrations.
     narrative = None
     ai = False
     try:
@@ -183,7 +194,18 @@ async def pool_ai_read(
     except Exception as err:  # noqa: BLE001 — narrative is best-effort
         logger.warning("pool ai-read narrative failed: %s", type(err).__name__)
 
-    if not narrative:
+    if is_demo:
+        read["score"] = 0
+        read["verdict"] = "risky"
+        if "sample/unverified deal sheet — not a purchasable supplier offer" not in read["flags"]:
+            read["flags"].insert(0, "sample/unverified deal sheet — not a purchasable supplier offer")
+        narrative = (
+            "This is a sample workflow illustration, not a verified supplier offer. "
+            "Supplier identity, stock, cost, freight, target price, margin, and resale demand "
+            "must be independently verified before any real pool can open; purchasing is disabled."
+        )
+        ai = False
+    elif not narrative:
         narrative = (
             f"Scored {read['score']}/100 ({read['verdict']}). "
             + (f"{read['reasons'][0].capitalize()}. " if read["reasons"] else "")
@@ -197,6 +219,8 @@ async def pool_ai_read(
         "score": read["score"],
         "narrative": narrative,
         "ai": ai,
+        "is_demo": is_demo,
+        "verification_status": "sample_unverified" if is_demo else "unverified",
         "metrics": {
             "margin_pct": read["margin_pct"],
             "fill_pct": read["fill_pct"],

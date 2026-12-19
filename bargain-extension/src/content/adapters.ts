@@ -231,7 +231,11 @@ function walmart(): ExtractedProduct | null {
   p.listPrice = parsePrice(text(document.querySelector('[data-testid="price-wrap"] del, [data-testid="price-wrap"] [data-automation-id="strike-price"]')))
     ?? parsePrice(text(document.querySelector("del, .strike")));
   if (!p.condition) {
-    const conditionText = [text(document.querySelector('[data-testid*="condition" i], [class*="condition" i]')), meta('meta[property="og:title"]'), document.title].filter(Boolean).join("\n");
+    const condElText = text(document.querySelector('[data-testid*="condition" i], [class*="condition" i]'));
+    // Only small badge/label-like nodes are condition evidence; a huge container
+    // can accidentally import marketplace recommendations from lower on the page.
+    const safeCondEl = condElText && condElText.length <= 180 ? condElText : undefined;
+    const conditionText = [safeCondEl, meta('meta[property="og:title"]'), document.title].filter(Boolean).join("\n");
     p.condition = inferRetailCondition(p.title, conditionText);
   }
 
@@ -339,8 +343,10 @@ function bestBuy(): ExtractedProduct | null {
   }
   p.listPrice = parsePrice(text(document.querySelector(".priceView-price-strike, del")));
   if (!p.condition) {
+    const condElText = text(document.querySelector('[class*="condition" i], [data-testid*="condition" i], .open-box-condition, .open-box-label'));
+    const safeCondEl = condElText && condElText.length <= 180 ? condElText : undefined;
     const conditionText = [
-      text(document.querySelector('[class*="condition" i], [data-testid*="condition" i], .open-box-condition, .open-box-label')),
+      safeCondEl,
       meta('meta[property="og:title"]'),
       document.title,
     ].filter(Boolean).join("\n");

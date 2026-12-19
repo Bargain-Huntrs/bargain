@@ -358,6 +358,11 @@ async def create_list_item(
     )
     db.add(item)
     db.commit()
+    if item.list_type == "bolo":
+        from app.services.bolo_matcher import match_item_against_recent_deals
+
+        if match_item_against_recent_deals(db, item):
+            db.commit()
     db.refresh(item)
     return item
 

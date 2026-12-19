@@ -262,6 +262,21 @@ def ensure_alert_indexes(db) -> None:
         db.rollback()
 
 
+def ensure_bolo_schema(db) -> None:
+    """BOLO match-notification queue — idempotent lazy DDL.
+
+    Production's alembic ledger lags the chain, so this startup hook is the
+    authoritative apply path (same pattern as ensure_price_drop_schema);
+    alembic revision 048 documents the schema for migrated environments.
+    """
+    try:
+        from app.db.models import BoloMatchNotification
+        BoloMatchNotification.__table__.create(bind=db.get_bind(), checkfirst=True)
+        db.commit()
+    except Exception:
+        db.rollback()
+
+
 def ensure_extension_schema(db) -> None:
     """Reseller-extension tables + auth_sessions metadata columns — idempotent
     lazy DDL, same pattern as ensure_price_drop_schema (production's alembic

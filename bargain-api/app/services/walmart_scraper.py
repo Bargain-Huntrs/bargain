@@ -435,6 +435,9 @@ def save_walmart_deals_to_database(products: list[WalmartProduct], db_session) -
             )
             db_session.add(new_deal)
             new_deal.score = calculate_deal_score(new_deal)
+            db_session.flush()
+            from app.services.bolo_matcher import match_new_deal
+            match_new_deal(db_session, new_deal)
             db_session.commit()
             saved += 1
 

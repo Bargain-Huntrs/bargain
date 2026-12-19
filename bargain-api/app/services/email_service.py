@@ -268,3 +268,80 @@ def send_price_drop_alert_email(email: str, drops: list[dict], first_name: Optio
         f"\n\nManage or turn off price-drop alerts: {manage_url}\n{address_text}"
     )
     return _send_email(email, subject, html, text)
+
+
+def send_bolo_match_email(email: str, matches: list[dict], first_name: Optional[str] = None) -> bool:
+    """Send one batched BOLO-match email for a user's lookout items.
+
+    ``matches`` items: {item_title, title, deal_id, price, retailer}.
+    Plain facts only — no urgency/scarcity copy (owner rule).
+    """
+    if not matches:
+        return False
+    name = (first_name or "").strip() or "there"
+    site = _BRAND["site_url"]
+    manage_url = f"{site}/dashboard"
+
+    lines_html = []
+    lines_text = []
+    for m in matches[:20]:
+        title = html_escape(str(m.get("title") or "New deal"))[:160]
+        item_title = html_escape(str(m.get("item_title") or ""))[:120]
+        price = float(m.get("price") or 0)
+        retailer = html_escape(str(m.get("retailer") or ""))[:60]
+        url = f"{site}/deals/{m.get('deal_id')}"
+        label = f'BOLO &ldquo;{item_title}&rdquo; matched' if item_title else "BOLO matched"
+        lines_html.append(
+            f'<tr><td style="padding:12px 0;border-bottom:1px solid #e2e8f0;">'
+            f'<a href="{url}" style="color:#0f172a;font-weight:600;text-decoration:none;">{title}</a>'
+            f'<div style="margin-top:4px;font-size:14px;color:#64748b;">'
+            f'{label} &middot; ${price:.2f} at {retailer}'
+            f' &middot; <a href="{url}" style="color:{_BRAND["accent"]};">view deal</a>'
+            f"</div></td></tr>"
+        )
+        lines_text.append(
+            f"- {m.get('title')}\n  BOLO \"{m.get('item_title') or ''}\" matched — ${price:.2f} at {m.get('retailer') or ''}\n  {url}"
+        )
+
+    count = len(matches)
+    subject = (
+        f"BOLO hit: {str(matches[0].get('title') or 'new deal')[:60]}"
+        if count == 1
+        else f"{count} new deals matched your BOLO list"
+    )
+
+    address = (getattr(settings, "MAILING_ADDRESS", "") or "").strip()
+    address_html = f"{html_escape(address)}<br />" if address else ""
+    address_text = f"{address}\n" if address else ""
+
+    body = f"""
+        <p>Hi {html_escape(name)},</p>
+        <p>{'A new deal matches an item on your' if count == 1 else 'New deals match items on your'} BOLO (be-on-lookout) list:</p>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+          {''.join(lines_html)}
+        </table>
+        <p style="font-size:13px;color:#64748b;margin-top:20px;">
+          Prices come from retailer feeds and can change or go out of stock at any time —
+          verify the live merchant price before buying.
+        </p>
+        {_cta(manage_url, 'View Your BOLO List')}
+    """
+    footer = (
+        f"You received this email because a new deal matched your BOLO list on BargainHuntrs.<br />"
+        f'{address_html}'
+        f'<a href="{manage_url}" style="color:{_BRAND["accent"]};text-decoration:underline;">Manage your BOLO items</a>'
+    )
+    html = _branded(
+        preheader=f"{'1 new deal matched' if count == 1 else f'{count} new deals matched'} your BOLO list",
+        heading="BOLO match",
+        body=body,
+        footer_note=footer,
+    )
+    text = (
+        f"Hi {name},\n\n"
+        f"{'A new deal matches an item on your' if count == 1 else 'New deals match items on your'} BOLO list:\n\n"
+        + "\n\n".join(lines_text)
+        + f"\n\nPrices come from retailer feeds and can change or go out of stock — verify the live merchant price before buying."
+        f"\n\nManage your BOLO items: {manage_url}\n{address_text}"
+    )
+    return _send_email(email, subject, html, text)

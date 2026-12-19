@@ -745,6 +745,26 @@ class UserListItem(Base):
     matched_deal = relationship("ArbitrageDeal")
 
 
+class BoloMatchNotification(Base):
+    """One BOLO list-item match for one user — the alert email queue.
+
+    The BOLO matcher writes rows with status 'pending' when a new
+    ``arbitrage_deals`` row matches an item's keywords; the flush loop
+    batches a user's pending rows into one email and marks them sent.
+    Status: pending|sent|failed. Mirrors price_drop_notifications.
+    """
+    __tablename__ = "bolo_match_notifications"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False, index=True)
+    deal_id = Column(UUID(as_uuid=True), ForeignKey("arbitrage_deals.id"), nullable=False, index=True)
+    item_id = Column(UUID(as_uuid=True), ForeignKey("user_list_items.id", ondelete="SET NULL"), nullable=True)
+    status = Column(String(20), default="pending", index=True)  # pending|sent|failed
+    attempts = Column(Integer, default=0)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    sent_at = Column(DateTime)
+
+
 class CrmActivity(Base):
     """Staff CRM note/task pinned to a user — support context, VIP flags,
     follow-up reminders. Admin-only; never exposed to the subject user."""

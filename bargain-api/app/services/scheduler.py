@@ -510,6 +510,9 @@ class ScanScheduler:
                             )
                             db.add(new_deal)
                             new_deal.score = calculate_deal_score(new_deal)
+                            db.flush()
+                            from app.services.bolo_matcher import match_new_deal
+                            match_new_deal(db, new_deal)
                             db.commit()
                             record_price_snapshot(
                                 db, deal_id, deal.get("retailer", "unknown"), buy
@@ -1211,6 +1214,7 @@ class ScanScheduler:
         Detection (at ingestion time) only writes pending rows; this loop is
         what turns them into at-most-one-per-day batched emails per user.
         """
+        from app.services.bolo_matcher import flush_bolo_match_emails
         from app.services.price_drop_service import flush_price_drop_emails
 
         logger.info("Price-drop flush loop started (every 15min)")
@@ -1225,6 +1229,9 @@ class ScanScheduler:
                 stats = flush_price_drop_emails(db)
                 if stats.get("users"):
                     logger.info(f"Price-drop flush: {stats}")
+                bstats = flush_bolo_match_emails(db)
+                if bstats.get("users"):
+                    logger.info(f"BOLO-match flush: {bstats}")
             except Exception as e:
                 logger.error(f"Price-drop flush loop error: {e}", exc_info=True)
             finally:
@@ -1522,6 +1529,9 @@ def _save_opportunity(db, opp: ArbitrageOpportunity) -> ArbitrageDeal:
     )
     db.add(deal)
     deal.score = calculate_deal_score(deal)
+    db.flush()
+    from app.services.bolo_matcher import match_new_deal
+    match_new_deal(db, deal)
     db.commit()
     db.refresh(deal)
     return deal

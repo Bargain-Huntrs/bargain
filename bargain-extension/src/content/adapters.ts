@@ -297,7 +297,11 @@ function target(): ExtractedProduct | null {
 function bestBuy(): ExtractedProduct | null {
   // legacy: /site/<slug>/<skuId>.p — current: /product/<slug>/<itemId>
   const legacy = location.pathname.match(/\/site\/[^/]+\/(\d+)\.p/) || location.search.match(/skuId=(\d+)/);
-  const current = location.pathname.match(/\/product\/[^/]+\/([A-Z0-9]+)/i);
+  // New-style IDs are either the opaque product token directly after the slug
+  // or a numeric/alphanumeric /sku/<id> variant. Never capture the literal
+  // "sku" path segment as the item id.
+  const skuVariant = location.pathname.match(/\/product\/[^/]+\/sku\/([A-Z0-9]+)/i);
+  const current = skuVariant || location.pathname.match(/\/product\/[^/]+\/([A-Z0-9]{6,})/i);
   const m = legacy || current;
   if (!m) return null;
   const p = baseProduct("best_buy");

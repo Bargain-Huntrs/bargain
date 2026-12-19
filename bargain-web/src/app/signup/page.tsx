@@ -154,7 +154,7 @@ export default function SignupPage() {
                   id="phone"
                   type="tel"
                   autoComplete="tel"
-                  placeholder="+15551234567"
+                  placeholder="(555) 123-4567"
                   value={phone}
                   onChange={(e) => { setPhone(e.target.value); setPhoneToken(null); }}
                   className="w-full rounded-xl border border-zinc-300 px-4 py-3 text-base text-zinc-900 placeholder-zinc-400 focus:border-zinc-500 focus:outline-none focus:ring-1 focus:ring-zinc-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-50 dark:placeholder-zinc-600"
@@ -173,7 +173,7 @@ export default function SignupPage() {
                   )
                 )}
                 <p className="mt-1.5 text-xs text-zinc-500 dark:text-zinc-600">
-                  Optional. Include country code — e.g. +1 for US. Numbers are saved only after SMS verification and are used for SMS deal alerts.
+                  Optional — US numbers work without +1. Numbers are saved only after SMS verification and are used for SMS deal alerts.
                 </p>
               </div>
 

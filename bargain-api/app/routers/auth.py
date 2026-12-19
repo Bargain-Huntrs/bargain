@@ -55,6 +55,32 @@ from app.services.telnyx_verify import (
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
+
+PHONE_ERROR = "Enter a valid phone number — US numbers work with or without +1 (e.g. 5551234567)"
+
+
+def normalize_phone(v: str | None) -> str | None:
+    """Lenient phone input → E.164. Accepts a leading-+ international number
+    directly, or a bare/formatted US/Canada number (10 digits, or 11 starting
+    with 1) and prepends +1. Returns None for empty input, raises ValueError
+    for anything unparseable."""
+    if v is None:
+        return None
+    v = v.strip()
+    if not v:
+        return None
+    digits = re.sub(r"\D", "", v)
+    if v.startswith("+"):
+        e164 = "+" + digits
+    elif len(digits) == 11 and digits[0] == "1" and digits[1] in "23456789":
+        e164 = "+" + digits
+    elif len(digits) == 10 and digits[0] in "23456789":
+        e164 = "+1" + digits
+    else:
+        raise ValueError(PHONE_ERROR)
+    if not re.fullmatch(r"\+[1-9]\d{6,14}", e164):
+        raise ValueError(PHONE_ERROR)
+    return e164
 security = HTTPBearer(auto_error=False)
 
 ACCESS_TOKEN_EXPIRE_SECONDS = 60 * 60  # 1 hour (was 30 days — too long)
@@ -88,15 +114,7 @@ class RegisterRequest(BaseModel):
     @field_validator("phoneNumber")
     @classmethod
     def validate_phone(cls, v):
-        if v is None:
-            return v
-        v = v.strip()
-        if not v:
-            return None
-        import re
-        if not re.fullmatch(r"\+[1-9]\d{6,14}", v):
-            raise ValueError("Phone number must be in E.164 format (e.g. +15551234567)")
-        return v
+        return normalize_phone(v)
 
     @field_validator("password")
     @classmethod
@@ -545,9 +563,10 @@ async def phone_send(request: Request, body: PhoneSendRequest):
     and per-destination rate limits since every send spends real SMS money.
     """
     rate_limit_or_429("auth-phone-send", request_ip(request))
-    phone = body.phoneNumber.strip()
-    if not re.match(r"^\+[1-9]\d{6,14}$", phone):
-        raise HTTPException(status_code=400, detail="Enter a valid phone number with country code (e.g. +15551234567)")
+    try:
+        phone = normalize_phone(body.phoneNumber)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     rate_limit_or_429("auth-phone-send-num", phone, "Too many codes sent to this number — try again later")
     if not telnyx_verify_configured():
         raise HTTPException(status_code=503, detail="SMS verification is temporarily unavailable")
@@ -566,9 +585,12 @@ async def phone_confirm(request: Request, body: PhoneConfirmRequest):
     """Check the code Telnyx texted; on success return a short-lived signed
     phone proof the client attaches to register/verify-phone."""
     rate_limit_or_429("auth-phone-confirm", request_ip(request))
-    phone = body.phoneNumber.strip()
     code = body.code.strip()
-    if not re.match(r"^\+[1-9]\d{6,14}$", phone) or not re.match(r"^\d{4,8}$", code):
+    try:
+        phone = normalize_phone(body.phoneNumber)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Wrong or expired code — request a new one")
+    if not re.match(r"^\d{4,8}$", code):
         raise HTTPException(status_code=400, detail="Wrong or expired code — request a new one")
     try:
         result = await check_sms_verification(phone, code)
@@ -768,14 +790,15 @@ async def update_phone(
     reject_extension_client(credentials)
     """Update the current user's phone number for SMS alerts.
 
-    Only Hunter tier users receive SMS alerts. The phone number should be
-    in E.164 format (e.g. +1234567890).
+    Only Hunter tier users receive SMS alerts. Bare US numbers are
+    normalized to E.164 (+1 prefix) automatically.
     """
-    phone = body.phone_number.strip() if body.phone_number else None
-    if phone and not phone.startswith("+"):
+    try:
+        phone = normalize_phone(body.phone_number)
+    except ValueError as e:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Phone number must be in E.164 format (e.g. +1234567890)",
+            detail=str(e),
         )
 
     if phone != current_user.phone_number:

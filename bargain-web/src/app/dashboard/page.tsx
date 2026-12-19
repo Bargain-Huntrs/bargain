@@ -742,7 +742,7 @@ export default function DashboardPage() {
                   type="tel"
                   value={verifyPhone}
                   onChange={(e) => setVerifyPhone(e.target.value)}
-                  placeholder="+15551234567"
+                  placeholder="(555) 123-4567"
                   className="rounded-lg border border-amber-300 bg-white px-3 py-2 text-base text-zinc-900 placeholder-zinc-400 focus:border-amber-500 focus:outline-none dark:border-amber-800 dark:bg-zinc-900 dark:text-zinc-50"
                 />
                 <PhoneVerify
@@ -751,7 +751,7 @@ export default function DashboardPage() {
                   onVerified={async (idTok) => {
                     const r = await authService.verifyPhone(idTok);
                     if (r.success) {
-                      setUserData({ ...userData, phoneNumber: verifyPhone, phoneVerified: true });
+                      setUserData({ ...userData, phoneNumber: r.user?.phoneNumber || verifyPhone, phoneVerified: true });
                     } else {
                       setError(r.error || "Phone verification failed");
                     }

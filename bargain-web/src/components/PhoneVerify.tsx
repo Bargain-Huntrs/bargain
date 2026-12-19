@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { authService } from "@/lib/authService";
+import { normalizePhone } from "@/lib/phone";
 
 interface Props {
   phone: string;
@@ -16,6 +17,7 @@ export default function PhoneVerify({ phone, onVerified, onError, compact }: Pro
   const [step, setStep] = useState<"idle" | "sending" | "sent" | "verifying" | "done">("idle");
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
+  const e164 = normalizePhone(phone) ?? phone;
 
   const fail = (msg: string) => {
     setError(msg);
@@ -24,13 +26,13 @@ export default function PhoneVerify({ phone, onVerified, onError, compact }: Pro
   };
 
   const sendCode = async () => {
-    if (!/^\+[1-9]\d{6,14}$/.test(phone)) {
-      setError("Enter a valid phone number with country code (e.g. +15551234567)");
+    if (!normalizePhone(phone)) {
+      setError("Enter a valid phone number — US numbers work with or without +1");
       return;
     }
     setError("");
     setStep("sending");
-    const r = await authService.sendPhoneCode(phone);
+    const r = await authService.sendPhoneCode(e164);
     if (r.success) {
       setStep("sent");
     } else {
@@ -41,7 +43,7 @@ export default function PhoneVerify({ phone, onVerified, onError, compact }: Pro
   const verifyCode = async () => {
     setError("");
     setStep("verifying");
-    const r = await authService.confirmPhoneCode(phone, code.trim());
+    const r = await authService.confirmPhoneCode(e164, code.trim());
     if (r.success && r.phoneProof) {
       setStep("done");
       onVerified(r.phoneProof);

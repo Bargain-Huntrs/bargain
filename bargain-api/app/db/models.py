@@ -24,6 +24,12 @@ class AuthSession(Base):
     last_used_at = Column(DateTime)
     user_agent = Column(String(300))
     ip_address = Column(String(64))
+    # Extension session metadata — nullable so pre-extension rows stay valid.
+    # client_type: web|mobile|extension|unknown; generation increments on
+    # every extension refresh rotation so reuse of an old token is detectable.
+    client_type = Column(String(20), default="web")
+    device_label = Column(String(160))
+    generation = Column(Integer, default=0)
 
 
 class PasswordResetToken(Base):
@@ -1047,3 +1053,115 @@ class WebAuthnChallenge(Base):
     challenge = Column(LargeBinary, nullable=False)
     expires_at = Column(DateTime, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
+
+
+# ─── Reseller extension (Lens) ──────────────────────────────────────────────
+
+
+class ExtensionProduct(Base):
+    """Canonical retail-product facts extracted client-side by the extension.
+
+    User-independent and keyed by product_key so comp snapshots can be shared
+    across every hunter looking at the same clearance SKU.
+    """
+    __tablename__ = "extension_products"
+
+    product_key = Column(String(255), primary_key=True)
+    retailer = Column(String(50), nullable=False, index=True)
+    retailer_item_id = Column(String(120), index=True)
+    upc = Column(String(32), index=True)
+    gtin = Column(String(32))
+    mpn = Column(String(120))
+    model = Column(String(120))
+    brand = Column(String(160))
+    title = Column(String(600), nullable=False)
+    normalized_title = Column(String(600))
+    category_hints = Column(JSON)
+    first_seen_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    last_seen_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    extractor_versions = Column(JSON)
+
+
+class CompSnapshot(Base):
+    """User-independent aggregate sold-comp stats for one normalized query.
+
+    Comps are expensive — this cache is the architectural center of the
+    extension backend. Negative rows remember "no comps" so repeated misses
+    do not burn upstream quota.
+    """
+    __tablename__ = "comp_snapshots"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    marketplace = Column(String(30), nullable=False, default="ebay")
+    query_hash = Column(String(64), nullable=False, unique=True, index=True)
+    query_text = Column(String(600), nullable=False)
+    source = Column(String(40), nullable=False, default="compsapi")
+    stats = Column(JSON)           # median/p25/p75/count/velocity/etc.
+    sample_comps = Column(JSON)    # up to 5 normalized rows for display
+    negative = Column(Boolean, default=False, nullable=False)
+    fetched_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    expires_at = Column(DateTime, nullable=False, index=True)
+
+
+class ProductCompLink(Base):
+    """Binds a retail product to the comp snapshot that matched it, with the
+    match method/confidence — user corrections override automatic matches."""
+    __tablename__ = "product_comp_links"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    product_key = Column(String(255), ForeignKey("extension_products.product_key"), nullable=False, index=True)
+    comp_snapshot_id = Column(UUID(as_uuid=True), ForeignKey("comp_snapshots.id"), nullable=False)
+    match_method = Column(String(40), nullable=False)  # upc_exact|mpn_exact|model_strong|title_fuzzy|user_corrected
+    match_confidence = Column(Float, nullable=False)
+    query_used = Column(String(600))
+    features = Column(JSON)
+    corrected_by_user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class ExtensionAnalysis(Base):
+    """One user's analysis of one product — inputs plus the rendered result."""
+    __tablename__ = "extension_analyses"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False, index=True)
+    product_key = Column(String(255), nullable=False, index=True)
+    input = Column(JSON)
+    result = Column(JSON)
+    status = Column(String(20), nullable=False, default="ready")
+    saved = Column(Boolean, default=False, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False, index=True)
+
+
+class ExtensionUsageCounter(Base):
+    """Monthly per-user fresh-lookup / force-correct usage — quotas are
+    enforced server-side because comp lookups cost real money upstream."""
+    __tablename__ = "extension_usage_counters"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False, index=True)
+    period_start = Column(DateTime, nullable=False)
+    fresh_lookups = Column(Integer, nullable=False, default=0)
+    corrections = Column(Integer, nullable=False, default=0)
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "period_start", name="uq_extension_usage_user_period"),
+    )
+
+
+class ExtensionPairingToken(Base):
+    """Short-lived single-use pairing token for the extension connect flow.
+
+    The web page (correct origin, passkeys work) registers a hash of the
+    token; the extension polls /pair/claim with the raw token and receives
+    scoped credentials. Only the hash is ever stored.
+    """
+    __tablename__ = "extension_pairing_tokens"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False, index=True)
+    token_hash = Column(String(64), nullable=False, unique=True, index=True)
+    device_label = Column(String(160))
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    expires_at = Column(DateTime, nullable=False)
+    claimed_at = Column(DateTime)

@@ -149,6 +149,14 @@ class Settings(BaseSettings):
     # Keepa API (Amazon price history)
     KEEPA_API_KEY: str = ""
 
+    # Reseller extension (Lens) — sold-comps vendor + quota policy
+    COMPSAPI_KEY: str = ""
+    COMPSAPI_BASE_URL: str = "https://api.compsapi.com"
+    COMPS_CACHE_TTL_HOURS: int = 24
+    COMPS_NEGATIVE_TTL_HOURS: int = 4
+    EXTENSION_ANALYZE_RATE_PER_MIN: int = 10
+
+
     # eBay API (Browse API for sold listings)
     EBAY_CLIENT_ID: str = ""
     EBAY_CLIENT_SECRET: str = ""

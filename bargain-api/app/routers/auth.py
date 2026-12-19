@@ -272,6 +272,24 @@ def create_auth_session(db: Session, user: User, request: Request | None = None)
     return token
 
 
+def reject_extension_client(credentials) -> None:
+    """Guard for sensitive account endpoints — extension-scoped tokens (minted
+    via the Lens pairing flow) must not delete accounts, change profile
+    identity/phone, or manage sessions. The extension is a high-churn browser
+    surface, so its bearer tokens are deliberately limited-scope."""
+    if credentials is None:
+        return
+    try:
+        payload = jwt.decode(credentials.credentials, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+    except JWTError:
+        return  # get_current_user will reject properly
+    if payload.get("client") == "extension":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Extension-scoped sessions cannot manage account security",
+        )
+
+
 def get_current_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(security),
     db: Session = Depends(get_db),
@@ -664,9 +682,11 @@ class UpdateMeRequest(BaseModel):
 @router.put("/me")
 async def update_me(
     body: UpdateMeRequest,
+    credentials: HTTPAuthorizationCredentials | None = Depends(security),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    reject_extension_client(credentials)
     """Update profile fields (first/last name, public nickname)."""
     if body.firstName is not None:
         current_user.first_name = body.firstName
@@ -741,9 +761,11 @@ class UpdatePhone(BaseModel):
 @router.put("/me/phone")
 async def update_phone(
     body: UpdatePhone,
+    credentials: HTTPAuthorizationCredentials | None = Depends(security),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    reject_extension_client(credentials)
     """Update the current user's phone number for SMS alerts.
 
     Only Hunter tier users receive SMS alerts. The phone number should be
@@ -980,9 +1002,11 @@ async def logout(body: TokenRequest, db: Session = Depends(get_db)):
 
 @router.delete("/me")
 async def delete_me(
+    credentials: HTTPAuthorizationCredentials | None = Depends(security),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    reject_extension_client(credentials)
     """Self-service account deletion (Apple App Store 5.1.1(v) / GDPR erasure).
 
     Anonymizes the user row instead of hard-deleting it — ~20 tables carry

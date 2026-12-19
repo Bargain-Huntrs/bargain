@@ -72,6 +72,13 @@ _RATE_LIMITS: dict[str, tuple[int, int]] = {
     "ai-pool-read": (30, 3600),
     "ai-arbitrage-advice": (20, 3600),
     "ai-describe": (20, 3600),
+    # Reseller extension — pairing is a bearer-credential exchange and must
+    # resist brute force; analyze burns real upstream comp money per user.
+    "extension-pair": (20, 3600),
+    "extension-pair-claim": (30, 3600),
+    "extension-refresh": (60, 3600),
+    "extension-analyze": (10, 60),
+    "extension-correct": (10, 3600),
 }
 
 

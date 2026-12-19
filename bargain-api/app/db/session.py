@@ -260,3 +260,47 @@ def ensure_alert_indexes(db) -> None:
         db.commit()
     except Exception:
         db.rollback()
+
+
+def ensure_extension_schema(db) -> None:
+    """Reseller-extension tables + auth_sessions metadata columns — idempotent
+    lazy DDL, same pattern as ensure_price_drop_schema (production's alembic
+    ledger lags the chain, so the startup hook is the authoritative apply
+    path; alembic revision 047 documents it for migrated environments)."""
+    try:
+        from app.db.models import (
+            ExtensionProduct, CompSnapshot, ProductCompLink,
+            ExtensionAnalysis, ExtensionUsageCounter, ExtensionPairingToken,
+        )
+        # creation order matters — links reference products/snapshots
+        ExtensionProduct.__table__.create(bind=db.get_bind(), checkfirst=True)
+        CompSnapshot.__table__.create(bind=db.get_bind(), checkfirst=True)
+        ProductCompLink.__table__.create(bind=db.get_bind(), checkfirst=True)
+        ExtensionAnalysis.__table__.create(bind=db.get_bind(), checkfirst=True)
+        ExtensionUsageCounter.__table__.create(bind=db.get_bind(), checkfirst=True)
+        ExtensionPairingToken.__table__.create(bind=db.get_bind(), checkfirst=True)
+        db.commit()
+    except Exception:
+        db.rollback()
+
+    try:
+        dialect = db.bind.dialect.name if db.bind is not None else ""
+        from sqlalchemy import text
+        cols = [
+            ("client_type", "VARCHAR(20)"),
+            ("device_label", "VARCHAR(160)"),
+            ("generation", "INTEGER"),
+        ]
+        for name, coltype in cols:
+            if dialect == "postgresql":
+                db.execute(text(
+                    f"ALTER TABLE auth_sessions ADD COLUMN IF NOT EXISTS {name} {coltype}"
+                ))
+            else:
+                try:
+                    db.execute(text(f"ALTER TABLE auth_sessions ADD COLUMN {name} {coltype}"))
+                except Exception:
+                    pass  # sqlite duplicate column
+        db.commit()
+    except Exception:
+        db.rollback()

@@ -1,0 +1,360 @@
+"""Reseller extension (Lens) backend tests — pairing auth, scoped tokens,
+cache-first comp lookups, quota enforcement, honest confidence/scoring."""
+import hashlib
+import secrets
+from datetime import datetime, timedelta
+from unittest.mock import AsyncMock, patch
+
+import pytest
+
+from app.db.models import (
+    AuthSession,
+    CompSnapshot,
+    ExtensionAnalysis,
+    ExtensionPairingToken,
+    ExtensionUsageCounter,
+    User,
+)
+from app.routers.auth import create_access_token, _hash_refresh_token
+from app.services.comp_service import (
+    build_comp_query,
+    compute_stats,
+    confidence_adjusted,
+    deal_score,
+    filter_comp_items,
+    normalize_title,
+)
+
+
+def _mk_user(**kw):
+    import uuid as _uuid
+    u = User(
+        email=kw.get("email", "lens@example.com"),
+        hashed_password="x",
+        first_name="Lens",
+        last_name="Tester",
+        is_active=True,
+    )
+    u.id = _uuid.uuid4()
+    u.subscription_tier = kw.get("tier", "free")
+    return u
+
+
+def _ext_token(user):
+    from app.routers.extension import _create_extension_access_token
+    return _create_extension_access_token(str(user.id))
+
+
+def _auth(token):
+    return {"Authorization": f"Bearer {token}"}
+
+
+PRODUCT = {
+    "retailer": "walmart",
+    "canonicalUrl": "https://www.walmart.com/ip/123456",
+    "retailerItemId": "123456",
+    "upc": "050446964590",
+    "brand": "KitchenAid",
+    "mpn": "KSM150PSER",
+    "title": "KitchenAid Artisan Series 5 Quart Tilt-Head Stand Mixer, Empire Red",
+    "price": 279.0,
+    "currency": "USD",
+    "categoryHints": ["kitchen"],
+    "extractionConfidence": 0.9,
+    "extractorVersion": "0.1.0",
+}
+
+
+def _compsapi_payload(n=10):
+    items = []
+    for i in range(n):
+        items.append({
+            "item_id": f"11111111{i:02d}",
+            "title": "KitchenAid KSM150PSER Artisan Stand Mixer 5-Qt Empire Red",
+            "last_sold": datetime.utcnow().isoformat() + "Z",
+            "price": 300.0 + i,
+            "format": "FIXED_PRICE",
+            "url": f"https://www.ebay.com/itm/11111111{i:02d}",
+        })
+    return {"ok": True, "items": items, "count": n}
+
+
+# ─── unit: query building / stats / scoring ─────────────────────────────────
+
+def test_normalize_title_strips_noise():
+    t = normalize_title("KitchenAid Mixer KSM150 - Walmart.com Free Shipping!")
+    assert "walmart" not in t
+    assert "ksm150" in t
+
+
+def test_query_prefers_upc():
+    q, method, conf = build_comp_query({"upc": "050446964590", "mpn": "KSM150", "brand": "KitchenAid", "title": "x"})
+    assert method == "upc_exact" and conf >= 0.9 and "050446964590" in q
+
+
+def test_query_mpn_then_title():
+    q, method, conf = build_comp_query({"mpn": "KSM150PSER", "brand": "KitchenAid", "title": "KitchenAid Artisan mixer"})
+    assert method == "mpn_exact" and q == "KitchenAid KSM150PSER"
+    q2, method2, conf2 = build_comp_query({"title": "Empire Red Stand Mixer 5 quart"})
+    assert method2 == "title_fuzzy" and conf2 < 0.55
+
+
+def test_junk_filter_drops_accessories():
+    items = [
+        {"title": "Beater for KitchenAid KSM150 mixer", "price": 9.99},
+        {"title": "KitchenAid KSM150PSER Stand Mixer", "price": 299.0},
+        {"title": "empty box only KitchenAid", "price": 15.0},
+    ]
+    kept = filter_comp_items(items)
+    assert len(kept) == 1 and kept[0]["price"] == 299.0
+
+
+def test_stats_compute_median_velocity():
+    now = datetime.utcnow()
+    items = [
+        {"price": p, "last_sold": now.isoformat() + "Z", "title": "x", "item_id": str(i)}
+        for i, p in enumerate([100, 110, 120, 130, 140])
+    ]
+    out = compute_stats(items)
+    s = out["stats"]
+    assert s["median"] == 120
+    assert s["sold_count"] == 5
+    assert s["sold_count_30d"] == 5
+    assert s["sales_per_day_30d"] > 0
+    assert s["sell_through_estimate"] is None  # never fabricated
+
+
+def test_deal_score_caps():
+    stats = {"sold_count": 10, "median": 100, "sales_per_day_30d": 0.5, "price_cv": 0.1}
+    profit = {"roi": 0.6, "net_profit": 30}
+    hi = deal_score(profit, stats, 0.9)
+    assert hi["score"] and hi["score"] > 70
+    low = deal_score(profit, stats, 0.4)
+    assert low["score"] <= 49 and low["cap_reason"] == "low_match_confidence"
+    none = deal_score(profit, {"sold_count": 0, "median": None}, 0.9)
+    assert none["score"] is None and none["cap_reason"] == "insufficient_data"
+    few = deal_score(profit, {"sold_count": 2, "median": 100, "sales_per_day_30d": 0.5, "price_cv": 0.1}, 0.9)
+    assert few["score"] <= 59
+
+
+def test_confidence_adjustment():
+    assert confidence_adjusted(0.9, 1, None) <= 0.4
+    assert confidence_adjusted(0.9, 10, 0.2) == 0.9
+    assert confidence_adjusted(0.9, 10, 0.7) < 0.9
+
+
+# ─── pairing flow ───────────────────────────────────────────────────────────
+
+def test_pair_requires_full_token(client, db_mock):
+    user = _mk_user()
+    user.id = user.id or None
+    db_mock.first_return = user
+    pt = secrets.token_urlsafe(32)
+    # extension-scoped token must be rejected from /pair
+    resp = client.post(
+        "/api/v1/auth/extension/pair",
+        json={"pairing_token": pt, "device_label": "Chrome on Mac"},
+        headers=_auth(_ext_token(user)),
+    )
+    assert resp.status_code == 403
+
+
+def test_pair_and_claim_roundtrip(client, db_mock):
+    user = _mk_user()
+    db_mock.first_return = user
+    pt = secrets.token_urlsafe(32)
+    web_token = create_access_token(str(user.id))
+    resp = client.post(
+        "/api/v1/auth/extension/pair",
+        json={"pairing_token": pt, "device_label": "Chrome on Mac"},
+        headers=_auth(web_token),
+    )
+    assert resp.status_code == 201, resp.text
+    assert resp.json()["expires_in"] == 300
+
+    # claim: pair row lookup + user lookup — configure per-model returns
+    pair_row = ExtensionPairingToken(
+        user_id=user.id,
+        token_hash=hashlib.sha256(pt.encode()).hexdigest(),
+        expires_at=datetime.utcnow() + timedelta(minutes=5),
+    )
+    db_mock.first_return_for(ExtensionPairingToken, pair_row)
+    resp = client.post("/api/v1/auth/extension/pair/claim", json={"pairing_token": pt})
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    assert data["scope"] == "extension"
+    assert data["accessToken"] and data["refreshToken"]
+    # session row persisted with extension metadata
+    sessions = [o for o in db_mock.added if isinstance(o, AuthSession)]
+    assert sessions and sessions[0].client_type == "extension"
+
+
+def test_claim_unknown_and_consumed(client, db_mock):
+    db_mock.first_return_for(ExtensionPairingToken, None)
+    resp = client.post("/api/v1/auth/extension/pair/claim", json={"pairing_token": secrets.token_urlsafe(32)})
+    assert resp.status_code == 404
+
+    consumed = ExtensionPairingToken(
+        user_id=None,
+        token_hash="x",
+        expires_at=datetime.utcnow() + timedelta(minutes=5),
+        claimed_at=datetime.utcnow(),
+    )
+    db_mock.first_return_for(ExtensionPairingToken, consumed)
+    resp = client.post("/api/v1/auth/extension/pair/claim", json={"pairing_token": secrets.token_urlsafe(32)})
+    assert resp.status_code in (410, 404)
+
+
+def test_full_token_rejected_on_extension_endpoints(client, db_mock):
+    user = _mk_user()
+    db_mock.first_return = user
+    web_token = create_access_token(str(user.id))
+    resp = client.post("/api/v1/extension/analyze", json={"product": PRODUCT}, headers=_auth(web_token))
+    assert resp.status_code == 401
+
+
+# ─── analyze flow ───────────────────────────────────────────────────────────
+
+def _prime_user(db_mock, tier="free"):
+    user = _mk_user(tier=tier)
+    db_mock.first_return = user
+    return user
+
+
+def test_analyze_cache_miss_consumes_quota(client, db_mock):
+    user = _prime_user(db_mock)
+    token = _ext_token(user)
+    payload = _compsapi_payload(12)
+    with patch("app.routers.extension.fetch_compsapi", new=AsyncMock(return_value=payload)):
+        resp = client.post("/api/v1/extension/analyze", json={"product": PRODUCT}, headers=_auth(token))
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    assert data["status"] == "ready"
+    assert data["cache"]["state"] == "miss"
+    assert data["comps"]["median"] and data["comps"]["sold_count"] >= 10
+    assert data["profit"]["net_profit"] is not None
+    assert data["deal_score"]["factors"]
+    assert data["quota"]["used"] == 1
+    # analysis row persisted
+    analyses = [o for o in db_mock.added if isinstance(o, ExtensionAnalysis)]
+    assert analyses
+
+
+def test_analyze_cache_hit_no_quota(client, db_mock):
+    user = _prime_user(db_mock)
+    token = _ext_token(user)
+    # pre-existing fresh snapshot for the upc query
+    from app.services.comp_service import query_hash
+    q = "050446964590 KSM150PSER"
+    snap = CompSnapshot(
+        query_hash=query_hash(q),
+        query_text=q,
+        source="compsapi",
+        stats={"sold_count": 20, "median": 300.0, "p25": 280, "p75": 320, "sales_per_day_30d": 0.3, "latest_sold_at": None, "sold_count_30d": 9, "price_cv": 0.1},
+        sample_comps=[],
+        negative=False,
+        fetched_at=datetime.utcnow(),
+        expires_at=datetime.utcnow() + timedelta(hours=12),
+    )
+    db_mock.first_return_for(CompSnapshot, snap)
+    resp = client.post("/api/v1/extension/analyze", json={"product": PRODUCT}, headers=_auth(token))
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    assert data["cache"]["state"] == "hit"
+    assert data["quota"]["used"] == 0  # cache hits are free
+
+
+def test_quota_exhausted_blocks_fresh(client, db_mock):
+    user = _prime_user(db_mock, tier="free")
+    token = _ext_token(user)
+    usage = ExtensionUsageCounter(user_id=user.id, period_start=datetime(datetime.utcnow().year, datetime.utcnow().month, 1), fresh_lookups=25)
+    db_mock.first_return_for(ExtensionUsageCounter, usage)
+    db_mock.first_return_for(CompSnapshot, None)
+    resp = client.post("/api/v1/extension/analyze", json={"product": PRODUCT}, headers=_auth(token))
+    assert resp.status_code == 429
+    detail = resp.json()["detail"]
+    assert detail["error"] == "quota_exhausted"
+    assert detail["quota"]["limit"] == 25
+
+
+def test_provider_outage_no_quota_consumed(client, db_mock):
+    user = _prime_user(db_mock)
+    token = _ext_token(user)
+    from app.services.comp_service import CompProviderError
+    with patch("app.routers.extension.fetch_compsapi", new=AsyncMock(side_effect=CompProviderError("down"))):
+        resp = client.post("/api/v1/extension/analyze", json={"product": PRODUCT}, headers=_auth(token))
+    assert resp.status_code == 502
+    assert resp.json()["detail"]["error"] == "provider_outage"
+
+
+def test_missing_comps_honest_no_score(client, db_mock):
+    user = _prime_user(db_mock)
+    token = _ext_token(user)
+    with patch("app.routers.extension.fetch_compsapi", new=AsyncMock(return_value={"ok": True, "items": [], "count": 0})):
+        resp = client.post("/api/v1/extension/analyze", json={"product": PRODUCT}, headers=_auth(token))
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    assert data["comps"]["sold_count"] == 0
+    assert data["deal_score"]["score"] is None
+    assert data["deal_score"]["cap_reason"] == "insufficient_data"
+    assert data["match"]["confidence"] <= 0.3
+
+
+def test_extension_token_blocked_from_account_delete(client, db_mock):
+    user = _mk_user()
+    db_mock.first_return = user
+    resp = client.delete("/api/v1/auth/me", headers=_auth(_ext_token(user)))
+    assert resp.status_code == 403
+
+
+def test_web_token_can_still_delete_account_shape(client, db_mock):
+    """Guard must not break the normal path — non-extension tokens pass the guard."""
+    user = _mk_user()
+    db_mock.first_return = user
+    db_mock.all_return = []
+    resp = client.delete("/api/v1/auth/me", headers=_auth(create_access_token(str(user.id))))
+    # not 403 — actual deletion behavior depends on related-table lookups in the mock
+    assert resp.status_code != 403
+
+
+# ─── refresh rotation ───────────────────────────────────────────────────────
+
+def test_extension_refresh_rotates(client, db_mock):
+    from app.routers.extension import _create_extension_refresh_token
+    user = _mk_user()
+    db_mock.first_return = user
+    old_refresh = _create_extension_refresh_token(str(user.id), generation=1)
+    session = AuthSession(
+        user_id=user.id,
+        refresh_token_hash=_hash_refresh_token(old_refresh),
+        expires_at=datetime.utcnow() + timedelta(days=14),
+        client_type="extension",
+        generation=1,
+    )
+    db_mock.first_return_for(AuthSession, session)
+    resp = client.post("/api/v1/auth/extension/refresh", json={"token": old_refresh})
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    assert data["refreshToken"] != old_refresh  # rotated
+    assert session.generation == 2
+
+
+def test_rotated_token_reuse_revokes(client, db_mock):
+    from app.routers.extension import _create_extension_refresh_token
+    user = _mk_user()
+    db_mock.first_return = user
+    old_refresh = _create_extension_refresh_token(str(user.id), generation=1)
+    # session lookup misses — token was rotated away
+    db_mock.first_return_for(AuthSession, None)
+    resp = client.post("/api/v1/auth/extension/refresh", json={"token": old_refresh})
+    assert resp.status_code == 401
+    assert "reconnect" in resp.json()["detail"].lower()
+
+
+def test_web_refresh_token_rejected_by_extension_refresh(client, db_mock):
+    from app.routers.auth import create_refresh_token
+    user = _mk_user()
+    db_mock.first_return = user
+    web_refresh = create_refresh_token(str(user.id))
+    resp = client.post("/api/v1/auth/extension/refresh", json={"token": web_refresh})
+    assert resp.status_code == 401

@@ -239,10 +239,8 @@ async function checkPage() {
   const isNewProduct = key !== lastAnalyzedKey || !currentProduct || product.canonicalUrl !== currentProduct.canonicalUrl;
   currentProduct = product;
   if (!isNewProduct) return;
-  if (!panel) {
-    // debounce initial extraction — SPA pages settle asynchronously
-    setTimeout(() => void analyzeAndRender(), 350);
-  }
+  // debounce extraction — SPA pages settle asynchronously
+  setTimeout(() => void analyzeAndRender(), 350);
 }
 
 // history hook for SPA navigations

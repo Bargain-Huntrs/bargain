@@ -135,6 +135,11 @@ function pageState(): unknown {
   return undefined;
 }
 
+const ERROR_TITLE = /couldn.?t find|page not found|\b404\b|error occurred|access denied|robot|unusual activity|are you a human|something went wrong/i;
+function isErrorTitle(t: string): boolean {
+  return ERROR_TITLE.test(t);
+}
+
 function canonical(): string {
   const link = document.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href;
   return (link || location.href).split("#")[0];
@@ -200,7 +205,13 @@ function walmart(): ExtractedProduct | null {
   p.listPrice = parsePrice(text(document.querySelector('[data-testid="price-wrap"] del, [data-testid="price-wrap"] [data-automation-id="strike-price"]')))
     ?? parsePrice(text(document.querySelector("del, .strike")));
 
-  if (!p.title || p.price == null) return p.title ? finish(p, 0.5) : null;
+  if (!p.title) return null;
+  if (isErrorTitle(p.title)) return null;
+  // fail closed: with no price we need structured evidence this is a real
+  // product (JSON-LD product node or an identifier) — otherwise walmart
+  // soft-404s and interstitials would fire garbage queries.
+  if (p.price == null && !ld && !p.upc && !p.gtin && !p.mpn && !p.model) return null;
+  if (p.price == null) return finish(p, 0.5);
   return finish(p, 0.9);
 }
 
@@ -246,13 +257,18 @@ function target(): ExtractedProduct | null {
   p.listPrice = parsePrice(text(document.querySelector('[data-test="product-price"] del, [data-test="product-comparison-price"]')));
 
   if (!p.title) return null;
+  if (isErrorTitle(p.title)) return null;
+  if (p.price == null && !ld && !p.upc && !p.gtin && !p.mpn) return null;
   return finish(p, p.price != null ? 0.85 : 0.55);
 }
 
 // ── Best Buy ───────────────────────────────────────────────
 // PDP: bestbuy.com/site/<slug>/<skuId>.p
 function bestBuy(): ExtractedProduct | null {
-  const m = location.pathname.match(/\/site\/[^/]+\/(\d+)\.p/) || location.search.match(/skuId=(\d+)/);
+  // legacy: /site/<slug>/<skuId>.p — current: /product/<slug>/<itemId>
+  const legacy = location.pathname.match(/\/site\/[^/]+\/(\d+)\.p/) || location.search.match(/skuId=(\d+)/);
+  const current = location.pathname.match(/\/product\/[^/]+\/([A-Z0-9]+)/i);
+  const m = legacy || current;
   if (!m) return null;
   const p = baseProduct("best_buy");
   p.retailerItemId = m[1];
@@ -288,6 +304,8 @@ function bestBuy(): ExtractedProduct | null {
   p.listPrice = parsePrice(text(document.querySelector(".priceView-price-strike, del")));
 
   if (!p.title) return null;
+  if (isErrorTitle(p.title)) return null;
+  if (p.price == null && !ld && !p.upc && !p.gtin && !p.mpn && !p.model) return null;
   return finish(p, p.price != null ? 0.85 : 0.55);
 }
 
@@ -317,15 +335,37 @@ export function retailerForHost(host: string): Retailer | null {
   return null;
 }
 
+// error pages / bot walls / interstitials — analyzing these is worse than
+// analyzing nothing (verified: walmart 404s and press-and-hold walls both
+// carry an <h1> that naive extraction would treat as a product title).
+const HOSTILE_TITLE_RE = /robot or human|quick verification|press\s*&\s*hold|are you a robot|captcha|access denied|couldn'?t find|page not found|something went wrong|service unavailable|pardon the interruption|verify your identity/i;
+
+function pageLooksHostile(): boolean {
+  try {
+    const h1 = document.querySelector("h1")?.textContent || "";
+    const title = document.title || "";
+    return HOSTILE_TITLE_RE.test(h1) || HOSTILE_TITLE_RE.test(title);
+  } catch {
+    return false;
+  }
+}
+
 /** Extract from the current page. Never throws — returns null when the page
  * is not a supported PDP or too little data is present (fail closed). */
 export function extractProduct(): ExtractedProduct | null {
   try {
     const retailer = retailerForHost(location.host);
     if (!retailer) return null;
+    if (pageLooksHostile()) return null;
     const product = ADAPTERS[retailer]();
     if (!product) return null;
     if (!product.title || product.title.length < 4) return null;
+    if (HOSTILE_TITLE_RE.test(product.title)) return null;
+    // minimum product signal: without a price OR a strong identifier OR a
+    // brand, there is nothing honest to analyze — fail closed rather than
+    // shipping junk queries upstream.
+    const hasIdentity = !!(product.upc || product.gtin || product.mpn || product.model || product.brand);
+    if (product.price == null && !hasIdentity) return null;
     return product;
   } catch {
     return null;

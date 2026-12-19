@@ -74,22 +74,25 @@ def build_comp_query(product: dict) -> tuple[str, str, float]:
     upc = (product.get("upc") or product.get("gtin") or "").strip()
     norm = product.get("normalized_title") or normalize_title(product.get("title") or "")
 
+    ident = mpn or model
+
+    # Reality check (validated live 2026-12-29): CompsAPI searches eBay titles,
+    # and sellers almost never put barcodes in titles — UPC-first queries come
+    # back empty even for hot products. Brand+MPN/model is the strongest
+    # *productive* query; UPC is kept as a fallback path, not the primary.
+    if brand and ident:
+        return (f"{brand} {ident}", "mpn_exact", 0.82)
+
+    if ident:
+        return (ident, "model_strong", 0.72)
+
     if upc and len(upc) >= 8:
-        # UPC as a keyword search hits exact listings on eBay when sellers
-        # list by barcode; include brand+model tokens to disambiguate.
         parts = [upc]
         if model:
             parts.append(model)
         elif mpn:
             parts.append(mpn)
         return (" ".join(parts), "upc_exact", 0.90)
-
-    ident = mpn or model
-    if brand and ident:
-        return (f"{brand} {ident}", "mpn_exact", 0.82)
-
-    if ident:
-        return (ident, "model_strong", 0.72)
 
     if brand:
         core = _strongest_tokens(norm, max_tokens=5)
@@ -111,6 +114,41 @@ ACCESSORY_NOUN_RE = re.compile(
     r"remote control|manual|lid only|cap only)\b",
     re.IGNORECASE,
 )
+
+
+def fallback_queries(product: dict, primary_query: str) -> list[str]:
+    """Ordered alternate queries when the primary comes back negative.
+
+    UPC ↔ MPN/title cross-fallbacks: barcode queries are exact but usually
+    empty on eBay; title queries always hit *something* but weaker. Each
+    fallback costs upstream money, so callers use at most one.
+    """
+    brand = (product.get("brand") or "").strip()
+    mpn = (product.get("mpn") or "").strip()
+    model = (product.get("model") or "").strip()
+    upc = (product.get("upc") or product.get("gtin") or "").strip()
+    norm = product.get("normalized_title") or normalize_title(product.get("title") or "")
+    ident = mpn or model
+
+    out: list[str] = []
+    if upc and len(upc) >= 8 and upc not in primary_query:
+        out.append(upc)
+    if brand and ident and f"{brand} {ident}" != primary_query:
+        out.append(f"{brand} {ident}")
+    elif ident and ident != primary_query and ident not in primary_query:
+        out.append(ident)
+    core = _strongest_tokens(norm, max_tokens=6)
+    if core and core != primary_query:
+        out.append((f"{brand} {core}".strip() if brand else core))
+    # dedupe preserving order, drop the primary itself
+    seen = {primary_query.strip().lower()}
+    uniq = []
+    for q in out:
+        k = q.strip().lower()
+        if k and k not in seen:
+            seen.add(k)
+            uniq.append(q)
+    return uniq
 
 
 def filter_comp_items(items: list[dict], query: str = "") -> list[dict]:
@@ -142,6 +180,14 @@ def filter_comp_items(items: list[dict], query: str = "") -> list[dict]:
         if re.match(r"^\w+ for ", title, re.IGNORECASE) and ACCESSORY_NOUN_RE.search(title):
             continue
         out.append(it)
+
+    # currency purity: mixed-marketplace rows (EU/UK converted to odd USD
+    # amounts) inflate variance. CompsAPI flags us_sale per row — when enough
+    # US rows exist, drop the rest; sparse long-tail keeps everything rather
+    # than starving the stats.
+    us_rows = [it for it in out if it.get("us_sale") is True]
+    if len(us_rows) >= 3:
+        return us_rows
     return out
 
 

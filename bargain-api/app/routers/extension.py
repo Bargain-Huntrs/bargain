@@ -53,6 +53,7 @@ from app.services.comp_service import (
     confidence_adjusted,
     CONFIDENCE_REASONS,
     deal_score,
+    fallback_queries,
     fetch_compsapi,
     filter_comp_items,
     normalize_title,
@@ -567,6 +568,26 @@ async def _analyze_core(
                 snapshot = await _fetch_and_store_snapshot(db, query)
                 usage.fresh_lookups = (usage.fresh_lookups or 0) + 1
                 cache_state = "miss"
+                # negative-result fallback: barcode-first queries are usually
+                # empty on eBay even for hot products — retry once with the
+                # next-best identity (counts as the same user-facing lookup;
+                # upstream cost of one extra call is ~$0.001 and correctness
+                # is the product).
+                if snapshot.negative and not custom:
+                    fallbacks = fallback_queries({
+                        "brand": product.brand, "mpn": product.mpn, "model": product.model,
+                        "upc": product.upc or product.gtin, "title": product.title,
+                        "normalized_title": norm_title,
+                    }, query)
+                    if fallbacks:
+                        alt = await _fetch_and_store_snapshot(db, fallbacks[0])
+                        if not alt.negative:
+                            snapshot = alt
+                            query = fallbacks[0]
+                            # method honesty: falling back means the primary
+                            # identity failed — cap confidence accordingly
+                            base_conf = min(base_conf, 0.72)
+                            method = method if method in ("mpn_exact", "model_strong") else "title_fuzzy"
             except CompProviderError as e:
                 logger.warning("comps provider failure: %s", e)
                 if snapshot is not None:

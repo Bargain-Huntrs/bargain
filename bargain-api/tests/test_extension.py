@@ -87,9 +87,21 @@ def test_normalize_title_strips_noise():
     assert "ksm150" in t
 
 
-def test_query_prefers_upc():
+def test_query_prefers_mpn_over_upc():
+    # validated live: eBay sellers don't put barcodes in titles, so UPC-first
+    # queries come back empty — brand+mpn is the productive exact query
     q, method, conf = build_comp_query({"upc": "050446964590", "mpn": "KSM150", "brand": "KitchenAid", "title": "x"})
-    assert method == "upc_exact" and conf >= 0.9 and "050446964590" in q
+    assert method == "mpn_exact" and q == "KitchenAid KSM150"
+    # upc still wins when no mpn/model/brand identity exists
+    q2, method2, conf2 = build_comp_query({"upc": "050446964590", "title": "x y z"})
+    assert method2 == "upc_exact" and conf2 >= 0.9 and "050446964590" in q2
+
+
+def test_fallback_queries_chain():
+    from app.services.comp_service import fallback_queries
+    f = fallback_queries({"upc": "050446964590", "mpn": "KSM150", "brand": "KitchenAid", "title": "KitchenAid Artisan mixer"}, "KitchenAid KSM150")
+    assert f[0] == "050446964590"  # upc cross-fallback first
+    assert "KitchenAid KSM150" not in f  # primary never repeated
 
 
 def test_query_mpn_then_title():

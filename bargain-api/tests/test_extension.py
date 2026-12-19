@@ -22,7 +22,9 @@ from app.services.comp_service import (
     confidence_adjusted,
     deal_score,
     filter_comp_items,
+    normalize_condition,
     normalize_title,
+    select_condition_items,
 )
 
 
@@ -153,6 +155,72 @@ def test_confidence_adjustment():
     assert confidence_adjusted(0.9, 1, None) <= 0.4
     assert confidence_adjusted(0.9, 10, 0.2) == 0.9
     assert confidence_adjusted(0.9, 10, 0.7) < 0.9
+
+
+# ─── unit: condition-aware comp matching ────────────────────────────────────
+
+def test_condition_normalization():
+    assert normalize_condition("Geek Squad Certified Refurbished") == "refurbished"
+    assert normalize_condition("Open Box") == "open_box"
+    assert normalize_condition("pre-owned") == "used"
+    assert normalize_condition("Brand New") == "new"
+    assert normalize_condition(None) == "unknown"
+
+
+def test_condition_filtering_prefers_matching_rows():
+    rows = [
+        {"title": "Apple AirPods Pro Refurbished", "price": 90.0, "condition": "Seller refurbished"},
+        {"title": "Apple AirPods Pro Refurbished", "price": 95.0, "condition": "Seller refurbished"},
+        {"title": "Apple AirPods Pro Refurbished", "price": 99.0, "condition": "Certified refurbished"},
+        {"title": "Apple AirPods Pro New Sealed", "price": 180.0, "condition": "New"},
+        {"title": "Apple AirPods Pro New Sealed", "price": 185.0, "condition": "New"},
+    ]
+    selected, meta = select_condition_items(rows, "refurbished")
+    assert len(selected) == 3
+    assert all((r.get("condition_bucket") == "refurbished") for r in selected)
+    assert meta["comp_condition_state"] == "matched"
+    assert meta["condition_match_count"] == 3
+
+    unknown_selected, unknown_meta = select_condition_items(rows, None)
+    assert len(unknown_selected) == len(rows)
+    assert unknown_meta["comp_condition_state"] == "mixed"
+    assert "mixed-condition" in unknown_meta["comp_condition_label"]
+
+
+def test_analyze_refurb_condition_filters_comps_and_labels(client, db_mock):
+    user = _prime_user(db_mock)
+    token = _ext_token(user)
+    product = dict(PRODUCT)
+    product.update({
+        "retailer": "best_buy",
+        "canonicalUrl": "https://www.bestbuy.com/product/apple-airpods-pro/ABCD123",
+        "retailerItemId": "ABCD123",
+        "brand": "Apple",
+        "mpn": "MWP22AM/A",
+        "upc": None,
+        "title": "Geek Squad Certified Refurbished Apple AirPods Pro",
+        "price": 119.0,
+        "condition": "refurbished",
+    })
+    items = []
+    for i, price in enumerate([90, 95, 99]):
+        items.append({"item_id": f"r{i}", "title": "Apple AirPods Pro Refurbished", "price": price, "condition": "Seller refurbished", "last_sold": datetime.utcnow().isoformat() + "Z", "url": f"https://www.ebay.com/itm/r{i}"})
+    for i, price in enumerate([180, 185, 190]):
+        items.append({"item_id": f"n{i}", "title": "Apple AirPods Pro New Sealed", "price": price, "condition": "New", "last_sold": datetime.utcnow().isoformat() + "Z", "url": f"https://www.ebay.com/itm/n{i}"})
+    mock = AsyncMock(return_value={"ok": True, "items": items, "count": len(items)})
+    with patch("app.routers.extension.fetch_compsapi", new=mock):
+        resp = client.post("/api/v1/extension/analyze", json={"product": product}, headers=_auth(token))
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    assert "refurbished" in data["match"]["query_used"].lower()
+    assert data["comps"]["product_condition"] == "refurbished"
+    assert data["comps"]["comp_condition_state"] == "matched"
+    assert data["comps"]["comp_condition_label"] == "Refurbished comps"
+    assert data["comps"]["median"] == 95.0  # not contaminated by the $180+ new rows
+    assert all("Refurbished" in s["title"] for s in data["comps"]["samples"])
+    # upstream recall query carried the condition term too
+    upstream_q = mock.await_args.args[0]
+    assert "refurbished" in upstream_q.lower()
 
 
 # ─── pairing flow ───────────────────────────────────────────────────────────

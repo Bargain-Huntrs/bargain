@@ -174,6 +174,15 @@ async function pollPairing() {
   }
 }
 
+// First-run onboarding — install is the one moment we may proactively open a
+// first-party extension page. It explains the product and carries the same
+// pairing-token JWT handoff as the popup connect flow.
+chrome.runtime.onInstalled.addListener((details) => {
+  if (details.reason === "install") {
+    void chrome.tabs.create({ url: chrome.runtime.getURL("onboarding/onboarding.html") });
+  }
+});
+
 // resume an interrupted pairing poll when the worker spins up
 void (async () => {
   const pairing = await loadPairing();

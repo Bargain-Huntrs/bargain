@@ -24,6 +24,7 @@ const entries = {
     "src/background/sw.ts",
     "src/content/index.ts",
     "src/popup/popup.ts",
+    "src/onboarding/onboarding.ts",
   ],
   ...shared,
 };

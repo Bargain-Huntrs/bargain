@@ -5,6 +5,7 @@
  * textContent — never innerHTML. The page is hostile input.
  */
 import type { AnalysisResult, ExtractedProduct } from "../shared/types";
+import { epnRoverUrl } from "../shared/epn";
 
 const HOST_ID = "bargain-lens-host";
 
@@ -265,6 +266,8 @@ export interface PanelCallbacks {
   onConnect: () => void;
   onRecompute: (buyPrice?: number, sellPrice?: number, shipping?: number, taxRate?: number) => void;
   onForceRefresh: () => void;
+  onResetQuery: () => void;
+  forceRefreshCooldownSeconds: () => number;
 }
 
 export class LensPanel {
@@ -346,13 +349,23 @@ export class LensPanel {
     this.actions.textContent = "";
   }
 
-  renderLoading(product: ExtractedProduct) {
+  renderLoading(product: ExtractedProduct, fresh = false) {
     this.clear();
     this.body.appendChild(el("div", "prod-title", product.title));
+    if (fresh) this.body.appendChild(el("div", "info-strip", "Force refresh — bypassing the cached snapshot and pulling fresh sold comps. This uses one fresh-lookup credit."));
     const box = el("div", "loading-box");
     box.appendChild(el("div", "spinner"));
-    box.appendChild(el("div", "loading-txt", "Pulling eBay sold comps…"));
+    box.appendChild(el("div", "loading-txt", fresh ? "Fetching fresh eBay sold comps…" : "Pulling eBay sold comps…"));
     this.body.appendChild(box);
+  }
+
+  /** Transient in-panel feedback that never uses alert()/page DOM. */
+  notify(message: string) {
+    const old = this.body.querySelector(".lens-notice");
+    if (old) old.remove();
+    const note = el("div", "info-strip lens-notice", message);
+    this.body.prepend(note);
+    setTimeout(() => { if (note.isConnected) note.remove(); }, 3800);
   }
 
   renderSignedOut() {
@@ -529,6 +542,13 @@ export class LensPanel {
     ch.appendChild(el("span", "freshness", ageLabel(cache.age_seconds) + (cache.state === "hit" ? " · cached" : cache.state === "stale" ? " · stale" : "")));
     compSec.appendChild(ch);
 
+    if (comps?.comp_condition_label) {
+      const condLine = el("div", "conf-note", `${comps.product_condition_label ? `Item condition: ${comps.product_condition_label} · ` : ""}${comps.comp_condition_label}`);
+      condLine.style.marginBottom = "6px";
+      if (comps.comp_condition_state === "mixed") condLine.style.color = "#f5cf8e";
+      compSec.appendChild(condLine);
+    }
+
     if (comps && comps.sold_count > 0) {
       const rows: Array<[string, string]> = [
         ["Median sold", money(comps.median)],
@@ -551,7 +571,7 @@ export class LensPanel {
         for (const s of comps.samples) {
           const row = el("div", "sample");
           const a = document.createElement("a");
-          a.href = s.url || "#";
+          a.href = epnRoverUrl(s.url);
           a.target = "_blank";
           a.rel = "noopener noreferrer";
           a.textContent = s.title;
@@ -594,6 +614,14 @@ export class LensPanel {
     input.addEventListener("keydown", (e) => { if (e.key === "Enter") submit(); });
     editRow.appendChild(input);
     editRow.appendChild(go);
+    if (match.method === "user_corrected") {
+      const reset = document.createElement("button");
+      reset.className = "edit-go";
+      reset.textContent = "Reset";
+      reset.title = "Forget your correction for this product";
+      reset.addEventListener("click", () => this.cb.onResetQuery());
+      editRow.appendChild(reset);
+    }
     confSec.appendChild(editRow);
     this.body.appendChild(confSec);
 
@@ -666,7 +694,15 @@ export class LensPanel {
     this.actions.appendChild(mkBtn("+ BOLO", "", () => this.cb.onBolo()));
     this.actions.appendChild(mkBtn("I bought this", "", () => this.cb.onBought()));
     this.actions.appendChild(mkBtn("Copy listing title", "", () => this.cb.onCopyTitle()));
-    this.actions.appendChild(mkBtn("Force refresh", "", () => this.cb.onForceRefresh()));
+    const cooldown = this.cb.forceRefreshCooldownSeconds();
+    const refreshBtn = mkBtn(cooldown > 0 ? `Refresh in ${cooldown}s` : "Force refresh", "", () => this.cb.onForceRefresh());
+    if (cooldown > 0) {
+      refreshBtn.disabled = true;
+      refreshBtn.title = "One force refresh per product per minute protects comp-provider quota";
+    } else {
+      refreshBtn.title = "Bypass cache and fetch fresh sold comps (uses quota; 60s cooldown)";
+    }
+    this.actions.appendChild(refreshBtn);
     this.actions.appendChild(mkBtn("Full analysis ↗", "", () => this.cb.onOpenFull()));
   }
 }

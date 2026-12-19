@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>BargainHuntrs Lens — Welcome</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background:
+      radial-gradient(circle at 18% 8%, rgba(245,176,65,.16), transparent 28%),
+      radial-gradient(circle at 84% 72%, rgba(47,91,255,.14), transparent 32%),
+      linear-gradient(155deg, #090d17 0%, #101828 58%, #0b1020 100%);
+    color: #e6ebf5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 42px 22px;
+  }
+  main { width: min(880px, 100%); }
+  .hero {
+    border: 1px solid #263554;
+    border-radius: 24px;
+    background: linear-gradient(160deg, rgba(19,28,49,.94), rgba(13,18,32,.96));
+    box-shadow: 0 24px 80px rgba(0,0,0,.52), inset 0 1px 0 rgba(255,255,255,.04);
+    overflow: hidden;
+  }
+  .hero-inner { padding: 42px clamp(26px, 6vw, 58px); }
+  .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 30px; }
+  .dot {
+    width: 38px; height: 38px; border-radius: 11px;
+    background: radial-gradient(circle at 35% 35%, #f5b041, #a86508);
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 900; color: #101828; font-size: 20px;
+    box-shadow: 0 0 34px rgba(245,176,65,.24);
+  }
+  .brand-name { color: #f5b041; font-weight: 800; letter-spacing: .02em; }
+  .brand-tag { color: #71809d; font-size: 12px; margin-top: 2px; }
+  h1 { font-size: clamp(31px, 5vw, 52px); line-height: 1.02; letter-spacing: -.035em; max-width: 720px; }
+  h1 span { color: #f5b041; }
+  .sub { color: #aebad4; font-size: 16px; line-height: 1.65; max-width: 680px; margin-top: 18px; }
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 30px 0; }
+  .step {
+    background: rgba(14,21,36,.78); border: 1px solid #23304e; border-radius: 15px; padding: 16px;
+  }
+  .step b { display: block; color: #e6ebf5; font-size: 13px; margin-bottom: 7px; }
+  .step p { color: #8b97b1; font-size: 12px; line-height: 1.5; }
+  .num {
+    width: 25px; height: 25px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+    background: rgba(245,176,65,.13); color: #f5b041; border: 1px solid rgba(245,176,65,.35);
+    font-size: 11px; font-weight: 800; margin-bottom: 10px;
+  }
+  .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 11px; margin-top: 26px; }
+  .btn {
+    appearance: none; border: none; border-radius: 11px; cursor: pointer;
+    padding: 13px 19px; font-weight: 800; font-size: 14px;
+    background: linear-gradient(135deg, #b97a12, #f5b041); color: #111827;
+    box-shadow: 0 8px 30px rgba(245,176,65,.20);
+  }
+  .btn:hover { filter: brightness(1.08); }
+  .btn.secondary {
+    background: #16203a; color: #dce4f4; border: 1px solid #304467; box-shadow: none;
+  }
+  .status { color: #f5cf8e; font-size: 13px; min-height: 20px; margin-top: 15px; line-height: 1.5; }
+  .fine { color: #5b6a88; font-size: 11px; line-height: 1.55; margin-top: 22px; max-width: 680px; }
+  .connected { color: #2ecc71; font-weight: 700; }
+  @media (max-width: 720px) { .steps { grid-template-columns: 1fr; } .hero-inner { padding: 30px 22px; } }
+</style>
+</head>
+<body>
+<main>
+  <section class="hero">
+    <div class="hero-inner">
+      <div class="brand">
+        <div class="dot">◆</div>
+        <div>
+          <div class="brand-name">BargainHuntrs Lens</div>
+          <div class="brand-tag">Find it. Flip it. Profit.</div>
+        </div>
+      </div>
+      <h1>Know what it <span>sells for</span> before you buy it.</h1>
+      <p class="sub">Lens watches supported Walmart, Target, and Best Buy product pages and overlays real eBay sold comps, condition-aware pricing, profit after fees, velocity, and an honest flip-confidence score — right where sourcing decisions happen.</p>
+      <div class="steps">
+        <div class="step"><span class="num">1</span><b>Connect once</b><p>Securely pair Lens with your BargainHuntrs account. Login stays on bargainhuntrs.com; the extension receives scoped rotating credentials.</p></div>
+        <div class="step"><span class="num">2</span><b>Browse retail</b><p>Open a supported product page. The dark Lens panel appears automatically when enough product identity is detected.</p></div>
+        <div class="step"><span class="num">3</span><b>Verify the flip</b><p>Inspect sold samples, correct wrong-item queries, adjust cost assumptions, save analysis, add a BOLO, or record a haul.</p></div>
+      </div>
+      <div class="actions">
+        <button class="btn" id="connect">Connect account</button>
+        <button class="btn secondary" id="try">Try it on a Walmart product</button>
+      </div>
+      <div class="status" id="status">Checking connection…</div>
+      <p class="fine">Lens never bypasses retailer bot controls, never uses your retailer account, and never promises profit. Comps are historical estimates; condition mismatches and low-confidence matches are labeled instead of hidden.</p>
+    </div>
+  </section>
+</main>
+<script src="onboarding.js"></script>
+</body>
+</html>

@@ -15,6 +15,7 @@ export interface ExtractedProduct {
   currency: "USD";
   imageUrl?: string;
   categoryHints: string[];
+  condition?: string;
   extractionConfidence: number;
   extractorVersion: string;
 }
@@ -45,6 +46,12 @@ export interface CompsBlock {
   latest_sold_at: string | null;
   price_cv: number | null;
   samples: CompSample[];
+  product_condition?: string;
+  product_condition_label?: string;
+  comp_condition_state?: "matched" | "sparse" | "mixed" | string;
+  comp_condition_label?: string;
+  condition_match_count?: number;
+  condition_counts?: Record<string, number>;
 }
 
 export interface ProfitBlock {

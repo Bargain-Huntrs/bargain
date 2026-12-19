@@ -135,6 +135,30 @@ function pageState(): unknown {
   return undefined;
 }
 
+
+const NON_NEW_CONDITION_RE = /(geek squad certified refurbished|certified refurbished|factory refurbished|manufacturer refurbished|refurbished|open[-\s]?box|restored|renewed|pre[-\s]?owned|\bused\b)/i;
+
+function normalizeRetailCondition(raw: string | undefined): string | undefined {
+  if (!raw) return undefined;
+  const t = raw.toLowerCase();
+  if (/open[-\s]?box/.test(t)) return "open_box";
+  if (/refurbished|renewed|restored/.test(t)) return "refurbished";
+  if (/pre[-\s]?owned|\bused\b/.test(t)) return "used";
+  if (/\bnew\b/.test(t)) return "new";
+  return undefined;
+}
+
+/** Condition is part of product identity for comps. Retail PDPs generally omit
+ * "new" because it is the default, so after checking explicit non-new signals
+ * we use the retailer default rather than silently mixing comp conditions. */
+function inferRetailCondition(title: string, extraText?: string): string {
+  const hay = `${title}\n${extraText || ""}`.slice(0, 1500);
+  const m = hay.match(NON_NEW_CONDITION_RE);
+  if (m) return normalizeRetailCondition(m[1]) || "unknown";
+  if (/\bbrand new\b|\bnew\b/i.test(title)) return "new";
+  return "new"; // retail-default baseline; explicit marketplace exceptions above win
+}
+
 const ERROR_TITLE = /couldn.?t find|page not found|\b404\b|error occurred|access denied|robot|unusual activity|are you a human|something went wrong/i;
 function isErrorTitle(t: string): boolean {
   return ERROR_TITLE.test(t);
@@ -179,13 +203,15 @@ function walmart(): ExtractedProduct | null {
 
   const state = pageState();
   if (state) {
-    const found = deepFindKeys(state, ["upc", "gtin", "model", "mpn", "brand", "manufacturerProductId"]);
+    const found = deepFindKeys(state, ["upc", "gtin", "model", "mpn", "brand", "manufacturerProductId", "condition", "offerCondition"]);
     if (!p.upc && typeof found.upc === "string") p.upc = found.upc;
     if (!p.gtin && typeof found.gtin === "string") p.gtin = found.gtin;
     if (!p.model && typeof found.model === "string") p.model = found.model;
     if (!p.brand && typeof found.brand === "string") p.brand = found.brand;
     if (!p.mpn && typeof found.mpn === "string") p.mpn = found.mpn;
     if (!p.mpn && typeof found.manufacturerProductId === "string") p.mpn = found.manufacturerProductId;
+    const cond = normalizeRetailCondition(String(found.condition || found.offerCondition || ""));
+    if (cond) p.condition = cond;
     // walmart price lives deep in state; try common shape
     try {
       const priceInfo = deepFindKeys(state, ["currentPrice", "priceString"]);
@@ -204,6 +230,10 @@ function walmart(): ExtractedProduct | null {
   // list/was price
   p.listPrice = parsePrice(text(document.querySelector('[data-testid="price-wrap"] del, [data-testid="price-wrap"] [data-automation-id="strike-price"]')))
     ?? parsePrice(text(document.querySelector("del, .strike")));
+  if (!p.condition) {
+    const conditionText = [text(document.querySelector('[data-testid*="condition" i], [class*="condition" i]')), meta('meta[property="og:title"]'), document.title].filter(Boolean).join("\n");
+    p.condition = inferRetailCondition(p.title, conditionText);
+  }
 
   if (!p.title) return null;
   if (isErrorTitle(p.title)) return null;
@@ -288,11 +318,13 @@ function bestBuy(): ExtractedProduct | null {
 
   const state = pageState();
   if (state) {
-    const found = deepFindKeys(state, ["upc", "gtin", "modelNumber", "model", "brand", "mpn"]);
+    const found = deepFindKeys(state, ["upc", "gtin", "modelNumber", "model", "brand", "mpn", "condition", "productCondition"]);
     if (!p.upc && typeof found.upc === "string") p.upc = found.upc;
     if (!p.model && typeof found.modelNumber === "string") p.model = found.modelNumber;
     if (!p.model && typeof found.model === "string") p.model = found.model;
     if (!p.brand && typeof found.brand === "string") p.brand = found.brand;
+    const cond = normalizeRetailCondition(String(found.condition || found.productCondition || ""));
+    if (cond) p.condition = cond;
   }
 
   if (!p.title) p.title = text(document.querySelector(".sku-title h1, h1.heading-5, h1")) || "";
@@ -302,6 +334,14 @@ function bestBuy(): ExtractedProduct | null {
       ?? parsePrice(meta('meta[property="product:price:amount"]'));
   }
   p.listPrice = parsePrice(text(document.querySelector(".priceView-price-strike, del")));
+  if (!p.condition) {
+    const conditionText = [
+      text(document.querySelector('[class*="condition" i], [data-testid*="condition" i], .open-box-condition, .open-box-label')),
+      meta('meta[property="og:title"]'),
+      document.title,
+    ].filter(Boolean).join("\n");
+    p.condition = inferRetailCondition(p.title, conditionText);
+  }
 
   if (!p.title) return null;
   if (isErrorTitle(p.title)) return null;

@@ -40,6 +40,48 @@ function productKey(p: ExtractedProduct): string {
   return `${p.retailer}:${p.retailerItemId || p.upc || p.canonicalUrl}`;
 }
 
+// Per-product user corrections live in localStorage keyed by retailer+item.
+// They are intentionally local-first: instant on repeat visits even when the
+// account is offline, and never sent anywhere except as the comp query itself.
+function correctionStorageKey(p: ExtractedProduct): string {
+  return `lens-query-correction:${productKey(p)}`;
+}
+
+function savedCorrection(p: ExtractedProduct): string | null {
+  try {
+    const q = localStorage.getItem(correctionStorageKey(p));
+    return q && q.trim().length >= 3 ? q.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+function rememberCorrection(p: ExtractedProduct, q: string | null) {
+  try {
+    if (q && q.trim().length >= 3) localStorage.setItem(correctionStorageKey(p), q.trim());
+    else localStorage.removeItem(correctionStorageKey(p));
+  } catch {
+    /* storage can be unavailable in hardened browsing modes — non-fatal */
+  }
+}
+
+const FORCE_REFRESH_COOLDOWN_MS = 60_000;
+function forceRefreshStorageKey(p: ExtractedProduct): string {
+  return `lens-force-refresh-at:${productKey(p)}`;
+}
+function forceRefreshCooldownMs(p: ExtractedProduct | null): number {
+  if (!p) return 0;
+  try {
+    const last = Number(localStorage.getItem(forceRefreshStorageKey(p)) || 0);
+    return Math.max(0, FORCE_REFRESH_COOLDOWN_MS - (Date.now() - last));
+  } catch {
+    return 0;
+  }
+}
+function markForceRefresh(p: ExtractedProduct) {
+  try { localStorage.setItem(forceRefreshStorageKey(p), String(Date.now())); } catch { /* soft */ }
+}
+
 async function ensurePanel(): Promise<LensPanel> {
   if (panel) return panel;
   panel = new LensPanel({
@@ -51,7 +93,9 @@ async function ensurePanel(): Promise<LensPanel> {
     onCopyTitle: () => void copyTitle(),
     onOpenFull: () => void openFull(),
     onRecompute: (buy, sell, ship, tax) => void reanalyze({ buy_price: buy, sell_price: sell, shipping_out: ship, tax_rate: tax }),
-    onForceRefresh: () => void reanalyze({ force_refresh: true }),
+    onForceRefresh: () => void forceRefresh(),
+    onResetQuery: () => void resetQueryCorrection(),
+    forceRefreshCooldownSeconds: () => Math.ceil(forceRefreshCooldownMs(currentProduct) / 1000),
   });
   panel.mount();
   return panel;
@@ -89,8 +133,11 @@ async function analyzeAndRender(prefs: Partial<AnalyzePreferences> = {}) {
       p.renderSignedOut();
       return;
     }
-    p.renderLoading(product);
-    const resp = await send<AnalyzeResponse>({ type: "analyze", product, preferences: prefs });
+    const corrected = savedCorrection(product);
+    const effectivePrefs = { ...prefs };
+    if (corrected && effectivePrefs.custom_query == null) effectivePrefs.custom_query = corrected;
+    p.renderLoading(product, !!effectivePrefs.force_refresh);
+    const resp = await send<AnalyzeResponse>({ type: "analyze", product, preferences: effectivePrefs });
     if (!resp?.ok) {
       if (resp?.error === "signed_out") {
         p.renderSignedOut();
@@ -126,21 +173,38 @@ async function correctQuery(query: string) {
   p.renderLoading(currentProduct!);
   const resp = await send<AnalyzeResponse>({ type: "correct-query", analysisId: currentResult.analysis_id, query });
   if (resp?.ok && resp.result && currentProduct) {
+    rememberCorrection(currentProduct, query);
     currentResult = resp.result;
     p.render(resp.result, currentProduct);
+    p.notify("Correction saved for this product on this browser.");
   } else {
     p.renderError("Correction failed — try again.", true);
     if (currentResult && currentProduct) p.render(currentResult, currentProduct);
   }
 }
 
-function toast(p: LensPanel, msg: string) {
-  // lightweight honest feedback — reuses the info strip at the top
-  if (currentResult && currentProduct) {
-    p.render(currentResult, currentProduct);
+async function forceRefresh() {
+  const product = currentProduct;
+  if (!product) return;
+  const remaining = forceRefreshCooldownMs(product);
+  const p = await ensurePanel();
+  if (remaining > 0) {
+    if (currentResult) p.render(currentResult, product);
+    p.notify(`Fresh comps were just pulled for this product — force refresh unlocks in ${Math.ceil(remaining / 1000)}s.`);
+    return;
   }
-  const note = document.createElement("div");
-  note.textContent = msg;
+  markForceRefresh(product);
+  await reanalyze({ force_refresh: true });
+}
+
+async function resetQueryCorrection() {
+  if (!currentProduct) return;
+  rememberCorrection(currentProduct, null);
+  await reanalyze({ force_refresh: false });
+}
+
+function toast(p: LensPanel, msg: string) {
+  if (p) p.notify(msg);
   console.debug("[lens]", msg);
 }
 

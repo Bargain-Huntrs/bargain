@@ -151,6 +151,122 @@ def fallback_queries(product: dict, primary_query: str) -> list[str]:
     return uniq
 
 
+
+# ── condition-aware comp matching ──────────────────────────────────────────
+# Lens compares retail items against *sold* rows. Refurb/open-box/used items
+# price materially differently from new ones, so condition is explicit data in
+# the pipeline — never a silent apples-to-oranges comparison.
+CONDITION_LABELS = {
+    "new": "New",
+    "refurbished": "Refurbished",
+    "open_box": "Open-box",
+    "used": "Used/pre-owned",
+    "unknown": "Unknown/mixed",
+    "mixed": "Mixed",
+}
+
+
+def normalize_condition(value: object) -> str:
+    """Canonical condition bucket from retailer/eBay free text."""
+    if not value:
+        return "unknown"
+    t = re.sub(r"[_\-]+", " ", str(value).strip().lower())
+    t = re.sub(r"\s+", " ", t)
+    if not t or t in {"unknown", "mixed", "any"}:
+        return "unknown"
+    if "open box" in t or "open-box" in t or t in {"openbox", "open box new"}:
+        return "open_box"
+    if "refurb" in t or "renewed" in t or "restored" in t or "remanufactur" in t:
+        return "refurbished"
+    if "pre owned" in t or "pre-owned" in t or re.search(r"\bused\b", t) or "like new" in t:
+        return "used"
+    if re.search(r"\bnew\b", t) or "brand new" in t:
+        return "new"
+    return "unknown"
+
+
+def infer_item_condition(title: str, condition: object = None) -> str:
+    """Best-effort condition bucket for one eBay comp row. Explicit marketplace
+    condition wins; title wording is the fallback. Unknown stays unknown."""
+    explicit = normalize_condition(condition)
+    if explicit != "unknown":
+        return explicit
+    return normalize_condition(title)
+
+
+def condition_query_token(condition: str | None) -> str:
+    """Search term that improves recall for non-new retail items. We do not add
+    'new' or 'used' automatically: those words are noisy/absent in titles and
+    over-constrain otherwise good comp queries."""
+    if condition == "refurbished":
+        return "refurbished"
+    if condition == "open_box":
+        return '"open box"'
+    return ""
+
+
+def annotate_comp_conditions(items: list[dict]) -> list[dict]:
+    out = []
+    for it in items or []:
+        cp = dict(it)
+        cp["condition_bucket"] = infer_item_condition(cp.get("title") or "", cp.get("condition"))
+        out.append(cp)
+    return out
+
+
+def select_condition_items(items: list[dict], desired: str | None) -> tuple[list[dict], dict]:
+    """Filter/weight comp rows toward the retail item's condition.
+
+    Rows with explicit mismatched conditions are dropped when enough compatible
+    evidence exists. Sparse evidence is kept but labeled; unknown desired
+    condition is honestly 'mixed'. Returns (rows, metadata).
+    """
+    rows = annotate_comp_conditions(items)
+    counts: dict[str, int] = {}
+    for r in rows:
+        b = r.get("condition_bucket") or "unknown"
+        counts[b] = counts.get(b, 0) + 1
+    desired = normalize_condition(desired)
+    meta = {
+        "product_condition": desired,
+        "product_condition_label": CONDITION_LABELS.get(desired, CONDITION_LABELS["unknown"]),
+        "comp_condition_state": "mixed",
+        "comp_condition_label": "mixed-condition comps",
+        "condition_match_count": 0,
+        "condition_counts": counts,
+    }
+    if not rows or desired in ("unknown", "mixed"):
+        return rows, meta
+
+    if desired == "new":
+        # Absence of a condition marker is compatible with new, but explicit
+        # refurb/open-box/used rows are not.
+        compatible = [r for r in rows if (r.get("condition_bucket") or "unknown") in ("new", "unknown")]
+        exact = [r for r in rows if r.get("condition_bucket") == "new"]
+    elif desired == "used":
+        exact = [r for r in rows if r.get("condition_bucket") == "used"]
+        compatible = exact
+    else:
+        exact = [r for r in rows if r.get("condition_bucket") == desired]
+        compatible = exact
+
+    meta["condition_match_count"] = len(exact)
+    if len(compatible) >= 3:
+        meta["comp_condition_state"] = "matched"
+        meta["comp_condition_label"] = f"{CONDITION_LABELS.get(desired, desired)} comps"
+        return compatible, meta
+    if exact:
+        # Preserve the little direct evidence first, padded with unlabeled rows
+        # rather than silently swapping in opposite-condition comps.
+        unknown_rows = [r for r in rows if (r.get("condition_bucket") or "unknown") == "unknown" and r not in exact]
+        meta["comp_condition_state"] = "sparse"
+        meta["comp_condition_label"] = f"sparse {CONDITION_LABELS.get(desired, desired).lower()} comps"
+        return exact + unknown_rows, meta
+    if desired != "new":
+        meta["comp_condition_state"] = "mixed"
+        meta["comp_condition_label"] = f"no clear {CONDITION_LABELS.get(desired, desired).lower()} comps — mixed-condition comps"
+    return rows, meta
+
 def filter_comp_items(items: list[dict], query: str = "") -> list[dict]:
     """Drop junk/accessory rows and non-positive prices.
 

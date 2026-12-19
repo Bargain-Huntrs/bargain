@@ -56,9 +56,12 @@ from app.services.comp_service import (
     fallback_queries,
     fetch_compsapi,
     filter_comp_items,
+    normalize_condition,
     normalize_title,
     pick_samples,
     query_hash,
+    select_condition_items,
+    condition_query_token,
 )
 from app.services.profit_calculator import (
     Platform,
@@ -309,6 +312,7 @@ class ExtractedProduct(BaseModel):
     currency: str = "USD"
     imageUrl: Optional[str] = Field(None, max_length=1200)
     categoryHints: list[str] = Field(default_factory=list)
+    condition: Optional[str] = Field(None, max_length=80)
     extractionConfidence: float = Field(0.5, ge=0, le=1)
     extractorVersion: str = Field("0.1", max_length=20)
 
@@ -430,17 +434,25 @@ def _run_profit(buy_price: float, sell_price: float, prefs: AnalyzePreferences) 
     }
 
 
-async def _fetch_and_store_snapshot(db: Session, query: str) -> CompSnapshot:
-    """One fresh upstream lookup, filtered and cached (positive or negative)."""
+async def _fetch_and_store_snapshot(db: Session, query: str, condition: str = "unknown") -> CompSnapshot:
+    """One fresh upstream lookup, filtered and cached (positive or negative).
+
+    Rows are filtered/weighted toward the retail item's condition before the
+    aggregate snapshot is computed. The condition is part of the cache identity
+    because new and refurbished aggregates for the same query are not the same
+    comp set.
+    """
     data = await fetch_compsapi(query)
     raw_items = data.get("items") or []
     items = filter_comp_items(raw_items)
+    items, condition_meta = select_condition_items(items, condition)
     computed = compute_stats(items)
     stats = computed["stats"]
+    stats.update(condition_meta)
     samples = pick_samples(computed["rows"])
     negative = (stats["sold_count"] or 0) == 0
     now = datetime.utcnow()
-    qhash = query_hash(query)
+    qhash = query_hash(query) if condition in (None, "", "unknown", "mixed") else query_hash(f"{query} ::condition:{condition}")
 
     snapshot = db.query(CompSnapshot).filter(CompSnapshot.query_hash == qhash).first()
     if snapshot is None:
@@ -522,6 +534,7 @@ async def _analyze_core(
     db.flush()
 
     # 2. comp query selection
+    product_condition = normalize_condition(product.condition)
     custom = (prefs.custom_query or "").strip() or None
     if custom:
         query, method, base_conf = custom, "user_corrected", 0.7
@@ -534,8 +547,14 @@ async def _analyze_core(
             "title": product.title,
             "normalized_title": norm_title,
         })
+        # Recall nudge for non-new retail conditions. This is transparent in
+        # query_used; filtering below remains the correctness layer because
+        # sellers often omit condition words from titles.
+        suffix = condition_query_token(product_condition)
+        if suffix and suffix.strip('"') not in query.lower():
+            query = f"{query} {suffix}"
 
-    qhash = query_hash(query)
+    qhash = query_hash(query) if product_condition in (None, "", "unknown", "mixed") else query_hash(f"{query} ::condition:{product_condition}")
     snapshot = db.query(CompSnapshot).filter(CompSnapshot.query_hash == qhash).first()
     fresh = snapshot is not None and snapshot.expires_at and snapshot.expires_at > now
 
@@ -565,7 +584,7 @@ async def _analyze_core(
                 )
         else:
             try:
-                snapshot = await _fetch_and_store_snapshot(db, query)
+                snapshot = await _fetch_and_store_snapshot(db, query, product_condition)
                 usage.fresh_lookups = (usage.fresh_lookups or 0) + 1
                 cache_state = "miss"
                 # negative-result fallback: barcode-first queries are usually
@@ -580,10 +599,13 @@ async def _analyze_core(
                         "normalized_title": norm_title,
                     }, query)
                     if fallbacks:
-                        alt = await _fetch_and_store_snapshot(db, fallbacks[0])
+                        alt = await _fetch_and_store_snapshot(db, fallbacks[0], product_condition)
                         if not alt.negative:
                             snapshot = alt
                             query = fallbacks[0]
+                            suffix = condition_query_token(product_condition)
+                            if suffix and suffix.strip('"') not in query.lower():
+                                query = f"{query} {suffix}"
                             # method honesty: falling back means the primary
                             # identity failed — cap confidence accordingly
                             base_conf = min(base_conf, 0.72)
@@ -614,6 +636,11 @@ async def _analyze_core(
     confidence = confidence_adjusted(base_conf, sold_count, stats.get("price_cv"))
     if snapshot.negative:
         confidence = min(confidence, 0.3)
+    comp_condition_state = stats.get("comp_condition_state")
+    if comp_condition_state == "sparse":
+        confidence = min(confidence, 0.58)
+    elif comp_condition_state == "mixed" and product_condition != "unknown":
+        confidence = min(confidence, 0.5)
     match = {
         "confidence": confidence,
         "method": method,

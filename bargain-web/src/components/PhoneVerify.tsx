@@ -72,8 +72,8 @@ export default function PhoneVerify({ phone, onVerified, onError, compact }: Pro
             type="text"
             inputMode="numeric"
             value={code}
-            onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-            placeholder="6-digit code"
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 8))}
+            placeholder="Code from SMS"
             className={compact
               ? "flex-1 rounded-lg border border-amber-300 bg-white px-3 py-2 text-base text-zinc-900 placeholder-zinc-400 focus:border-blue-500 focus:outline-none dark:border-amber-800 dark:bg-zinc-950 dark:text-zinc-50 dark:placeholder-zinc-500"
               : "flex-1 px-3 py-2 rounded-lg bg-white/10 border border-white/20 text-white placeholder-slate-500 text-base focus:outline-none focus:border-blue-500"}
@@ -81,7 +81,7 @@ export default function PhoneVerify({ phone, onVerified, onError, compact }: Pro
           <button
             type="button"
             onClick={verifyCode}
-            disabled={code.length < 6 || step === "verifying"}
+            disabled={code.length < 4 || step === "verifying"}
             className="px-4 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700 disabled:opacity-50"
           >
             {step === "verifying" ? "…" : "Verify"}

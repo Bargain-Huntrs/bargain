@@ -1,0 +1,333 @@
+/**
+ * Retailer PDP adapters — defensive extraction only.
+ *
+ * Rules (spec): read only data already present in the user-rendered page
+ * (DOM, JSON-LD, meta tags, page state objects). Never scrape additional
+ * pages, never issue requests to retailer domains, never crash the host
+ * page — every adapter body is wrapped by the caller in try/catch, and
+ * every helper here fails soft to undefined.
+ */
+import type { ExtractedProduct, Retailer } from "../shared/types";
+
+export const EXTRACTOR_VERSION = "0.1.0";
+
+function text(el: Element | null | undefined): string | undefined {
+  const t = el?.textContent?.trim();
+  return t || undefined;
+}
+
+function meta(selector: string): string | undefined {
+  const el = document.querySelector<HTMLMetaElement>(selector);
+  return el?.content?.trim() || undefined;
+}
+
+function parsePrice(raw: string | undefined | null): number | undefined {
+  if (!raw) return undefined;
+  const m = raw.replace(/,/g, "").match(/\$?\s*(\d+(?:\.\d{1,2})?)/);
+  if (!m) return undefined;
+  const n = parseFloat(m[1]);
+  return Number.isFinite(n) && n >= 0 ? n : undefined;
+}
+
+interface JsonLdNode {
+  "@type"?: string | string[];
+  name?: string;
+  sku?: string;
+  mpn?: string;
+  gtin?: string;
+  gtin12?: string;
+  gtin13?: string;
+  gtin14?: string;
+  upc?: string;
+  model?: string;
+  brand?: string | { name?: string };
+  image?: string | string[] | { url?: string }[];
+  offers?: unknown;
+  [k: string]: unknown;
+}
+
+function jsonLdProducts(): JsonLdNode[] {
+  const out: JsonLdNode[] = [];
+  for (const el of Array.from(document.querySelectorAll('script[type="application/ld+json"]'))) {
+    try {
+      const data = JSON.parse(el.textContent || "");
+      const nodes = Array.isArray(data) ? data : [data];
+      for (const node of nodes) {
+        if (!node || typeof node !== "object") continue;
+        // handle @graph wrappers
+        const candidates = node["@graph"] && Array.isArray(node["@graph"]) ? node["@graph"] : [node];
+        for (const c of candidates) {
+          const t = c?.["@type"];
+          const types = Array.isArray(t) ? t : [t];
+          if (types.includes("Product")) out.push(c as JsonLdNode);
+        }
+      }
+    } catch {
+      // malformed JSON-LD is common — never fatal
+    }
+  }
+  return out;
+}
+
+function ldBrand(brand: JsonLdNode["brand"]): string | undefined {
+  if (!brand) return undefined;
+  if (typeof brand === "string") return brand;
+  return brand.name || undefined;
+}
+
+function ldImage(image: JsonLdNode["image"]): string | undefined {
+  if (!image) return undefined;
+  if (typeof image === "string") return image;
+  if (Array.isArray(image)) {
+    const first = image[0];
+    if (typeof first === "string") return first;
+    return first?.url;
+  }
+  return undefined;
+}
+
+interface OfferLike {
+  price?: number | string;
+  priceCurrency?: string;
+  availability?: string;
+}
+
+function ldOffer(offers: unknown): OfferLike | undefined {
+  if (!offers) return undefined;
+  const o = Array.isArray(offers) ? offers[0] : offers;
+  if (!o || typeof o !== "object") return undefined;
+  const offer = o as OfferLike & { priceSpecification?: { price?: number | string } };
+  if (offer.price == null && offer.priceSpecification?.price != null) {
+    return { ...offer, price: offer.priceSpecification.price };
+  }
+  return offer;
+}
+
+function deepFindKeys(obj: unknown, keys: string[], depth = 0, found: Record<string, unknown> = {}): Record<string, unknown> {
+  if (depth > 6 || obj == null || typeof obj !== "object") return found;
+  if (Array.isArray(obj)) {
+    for (const v of obj.slice(0, 20)) deepFindKeys(v, keys, depth + 1, found);
+    return found;
+  }
+  for (const [k, v] of Object.entries(obj as Record<string, unknown>)) {
+    if (keys.includes(k) && found[k] === undefined && v != null && (typeof v === "string" || typeof v === "number")) {
+      found[k] = v;
+    }
+    if (typeof v === "object" && v !== null && Object.keys(found).length < keys.length) {
+      deepFindKeys(v, keys, depth + 1, found);
+    }
+  }
+  return found;
+}
+
+function pageState(): unknown {
+  // Retailers embed initial state in script tags; try the common ones.
+  for (const id of ["__NEXT_DATA__", "__PRELOADED_STATE__", "__INITIAL_STATE__"]) {
+    const el = document.getElementById(id);
+    if (el?.textContent) {
+      try {
+        return JSON.parse(el.textContent);
+      } catch {
+        /* not json */
+      }
+    }
+  }
+  return undefined;
+}
+
+function canonical(): string {
+  const link = document.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href;
+  return (link || location.href).split("#")[0];
+}
+
+function baseProduct(retailer: Retailer): ExtractedProduct {
+  return {
+    retailer,
+    canonicalUrl: canonical(),
+    title: "",
+    currency: "USD",
+    categoryHints: [],
+    extractionConfidence: 0,
+    extractorVersion: EXTRACTOR_VERSION,
+  };
+}
+
+// ── Walmart ────────────────────────────────────────────────
+// PDP: walmart.com/ip/<slug>/<id> or /ip/<id>
+function walmart(): ExtractedProduct | null {
+  const m = location.pathname.match(/^\/ip\/(?:[^/]+\/)?(\d+)/);
+  if (!m) return null;
+  const p = baseProduct("walmart");
+  p.retailerItemId = m[1];
+
+  const ld = jsonLdProducts()[0];
+  if (ld) {
+    p.title = ld.name || "";
+    p.brand = ldBrand(ld.brand);
+    p.mpn = ld.mpn;
+    p.upc = ld.upc || ld.gtin12 || ld.gtin13 || ld.gtin14 || ld.gtin;
+    p.gtin = ld.gtin || ld.gtin13 || ld.gtin14;
+    p.imageUrl = ldImage(ld.image);
+    const offer = ldOffer(ld.offers);
+    if (offer?.price != null) p.price = parsePrice(String(offer.price));
+  }
+
+  const state = pageState();
+  if (state) {
+    const found = deepFindKeys(state, ["upc", "gtin", "model", "mpn", "brand", "manufacturerProductId"]);
+    if (!p.upc && typeof found.upc === "string") p.upc = found.upc;
+    if (!p.gtin && typeof found.gtin === "string") p.gtin = found.gtin;
+    if (!p.model && typeof found.model === "string") p.model = found.model;
+    if (!p.brand && typeof found.brand === "string") p.brand = found.brand;
+    if (!p.mpn && typeof found.mpn === "string") p.mpn = found.mpn;
+    if (!p.mpn && typeof found.manufacturerProductId === "string") p.mpn = found.manufacturerProductId;
+    // walmart price lives deep in state; try common shape
+    try {
+      const priceInfo = deepFindKeys(state, ["currentPrice", "priceString"]);
+      if (p.price == null && priceInfo.currentPrice != null) p.price = parsePrice(String(priceInfo.currentPrice));
+    } catch {
+      /* soft */
+    }
+  }
+
+  if (!p.title) p.title = text(document.querySelector('h1[itemprop="name"]')) || text(document.querySelector("h1")) || "";
+  if (p.price == null) {
+    p.price = parsePrice(text(document.querySelector('[itemprop="price"]')))
+      ?? parsePrice(text(document.querySelector('[data-testid="price-wrap"] [aria-hidden="true"]')))
+      ?? parsePrice(meta('meta[itemprop="price"]'));
+  }
+  // list/was price
+  p.listPrice = parsePrice(text(document.querySelector('[data-testid="price-wrap"] del, [data-testid="price-wrap"] [data-automation-id="strike-price"]')))
+    ?? parsePrice(text(document.querySelector("del, .strike")));
+
+  if (!p.title || p.price == null) return p.title ? finish(p, 0.5) : null;
+  return finish(p, 0.9);
+}
+
+// ── Target ─────────────────────────────────────────────────
+// PDP: target.com/p/<slug>/-/A-<tcin>
+function target(): ExtractedProduct | null {
+  const m = location.pathname.match(/\/p\/[^/]+\/-\/A-(\d+)/) || location.pathname.match(/\/p\/(?:[^/]+\/)?A-(\d+)/);
+  const tcinMatch = m || location.search.match(/tcin=(\d+)/) || location.hash.match(/A-(\d+)/);
+  if (!tcinMatch) {
+    // some target PDPs render /p/<slug> with state-only identity — require at least /p/
+    if (!location.pathname.startsWith("/p/")) return null;
+  }
+  const p = baseProduct("target");
+  if (tcinMatch) p.retailerItemId = tcinMatch[1];
+
+  const ld = jsonLdProducts()[0];
+  if (ld) {
+    p.title = ld.name || "";
+    p.brand = ldBrand(ld.brand);
+    p.mpn = ld.mpn;
+    p.upc = ld.upc || ld.gtin12 || ld.gtin13 || ld.gtin;
+    p.gtin = ld.gtin || ld.gtin13;
+    p.imageUrl = ldImage(ld.image);
+    const offer = ldOffer(ld.offers);
+    if (offer?.price != null) p.price = parsePrice(String(offer.price));
+    if (!p.retailerItemId && ld.sku) p.retailerItemId = ld.sku;
+  }
+
+  const state = pageState();
+  if (state) {
+    const found = deepFindKeys(state, ["tcin", "upc", "gtin", "brand", "mpn", "model"]);
+    if (!p.retailerItemId && found.tcin != null) p.retailerItemId = String(found.tcin);
+    if (!p.upc && typeof found.upc === "string") p.upc = found.upc;
+    if (!p.gtin && typeof found.gtin === "string") p.gtin = found.gtin;
+    if (!p.brand && typeof found.brand === "string") p.brand = found.brand;
+  }
+
+  if (!p.title) p.title = text(document.querySelector('h1[data-test="product-title"]')) || text(document.querySelector("h1")) || "";
+  if (p.price == null) {
+    p.price = parsePrice(text(document.querySelector('[data-test="product-price"]')))
+      ?? parsePrice(meta('meta[property="product:price:amount"]'));
+  }
+  p.listPrice = parsePrice(text(document.querySelector('[data-test="product-price"] del, [data-test="product-comparison-price"]')));
+
+  if (!p.title) return null;
+  return finish(p, p.price != null ? 0.85 : 0.55);
+}
+
+// ── Best Buy ───────────────────────────────────────────────
+// PDP: bestbuy.com/site/<slug>/<skuId>.p
+function bestBuy(): ExtractedProduct | null {
+  const m = location.pathname.match(/\/site\/[^/]+\/(\d+)\.p/) || location.search.match(/skuId=(\d+)/);
+  if (!m) return null;
+  const p = baseProduct("best_buy");
+  p.retailerItemId = m[1];
+
+  const ld = jsonLdProducts()[0];
+  if (ld) {
+    p.title = ld.name || "";
+    p.brand = ldBrand(ld.brand);
+    p.mpn = ld.mpn || ld.model;
+    p.model = ld.model;
+    p.upc = ld.upc || ld.gtin12 || ld.gtin13 || ld.gtin;
+    p.gtin = ld.gtin || ld.gtin13;
+    p.imageUrl = ldImage(ld.image);
+    const offer = ldOffer(ld.offers);
+    if (offer?.price != null) p.price = parsePrice(String(offer.price));
+  }
+
+  const state = pageState();
+  if (state) {
+    const found = deepFindKeys(state, ["upc", "gtin", "modelNumber", "model", "brand", "mpn"]);
+    if (!p.upc && typeof found.upc === "string") p.upc = found.upc;
+    if (!p.model && typeof found.modelNumber === "string") p.model = found.modelNumber;
+    if (!p.model && typeof found.model === "string") p.model = found.model;
+    if (!p.brand && typeof found.brand === "string") p.brand = found.brand;
+  }
+
+  if (!p.title) p.title = text(document.querySelector(".sku-title h1, h1.heading-5, h1")) || "";
+  if (p.price == null) {
+    p.price = parsePrice(text(document.querySelector('[data-testid="customer-price"] span, .priceView-customer-price span')))
+      ?? parsePrice(text(document.querySelector(".priceView-hero-price span")))
+      ?? parsePrice(meta('meta[property="product:price:amount"]'));
+  }
+  p.listPrice = parsePrice(text(document.querySelector(".priceView-price-strike, del")));
+
+  if (!p.title) return null;
+  return finish(p, p.price != null ? 0.85 : 0.55);
+}
+
+function finish(p: ExtractedProduct, confidence: number): ExtractedProduct {
+  p.title = p.title.replace(/\s+/g, " ").trim().slice(0, 500);
+  p.extractionConfidence = confidence;
+  // strip user-specific params; keep path
+  try {
+    const u = new URL(p.canonicalUrl);
+    p.canonicalUrl = u.origin + u.pathname;
+  } catch {
+    /* keep as-is */
+  }
+  return p;
+}
+
+const ADAPTERS: Record<Retailer, () => ExtractedProduct | null> = {
+  walmart,
+  target,
+  best_buy: bestBuy,
+};
+
+export function retailerForHost(host: string): Retailer | null {
+  if (host.includes("walmart.com")) return "walmart";
+  if (host.includes("target.com")) return "target";
+  if (host.includes("bestbuy.com")) return "best_buy";
+  return null;
+}
+
+/** Extract from the current page. Never throws — returns null when the page
+ * is not a supported PDP or too little data is present (fail closed). */
+export function extractProduct(): ExtractedProduct | null {
+  try {
+    const retailer = retailerForHost(location.host);
+    if (!retailer) return null;
+    const product = ADAPTERS[retailer]();
+    if (!product) return null;
+    if (!product.title || product.title.length < 4) return null;
+    return product;
+  } catch {
+    return null;
+  }
+}

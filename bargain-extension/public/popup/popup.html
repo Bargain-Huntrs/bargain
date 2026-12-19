@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    width: 300px;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: linear-gradient(160deg, #0d1220 0%, #101828 100%);
+    color: #e6ebf5;
+    padding: 16px;
+  }
+  .brand { display: flex; align-items: center; gap: 9px; margin-bottom: 14px; }
+  .dot {
+    width: 26px; height: 26px; border-radius: 7px;
+    background: radial-gradient(circle at 35% 35%, #f5b041, #b97a12);
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; color: #101828; font-size: 14px;
+  }
+  .name { font-size: 14px; font-weight: 700; color: #f5b041; }
+  .tag { font-size: 10px; color: #8b97b1; }
+  .card {
+    background: #131c31; border: 1px solid #1f2a44; border-radius: 10px;
+    padding: 12px; margin-bottom: 10px; font-size: 12px; line-height: 1.5; color: #aebad4;
+  }
+  .acct { color: #e6ebf5; font-weight: 600; }
+  .tier {
+    display: inline-block; font-size: 9px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: .06em; padding: 2px 7px; border-radius: 12px; margin-left: 6px;
+    background: rgba(245,176,65,.13); color: #f5b041; border: 1px solid rgba(245,176,65,.35);
+    vertical-align: middle;
+  }
+  .quota-lbl { font-size: 10px; color: #71809d; display: flex; justify-content: space-between; margin: 8px 0 3px; }
+  .bar { height: 5px; border-radius: 3px; background: #1c2740; overflow: hidden; }
+  .fill { height: 100%; background: linear-gradient(90deg, #b97a12, #f5b041); }
+  .btn {
+    display: block; width: 100%; border: none; border-radius: 8px; cursor: pointer;
+    padding: 9px; font-size: 12px; font-weight: 700; text-align: center; margin-top: 8px;
+    background: linear-gradient(135deg, #b97a12, #f5b041); color: #101828;
+  }
+  .btn.ghost { background: #16203a; border: 1px solid #2a3a5f; color: #c5cfe4; font-weight: 600; }
+  .btn:hover { filter: brightness(1.08); }
+  .hint { font-size: 10px; color: #5b6a88; margin-top: 12px; line-height: 1.5; text-align: center; }
+  .status-wait { color: #f5cf8e; }
+</style>
+</head>
+<body>
+  <div class="brand">
+    <div class="dot">◆</div>
+    <div>
+      <div class="name">BargainHuntrs Lens</div>
+      <div class="tag">eBay sold comps · flip check</div>
+    </div>
+  </div>
+  <div class="card" id="state">Checking account…</div>
+  <div id="actions"></div>
+  <div class="hint">Browse a Walmart, Target, or Best Buy product page — the panel appears automatically. Estimates only, never a profit guarantee.</div>
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -309,6 +309,29 @@ async def send_plain_sms(phone_number: str, text: str) -> bool:
             return False
 
 
+def build_sms_message(deal: DealInfo) -> str:
+    """SMS-specific deal alert body.
+
+    Deliberately different from build_short_message (Twitter/logging): carriers
+    content-scan A2P traffic and filter money-making framing ("profit", "ROI")
+    and raw affiliate links. The SMS is framed as a plain price alert and links
+    to the first-party deal page, where the full arbitrage detail and affiliate
+    disclosure live. Falls back to the deals index when the deal has no
+    persisted id — never to the raw retailer URL.
+    """
+    title = deal.title[:60].replace("\n", " ")
+    retailer = f" at {deal.retailer}" if deal.retailer else ""
+    link = (
+        f"https://bargainhuntrs.com/deals/{deal.deal_id}"
+        if deal.deal_id
+        else "https://bargainhuntrs.com/deals"
+    )
+    return (
+        f"BargainHuntrs deal alert: {title} — ${float(deal.buy_price):.2f}{retailer}. "
+        f"Details: {link}"
+    )
+
+
 async def send_sms(deal: DealInfo, phone_number: str) -> bool:
     """Send a deal alert SMS via Telnyx. No-ops when Telnyx isn't configured.
 
@@ -316,7 +339,7 @@ async def send_sms(deal: DealInfo, phone_number: str) -> bool:
     instructions — appended here (not in the shared builder, which also feeds
     Twitter and notification logging).
     """
-    base = build_short_message(deal)[:250]
+    base = build_sms_message(deal)[:250]
     return await send_plain_sms(phone_number, base + "\nReply STOP to opt out")
 
 

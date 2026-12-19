@@ -1,12 +1,15 @@
 {
   "brandId": "4b20019e-c19d-0be7-c64a-cf6f5e493433",
   "usecase": "LOW_VOLUME",
-  "subUsecases": ["MARKETING", "ACCOUNT_NOTIFICATION"],
-  "description": "BargainHuntrs (Reid Family Estates, LLC) sends price-drop and deal alert SMS messages to registered users who explicitly opt in through their account notification settings. Alerts are triggered by user-configured deal tracking: when a product a user tracks drops in price, we send the product name, current price, and a link to the deal page on bargainhuntrs.com. Users opt in by verifying their phone number with a one-time passcode and enabling the SMS deal alerts toggle in account settings. Message frequency varies with deal activity. All messages include opt-out instructions.",
+  "subUsecases": [
+    "MARKETING",
+    "ACCOUNT_NOTIFICATION"
+  ],
+  "description": "BargainHuntrs (Reid Family Estates, LLC) sends deal alert SMS messages to registered users who explicitly opt in through their account notification settings. Alerts are triggered when products in our retail discount catalog match a user's tracking preferences: the message contains the product name, current retail price, retailer name, and a link to the deal detail page on bargainhuntrs.com. Users opt in by verifying their phone number with a one-time passcode and enabling the SMS deal alerts toggle in account settings. Message frequency varies with deal activity. All messages include opt-out instructions.",
   "messageFlow": "Consumers opt in at bargainhuntrs.com. The public program description is at https://bargainhuntrs.com/sms. Flow: (1) user creates a BargainHuntrs account, (2) verifies their phone number with a one-time SMS passcode in account settings, (3) enables the SMS deal alerts toggle in notification settings, which is off by default and never pre-checked. The program terms are shown with clear SMS consent language: By enabling SMS deal alerts, you agree to receive recurring informational and marketing text messages from BargainHuntrs. Message frequency varies. Message and data rates may apply. Reply STOP to opt out, HELP for help. We will not share your mobile information with third parties for marketing purposes. Consent is not a condition of purchase.",
-  "sample1": "BargainHuntrs: Price drop on Sony WH-1000XM5 Headphones - now $248.00 (was $299.99). See the deal: https://bargainhuntrs.com/deals/sony-wh1000xm5 Reply STOP to opt out",
-  "sample2": "BargainHuntrs: Instant Pot Duo 7-in-1 is down to $59.99 at Amazon. Details: https://bargainhuntrs.com/deals/instant-pot-duo Reply STOP to opt out",
-  "sample3": "BargainHuntrs: Your tracked item DeWalt 20V Max Drill Kit dropped 25% to $99.00. View: https://bargainhuntrs.com/deals/dewalt-drill-kit Reply STOP to opt out",
+  "sample1": "BargainHuntrs deal alert: Sony WH-1000XM5 Headphones \u2014 $248.00 at Amazon. Details: https://bargainhuntrs.com/deals/123e4567-e89b-12d3-a456-426614174000 Reply STOP to opt out",
+  "sample2": "BargainHuntrs deal alert: Instant Pot Duo 7-in-1 \u2014 $59.99 at Walmart. Details: https://bargainhuntrs.com/deals/223e4567-e89b-12d3-a456-426614174001 Reply STOP to opt out",
+  "sample3": "BargainHuntrs deal alert: DeWalt 20V Max Drill Kit \u2014 $99.00 at Amazon. Details: https://bargainhuntrs.com/deals/323e4567-e89b-12d3-a456-426614174002 Reply STOP to opt out",
   "embeddedLink": true,
   "embeddedPhone": false,
   "numberPool": false,

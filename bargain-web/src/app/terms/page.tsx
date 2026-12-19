@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/terms" },
 };
 
-const LAST_UPDATED = "July 16, 2026";
+const LAST_UPDATED = "December 18, 2026";
 
 export default function TermsPage() {
   return (
@@ -32,7 +32,8 @@ export default function TermsPage() {
               <p>
                 By creating an account or using BargainHuntrs (&quot;the Service&quot;), you agree to these
                 Terms of Service (&quot;Terms&quot;). If you do not agree, do not use the Service.
-                These Terms form a binding contract between you and BargainHuntrs
+                These Terms form a binding contract between you and Reid Family Estates, LLC,
+                doing business as BargainHuntrs
               </p>
             </section>
 
@@ -135,7 +136,55 @@ export default function TermsPage() {
             </section>
 
             <section>
-              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">8. Third-party retailers</h2>
+              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">8. SMS program terms</h2>
+              <p className="mb-3">
+                BargainHuntrs offers an optional SMS deal-alert program (&quot;the Program&quot;). By
+                opting in, you agree to receive recurring informational and marketing text messages
+                from BargainHuntrs at the phone number you verified.
+              </p>
+              <ul className="list-disc pl-5 space-y-2">
+                <li>
+                  <strong className="text-zinc-700 dark:text-zinc-300">Program description:</strong>{' '}
+                  Text messages about retail deals matching your watch criteria and alert settings.
+                  Certain alert features may be limited to paid subscription tiers.
+                </li>
+                <li>
+                  <strong className="text-zinc-700 dark:text-zinc-300">Opt-in:</strong>{' '}
+                  You opt in by enabling SMS alerts in your account settings and verifying your
+                  phone number. Consent to receive SMS messages is not a condition of purchasing
+                  any goods or services.
+                </li>
+                <li>
+                  <strong className="text-zinc-700 dark:text-zinc-300">Frequency:</strong>{' '}
+                  Message frequency varies with deal activity and your settings.
+                </li>
+                <li>
+                  <strong className="text-zinc-700 dark:text-zinc-300">Cost:</strong>{' '}
+                  Message and data rates may apply. You are responsible for any charges from your
+                  wireless carrier.
+                </li>
+                <li>
+                  <strong className="text-zinc-700 dark:text-zinc-300">Opt-out:</strong>{' '}
+                  Reply STOP to any message at any time to cancel. You will receive one final
+                  confirmation message. To rejoin, reply START or re-enable SMS alerts in your
+                  account settings.
+                </li>
+                <li>
+                  <strong className="text-zinc-700 dark:text-zinc-300">Help:</strong>{' '}
+                  Reply HELP for help, or contact{' '}
+                  <a href="mailto:hello@bargainhuntrs.com" className="underline hover:text-zinc-900 dark:hover:text-zinc-50">hello@bargainhuntrs.com</a>.
+                </li>
+                <li>
+                  <strong className="text-zinc-700 dark:text-zinc-300">Delivery:</strong>{' '}
+                  Carriers are not liable for delayed or undelivered messages. Delivery is subject
+                  to carrier filtering and network availability and is not guaranteed. We may
+                  modify or discontinue the Program at any time.
+                </li>
+              </ul>
+            </section>
+
+            <section>
+              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">9. Third-party retailers</h2>
               <p>
                 BargainHuntrs is not affiliated with, endorsed by, or in partnership with Amazon, eBay,
                 Walmart, Target, Best Buy, or any other retailer whose data we monitor. Retailer prices,
@@ -145,7 +194,7 @@ export default function TermsPage() {
             </section>
 
             <section>
-              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">9. Intellectual property</h2>
+              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">10. Intellectual property</h2>
               <p>
                 All content, design, algorithms, and software comprising the Service are owned by
                 BargainHuntrs or its licensors. You may not copy, reproduce, distribute, or
@@ -155,7 +204,7 @@ export default function TermsPage() {
             </section>
 
             <section>
-              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">10. Termination</h2>
+              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">11. Termination</h2>
               <p>
                 You may cancel your account at any time from your account settings or by contacting
                 support. We reserve the right to suspend or terminate accounts that violate these
@@ -165,7 +214,7 @@ export default function TermsPage() {
             </section>
 
             <section>
-              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">11. Disclaimers</h2>
+              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">12. Disclaimers</h2>
               <p>
                 THE SERVICE IS PROVIDED &quot;AS IS&quot; WITHOUT WARRANTIES OF ANY KIND, EXPRESS OR IMPLIED,
                 INCLUDING BUT NOT LIMITED TO WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR
@@ -175,7 +224,7 @@ export default function TermsPage() {
             </section>
 
             <section>
-              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">12. Limitation of liability</h2>
+              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">13. Limitation of liability</h2>
               <p>
                 TO THE MAXIMUM EXTENT PERMITTED BY LAW, BARGAINHUNTRS, INC. SHALL NOT BE LIABLE FOR
                 ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, OR PUNITIVE DAMAGES, INCLUDING LOSS
@@ -186,7 +235,7 @@ export default function TermsPage() {
             </section>
 
             <section>
-              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">13. Governing law</h2>
+              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">14. Governing law</h2>
               <p>
                 These Terms are governed by the laws of the State of Delaware, United States, without
                 regard to conflict of law principles. Any disputes shall be resolved in the courts of
@@ -195,7 +244,7 @@ export default function TermsPage() {
             </section>
 
             <section>
-              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">14. Changes to these Terms</h2>
+              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">15. Changes to these Terms</h2>
               <p>
                 We may update these Terms at any time. We will notify you of material changes via
                 email at least 7 days before they take effect. Continued use of the Service after the
@@ -204,7 +253,7 @@ export default function TermsPage() {
             </section>
 
             <section>
-              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">15. Contact</h2>
+              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">16. Contact</h2>
               <p>
                 Questions about these Terms?{" "}
                 <a

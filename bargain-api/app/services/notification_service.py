@@ -310,8 +310,14 @@ async def send_plain_sms(phone_number: str, text: str) -> bool:
 
 
 async def send_sms(deal: DealInfo, phone_number: str) -> bool:
-    """Send a deal alert SMS via Telnyx. No-ops when Telnyx isn't configured."""
-    return await send_plain_sms(phone_number, build_short_message(deal))
+    """Send a deal alert SMS via Telnyx. No-ops when Telnyx isn't configured.
+
+    CTIA/carrier vetting expects recurring marketing messages to carry opt-out
+    instructions — appended here (not in the shared builder, which also feeds
+    Twitter and notification logging).
+    """
+    base = build_short_message(deal)[:250]
+    return await send_plain_sms(phone_number, base + "\nReply STOP to opt out")
 
 
 # ─── Push (Firebase Cloud Messaging) ────────────────────────────────────────

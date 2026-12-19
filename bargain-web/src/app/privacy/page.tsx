@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/privacy" },
 };
 
-const LAST_UPDATED = "December 17, 2026";
+const LAST_UPDATED = "December 18, 2026";
 
 export default function PrivacyPage() {
   return (
@@ -30,8 +30,9 @@ export default function PrivacyPage() {
             <section>
               <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">1. Who we are</h2>
               <p>
-                BargainHuntrs (&quot;we&quot;, &quot;us&quot;, &quot;our&quot;) is a deal-tracking service
-                that helps users research retail discounts, coupons, and related resale data. You can reach us at{" "}
+                BargainHuntrs (&quot;we&quot;, &quot;us&quot;, &quot;our&quot;) is a deal-tracking service operated by
+                Reid Family Estates, LLC, doing business as BargainHuntrs. It helps users
+                research retail discounts, coupons, and related resale data. You can reach us at{" "}
                 <a
                   href="mailto:hello@bargainhuntrs.com"
                   className="font-medium text-zinc-900 dark:text-zinc-50 underline underline-offset-4"
@@ -93,7 +94,54 @@ export default function PrivacyPage() {
             </section>
 
             <section>
-              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">4. Cookies and tracking</h2>
+              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">4. SMS / text messaging</h2>
+              <p className="mb-3">
+                If you opt in to SMS deal alerts, we use your phone number to send you text
+                messages about retail deals matching your watch criteria. This section governs
+                that program:
+              </p>
+              <ul className="list-disc pl-5 space-y-2">
+                <li>
+                  <strong className="text-zinc-700 dark:text-zinc-300">Consent:</strong>{' '}
+                  We send text messages only to users who have expressly opted in through their
+                  account settings. Consent to receive SMS is never required to create an account,
+                  use the platform, or make a purchase.
+                </li>
+                <li>
+                  <strong className="text-zinc-700 dark:text-zinc-300">Message frequency:</strong>{' '}
+                  Varies based on deal activity and your alert settings.
+                </li>
+                <li>
+                  <strong className="text-zinc-700 dark:text-zinc-300">Cost:</strong>{' '}
+                  Message and data rates may apply. Contact your wireless carrier for details
+                  about your text-messaging plan.
+                </li>
+                <li>
+                  <strong className="text-zinc-700 dark:text-zinc-300">Opt-out:</strong>{' '}
+                  You can cancel SMS alerts at any time by replying STOP to any message, or by
+                  turning off SMS alerts in your account settings. After you reply STOP, you will
+                  receive one final confirmation message and no further messages unless you
+                  re-subscribe (reply START or re-enable the setting).
+                </li>
+                <li>
+                  <strong className="text-zinc-700 dark:text-zinc-300">Help:</strong>{' '}
+                  Reply HELP to any message for help, or email{' '}
+                  <a href="mailto:hello@bargainhuntrs.com" className="underline hover:text-zinc-900 dark:hover:text-zinc-50">hello@bargainhuntrs.com</a>.
+                </li>
+                <li>
+                  <strong className="text-zinc-700 dark:text-zinc-300">Mobile information:</strong>{' '}
+                  No mobile information — including your phone number, opt-in status, or messaging
+                  data — will be shared with third parties or affiliates for marketing or
+                  promotional purposes. Text-messaging opt-in data and consent records are never
+                  sold or shared for any purpose other than delivering the messages you requested.
+                  We share your number only with our SMS delivery provider (Telnyx) as necessary
+                  to transmit those messages.
+                </li>
+              </ul>
+            </section>
+
+            <section>
+              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">5. Cookies and tracking</h2>
               <p className="mb-3">
                 We use essential cookies to keep you logged in and maintain your session. In
                 addition, the following tracking technologies may run on our site:
@@ -126,7 +174,7 @@ export default function PrivacyPage() {
             </section>
 
             <section>
-              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">5. Data sharing</h2>
+              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">6. Data sharing</h2>
               <p className="mb-3">
                 We share your data only with the following categories of service providers, and only
                 as necessary to operate the platform:
@@ -163,7 +211,7 @@ export default function PrivacyPage() {
             </section>
 
             <section>
-              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">6. Data retention</h2>
+              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">7. Data retention</h2>
               <p>
                 We retain your account data for as long as your account is active. You can delete
                 your account anytime at{" "}
@@ -178,7 +226,7 @@ export default function PrivacyPage() {
             </section>
 
             <section>
-              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">7. Your rights</h2>
+              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">8. Your rights</h2>
               <p className="mb-3">You have the right to:</p>
               <ul className="list-disc pl-5 space-y-2">
                 <li>Access the personal data we hold about you.</li>
@@ -200,7 +248,7 @@ export default function PrivacyPage() {
             </section>
 
             <section>
-              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">8. Security</h2>
+              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">9. Security</h2>
               <p>
                 We use HTTPS for connections, bcrypt hashing for passwords, and access controls on
                 our infrastructure. No method of transmission over the internet is 100% secure,
@@ -209,7 +257,7 @@ export default function PrivacyPage() {
             </section>
 
             <section>
-              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">9. Children</h2>
+              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">10. Children</h2>
               <p>
                 BargainHuntrs is not directed to children under 13. We do not knowingly collect
                 personal information from children. If you believe a child has provided us personal
@@ -218,7 +266,7 @@ export default function PrivacyPage() {
             </section>
 
             <section>
-              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">10. Changes to this policy</h2>
+              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">11. Changes to this policy</h2>
               <p>
                 We may update this policy from time to time. We&apos;ll notify you of material changes
                 via email or an in-app notice at least 7 days before they take effect. Continued use
@@ -227,7 +275,7 @@ export default function PrivacyPage() {
             </section>
 
             <section>
-              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">11. Contact</h2>
+              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">12. Contact</h2>
               <p>
                 Questions about this policy?{" "}
                 <a

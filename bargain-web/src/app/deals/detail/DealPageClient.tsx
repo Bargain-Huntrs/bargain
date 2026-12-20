@@ -5,9 +5,8 @@ import Link from "next/link";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import PriceHistoryChart from "@/components/PriceHistoryChart";
-import WatchButton from "@/components/WatchButton";
 import AiVerdict from "@/components/AiVerdict";
-import AffiliateDisclosure from "@/components/AffiliateDisclosure";
+import DealPriceAlertCapture from "@/components/DealPriceAlertCapture";
 import {
   reportDeadDeal,
   type ArbitrageDeal,
@@ -151,26 +150,16 @@ export default function DealPageClient({
                   </p>
                 )}
 
-                {deal.buy_url ? (
-                  <>
-                    <a
-                      href={clickUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="mt-6 inline-flex w-fit items-center rounded-lg bg-emerald-600 px-6 py-3 text-sm font-bold text-white transition-colors hover:bg-emerald-700"
-                    >
-                      View Deal →
-                    </a>
-                    <AffiliateDisclosure className="mt-2" />
-                  </>
-                ) : (
-                  <p className="mt-6 text-sm text-zinc-500">No purchase link available.</p>
+                {/* Co-equal conversion choices: the retention capture is a
+                    first-class visual peer of the monetized merchant exit. */}
+                <DealPriceAlertCapture
+                  dealId={deal.id}
+                  retailer={retailer}
+                  clickUrl={deal.buy_url ? clickUrl : null}
+                />
+                {!deal.buy_url && (
+                  <p className="mt-3 text-sm text-zinc-500">No purchase link available.</p>
                 )}
-
-                {/* Price-drop watch — emails when ingestion detects a lower price */}
-                <div className="mt-3">
-                  <WatchButton dealId={deal.id} variant="full" />
-                </div>
 
                 {/* SI verdict — hidden unless SI is configured server-side */}
                 <AiVerdict dealId={deal.id} />

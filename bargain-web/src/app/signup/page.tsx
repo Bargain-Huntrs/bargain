@@ -10,6 +10,21 @@ import PasskeyButton from "@/components/PasskeyButton";
 import PhoneVerify from "@/components/PhoneVerify";
 import PasswordInput from "@/components/auth/PasswordInput";
 import { trackSignUp } from "@/lib/ads";
+import { watchDeal } from "@/lib/api";
+
+type SignupIntentContext = {
+  intent: string | null;
+  retailer: string | null;
+  watchDealId: string | null;
+};
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function cleanContextText(value: string | null, maxLength = 80): string | null {
+  if (!value) return null;
+  const cleaned = value.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, maxLength);
+  return cleaned || null;
+}
 
 export default function SignupPage() {
   const router = useRouter();
@@ -24,12 +39,33 @@ export default function SignupPage() {
   const [loading, setLoading] = useState(false);
   const [registered, setRegistered] = useState(false);
   const [referralCode, setReferralCode] = useState("");
+  const [signupContext, setSignupContext] = useState<SignupIntentContext>({
+    intent: null,
+    retailer: null,
+    watchDealId: null,
+  });
+  const [watchAdded, setWatchAdded] = useState(false);
+  const [watchAddFailed, setWatchAddFailed] = useState(false);
 
   useEffect(() => {
-    const ref = new URLSearchParams(window.location.search).get("ref");
-    if (ref) {
-      setReferralCode(ref);
-    }
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      const params = new URLSearchParams(window.location.search);
+      const ref = cleanContextText(params.get("ref"), 120);
+      if (ref) {
+        setReferralCode(ref);
+      }
+      const watchDealId = cleanContextText(params.get("watchDeal"), 64);
+      setSignupContext({
+        intent: cleanContextText(params.get("intent"), 40),
+        retailer: cleanContextText(params.get("retailer"), 80),
+        watchDealId: watchDealId && UUID_RE.test(watchDealId) ? watchDealId : null,
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   async function handleSubmit(e: React.FormEvent) {
@@ -50,6 +86,20 @@ export default function SignupPage() {
     });
     if (result.success) {
       trackSignUp("password");
+      setWatchAdded(false);
+      setWatchAddFailed(false);
+      // The visitor arrived here by pressing a deal's Watch button as a
+      // guest. Complete that intent with the fresh session instead of
+      // dropping them back at the top of the funnel. Failure never blocks or
+      // rolls back account creation — they can still watch the deal manually.
+      if (signupContext.watchDealId && result.accessToken) {
+        try {
+          await watchDeal(result.accessToken, signupContext.watchDealId);
+          setWatchAdded(true);
+        } catch {
+          setWatchAddFailed(true);
+        }
+      }
       setRegistered(true);
     } else {
       setError(result.error || "Signup failed");
@@ -93,6 +143,37 @@ export default function SignupPage() {
                 Start tracking retail discounts and price drops today
               </p>
             </div>
+
+            {signupContext.intent === "price-drop" && signupContext.watchDealId && (
+              <div className="mb-5 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900 dark:border-blue-900/60 dark:bg-blue-950/30 dark:text-blue-200">
+                <p className="font-semibold">Price-drop alert setup</p>
+                <p className="mt-1 leading-5">
+                  Create your free account and we&apos;ll add the deal watch you
+                  requested automatically.
+                </p>
+                {registered && watchAdded && (
+                  <p className="mt-2 font-medium text-emerald-700 dark:text-emerald-300">
+                    ✓ Deal watch added — price-drop alerts are on.
+                  </p>
+                )}
+                {registered && watchAddFailed && (
+                  <p className="mt-2 font-medium text-amber-700 dark:text-amber-300">
+                    Account created. Reopen the deal and tap Watch once more to
+                    finish enabling alerts.
+                  </p>
+                )}
+              </div>
+            )}
+
+            {signupContext.intent === "store-alerts" && signupContext.retailer && (
+              <div className="mb-5 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900 dark:border-blue-900/60 dark:bg-blue-950/30 dark:text-blue-200">
+                <p className="font-semibold">{signupContext.retailer} deal-alert setup</p>
+                <p className="mt-1 leading-5">
+                  Create your free account, then open any live {signupContext.retailer}{" "}
+                  deal and tap Watch to receive price-drop email alerts.
+                </p>
+              </div>
+            )}
 
             {error && (
               <div className="mb-5 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-600 dark:bg-red-950/40 dark:text-red-400">
@@ -224,7 +305,7 @@ export default function SignupPage() {
                 {loading ? "Creating account…" : "Create account"}
               </button>
               <p className="text-center text-xs text-zinc-400 dark:text-zinc-600">
-                We'll email you a verification link after signup.
+                We&apos;ll email you a verification link after signup.
               </p>
             </form>
 

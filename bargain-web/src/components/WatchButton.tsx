@@ -37,7 +37,7 @@ export default function WatchButton({
   className = "",
 }: {
   dealId: string;
-  variant?: "icon" | "full";
+  variant?: "icon" | "full" | "hero";
   initialWatching?: boolean | null;
   className?: string;
 }) {
@@ -49,7 +49,14 @@ export default function WatchButton({
   // Parent-supplied state (e.g. a page-level ids fetch) is authoritative —
   // sync when it arrives/changes.
   useEffect(() => {
-    if (initialWatching !== null) setWatching(initialWatching);
+    if (initialWatching === null) return;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (!cancelled) setWatching(initialWatching);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [initialWatching]);
 
   // If the parent doesn't know the initial state, resolve it once authed.
@@ -72,7 +79,7 @@ export default function WatchButton({
       e.stopPropagation();
       if (busy) return;
       if (!idToken) {
-        router.push("/signup");
+        router.push(`/signup?intent=price-drop&watchDeal=${encodeURIComponent(dealId)}`);
         return;
       }
       setBusy(true);
@@ -89,6 +96,28 @@ export default function WatchButton({
     },
     [busy, idToken, watching, dealId, router]
   );
+
+  if (variant === "hero") {
+    return (
+      <button
+        onClick={toggle}
+        disabled={busy}
+        title={
+          watching
+            ? "Watching — click to stop price-drop alerts for this deal"
+            : "Watch this deal — get an email when the price drops"
+        }
+        className={`inline-flex min-h-12 w-full items-center justify-center gap-2.5 rounded-xl px-5 py-3.5 text-base font-extrabold tracking-tight shadow-lg transition-all disabled:opacity-60 sm:w-auto sm:min-w-56 ${
+          watching
+            ? "bg-white text-blue-700 shadow-blue-950/20 hover:bg-blue-50"
+            : "bg-blue-500 text-white shadow-blue-950/30 hover:-translate-y-0.5 hover:bg-blue-400"
+        } ${className}`}
+      >
+        <BellIcon filled={watching} />
+        {watching ? "Watching — alerts on" : "Watch for price drops"}
+      </button>
+    );
+  }
 
   if (variant === "full") {
     return (

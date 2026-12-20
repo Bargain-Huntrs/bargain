@@ -3,6 +3,7 @@ import Link from "next/link";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import AffiliateDisclosure from "@/components/AffiliateDisclosure";
+import StoreAlertCapture from "@/components/StoreAlertCapture";
 import { notFound } from "next/navigation";
 import {
   getPublicDeals,
@@ -145,6 +146,15 @@ export default async function StoreDealsPage({
               `Today's best ${name} bargains, discounts, and clearance items. Updated automatically throughout the day as our scanners find new opportunities.`}
           </p>
 
+          {/* Store visitors are high-intent: keep the free alert capture in
+              every state — populated, empty, and upstream-error — instead of
+              only showing a quiet signup link when the shelf is empty. */}
+          <StoreAlertCapture
+            retailerName={name}
+            storeSlug={slug}
+            hasLiveDeals={deals.length > 0}
+          />
+
           {error ? (
             <div className="mt-8 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-600 dark:bg-red-950 dark:text-red-400">
               {error}
@@ -162,12 +172,6 @@ export default async function StoreDealsPage({
                 >
                   Browse all live deals
                 </Link>
-                <Link
-                  href="/signup"
-                  className="text-sm text-zinc-600 underline hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
-                >
-                  Get deal alerts
-                </Link>
               </div>
             </div>
           ) : (
@@ -176,7 +180,7 @@ export default async function StoreDealsPage({
                 {deals.length} {name} deal{deals.length !== 1 ? "s" : ""}
               </p>
               <AffiliateDisclosure className="mt-1" />
-              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+              <div id="store-deals" className="mt-4 grid scroll-mt-24 grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
                 {deals.map((deal) => {
                   const discount = discountPercent(deal);
                   return (

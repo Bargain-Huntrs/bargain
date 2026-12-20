@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/privacy" },
 };
 
-const LAST_UPDATED = "December 18, 2026";
+const LAST_UPDATED = "December 20, 2026";
 
 export default function PrivacyPage() {
   return (
@@ -174,7 +174,43 @@ export default function PrivacyPage() {
             </section>
 
             <section>
-              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">6. Data sharing</h2>
+              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">6. Browser extension (BargainHuntrs Lens)</h2>
+              <p className="mb-3">
+                If you install our optional browser extension and sign in, the extension reads
+                product details — item title, listed price, and product identifiers such as UPC,
+                GTIN, MPN, or model number — from product pages you actively view on supported
+                retail sites (currently walmart.com, target.com, and bestbuy.com) and sends them
+                to our API to retrieve the sold-price comparables you request. Analyses you
+                choose to save are stored in your account, and your per-product query corrections
+                are kept on your device to improve future lookups.
+              </p>
+              <ul className="list-disc pl-5 space-y-2">
+                <li>
+                  The extension runs only on those supported retail sites. It does not read
+                  pages on any other sites, does not collect your browsing history, keystrokes,
+                  or form entries, and does not send any product data to our servers while you
+                  are signed out.
+                </li>
+                <li>
+                  Sign-in tokens are stored locally in your browser (chrome.storage.local) and
+                  are never exposed to the retail sites you visit.
+                </li>
+                <li>
+                  Links to eBay shown by the extension include eBay Partner Network affiliate
+                  parameters, and we may earn a commission on qualifying purchases — see our{" "}
+                  <a href="/disclosure" className="underline hover:text-zinc-900 dark:hover:text-zinc-50">Affiliate Disclosure</a>.
+                  Click-attribution data may be shared with that network as described in the
+                  Cookies and tracking section.
+                </li>
+                <li>
+                  You can sign out or uninstall the extension at any time; deleting your account
+                  removes saved analyses along with your other personal product data.
+                </li>
+              </ul>
+            </section>
+
+            <section>
+              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">7. Data sharing</h2>
               <p className="mb-3">
                 We share your data only with the following categories of service providers, and only
                 as necessary to operate the platform:
@@ -211,7 +247,7 @@ export default function PrivacyPage() {
             </section>
 
             <section>
-              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">7. Data retention</h2>
+              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">8. Data retention</h2>
               <p>
                 We retain your account data for as long as your account is active. You can delete
                 your account anytime at{" "}
@@ -226,7 +262,7 @@ export default function PrivacyPage() {
             </section>
 
             <section>
-              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">8. Your rights</h2>
+              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">9. Your rights</h2>
               <p className="mb-3">You have the right to:</p>
               <ul className="list-disc pl-5 space-y-2">
                 <li>Access the personal data we hold about you.</li>
@@ -248,7 +284,7 @@ export default function PrivacyPage() {
             </section>
 
             <section>
-              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">9. Security</h2>
+              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">10. Security</h2>
               <p>
                 We use HTTPS for connections, bcrypt hashing for passwords, and access controls on
                 our infrastructure. No method of transmission over the internet is 100% secure,
@@ -257,7 +293,7 @@ export default function PrivacyPage() {
             </section>
 
             <section>
-              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">10. Children</h2>
+              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">11. Children</h2>
               <p>
                 BargainHuntrs is not directed to children under 13. We do not knowingly collect
                 personal information from children. If you believe a child has provided us personal
@@ -266,7 +302,7 @@ export default function PrivacyPage() {
             </section>
 
             <section>
-              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">11. Changes to this policy</h2>
+              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">12. Changes to this policy</h2>
               <p>
                 We may update this policy from time to time. We&apos;ll notify you of material changes
                 via email or an in-app notice at least 7 days before they take effect. Continued use
@@ -275,7 +311,7 @@ export default function PrivacyPage() {
             </section>
 
             <section>
-              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">12. Contact</h2>
+              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">13. Contact</h2>
               <p>
                 Questions about this policy?{" "}
                 <a

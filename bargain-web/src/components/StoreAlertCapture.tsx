@@ -57,7 +57,8 @@ export default function StoreAlertCapture({
     `/signup?intent=store-alerts` +
     `&store=${encodeURIComponent(storeSlug)}` +
     `&retailer=${encodeURIComponent(retailerName)}` +
-    `&retailerKey=${encodeURIComponent(retailerKey || storeSlug)}`;
+    `&retailerKey=${encodeURIComponent(retailerKey || storeSlug)}` +
+    `&next=${encodeURIComponent(`/stores/${storeSlug}`)}`;
 
   useEffect(() => {
     if (!idToken) return;

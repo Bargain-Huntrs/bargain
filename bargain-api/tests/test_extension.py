@@ -311,6 +311,68 @@ def test_claim_unknown_and_consumed(client, db_mock):
     assert resp.status_code in (410, 404)
 
 
+# ─── pair-claim rate limiting (per-token primary, per-IP brute-force only) ──
+
+def _clear_rate_limits():
+    from app.core.rate_limit import _RATE_LIMIT_STATE
+    _RATE_LIMIT_STATE.clear()
+
+
+def test_claim_polling_expired_token_never_429s_per_ip(client, db_mock):
+    """Regression: the extension polls claim status during pairing. Legit
+    polling of a REAL token (even an expired one, which 410s) must never
+    consume the per-IP budget — otherwise one pairing session burns the
+    shared hourly budget and 429s every other user behind the tunnel."""
+    _clear_rate_limits()
+    pt = secrets.token_urlsafe(32)
+    expired = ExtensionPairingToken(
+        user_id=None,
+        token_hash=hashlib.sha256(pt.encode()).hexdigest(),
+        expires_at=datetime.utcnow() - timedelta(minutes=1),
+    )
+    db_mock.first_return_for(ExtensionPairingToken, expired)
+    # 40 polls — well past the 30/hr per-IP budget that used to 429 this
+    for _ in range(40):
+        resp = client.post("/api/v1/auth/extension/pair/claim", json={"pairing_token": pt})
+        assert resp.status_code == 410, resp.text
+    _clear_rate_limits()
+
+
+def test_claim_unknown_token_bruteforce_still_capped(client, db_mock):
+    """Brute-force guard: guesses at tokens that never existed consume the
+    per-IP budget and 429 after the limit — token brute force stays dead."""
+    _clear_rate_limits()
+    db_mock.first_return_for(ExtensionPairingToken, None)
+    codes = set()
+    for _ in range(35):
+        resp = client.post("/api/v1/auth/extension/pair/claim", json={"pairing_token": secrets.token_urlsafe(32)})
+        codes.add(resp.status_code)
+    assert 404 in codes
+    assert 429 in codes  # per-IP brute-force budget eventually trips
+    _clear_rate_limits()
+
+
+def test_claim_per_token_limit_is_primary(client, db_mock):
+    """Per-token ceiling: hammering ONE token past its generous budget 429s
+    regardless of validity — self-DoS only, never affecting other tokens."""
+    _clear_rate_limits()
+    pt = secrets.token_urlsafe(32)
+    expired = ExtensionPairingToken(
+        user_id=None,
+        token_hash=hashlib.sha256(pt.encode()).hexdigest(),
+        expires_at=datetime.utcnow() - timedelta(minutes=1),
+    )
+    db_mock.first_return_for(ExtensionPairingToken, expired)
+    last = None
+    for _ in range(95):
+        last = client.post("/api/v1/auth/extension/pair/claim", json={"pairing_token": pt})
+    assert last.status_code == 429
+    # a DIFFERENT token is unaffected — keys are independent
+    other = client.post("/api/v1/auth/extension/pair/claim", json={"pairing_token": secrets.token_urlsafe(32)})
+    assert other.status_code in (404, 410), other.text
+    _clear_rate_limits()
+
+
 def test_full_token_rejected_on_extension_endpoints(client, db_mock):
     user = _mk_user()
     db_mock.first_return = user

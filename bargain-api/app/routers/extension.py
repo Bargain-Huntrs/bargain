@@ -183,13 +183,29 @@ async def pair_claim(request: Request, body: ClaimRequest, db: Session = Depends
     """Exchange a pairing token for scoped extension credentials. Single-use,
     5-minute expiry, heavily rate-limited. Tokens go straight to the extension
     — they are never rendered into any web page."""
-    rate_limit_or_429("extension-pair-claim", request_ip(request))
+    # Rate limiting is keyed per PAIRING TOKEN, not per-IP: the extension
+    # polls this endpoint (with backoff) for the life of a pairing session,
+    # and behind cloudflared/api-guard the IP key can be shared across
+    # users — per-IP as the primary constraint let one pairing session burn
+    # the budget for everyone. The token itself is the natural key: it is
+    # an unguessable bearer secret, so hammering one token is self-DoS only.
+    rate_limit_or_429("extension-pair-claim-token", f"pt:{_hash_pairing_token(body.pairing_token)}")
     token_hash = _hash_pairing_token(body.pairing_token)
     row = db.query(ExtensionPairingToken).filter(
         ExtensionPairingToken.token_hash == token_hash
     ).first()
     now = datetime.utcnow()
     if row is None:
+        # Only UNKNOWN tokens consume the per-IP budget — this is the
+        # brute-force guard. Legitimate polling of a real (or expired, or
+        # already-claimed) token never touches it, so shared IPs behind
+        # NATs/tunnels can't false-positive real users. Budget is small
+        # because 256-bit token guesses should essentially never exist.
+        rate_limit_or_429(
+            "extension-pair-claim",
+            request_ip(request),
+            detail="Too many requests — please try again later",
+        )
         raise HTTPException(status_code=404, detail="Unknown pairing token")
     if row.claimed_at is not None:
         raise HTTPException(status_code=410, detail="Pairing token already claimed")

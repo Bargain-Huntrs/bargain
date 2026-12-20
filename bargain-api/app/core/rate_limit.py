@@ -75,7 +75,14 @@ _RATE_LIMITS: dict[str, tuple[int, int]] = {
     # Reseller extension — pairing is a bearer-credential exchange and must
     # resist brute force; analyze burns real upstream comp money per user.
     "extension-pair": (20, 3600),
+    # pair/claim is POLLED by the extension while the user completes the
+    # connect page — per-IP as primary key is incompatible with that (and
+    # the IP key can be shared behind the tunnel), so the primary limit is
+    # per pairing token (unguessable bearer, natural key) and the per-IP
+    # limit below only consumes budget on UNKNOWN tokens (brute force),
+    # never on legitimate polling of a real token.
     "extension-pair-claim": (30, 3600),
+    "extension-pair-claim-token": (90, 3600),
     "extension-refresh": (60, 3600),
     "extension-analyze": (10, 60),
     "extension-correct": (10, 3600),
@@ -101,8 +108,18 @@ def rate_limit_or_429(
 
 
 def request_ip(request: Optional[Request]) -> str:
-    """Best-effort client IP — prefers X-Forwarded-For (the api-guard
-    Cloudflare Worker and tunnel both forward the real address)."""
+    """Best-effort client IP — prefers the first X-Forwarded-For entry.
+
+    Why the first entry is safe to trust on the production path: every
+    request to api.bargainhuntrs.com passes through the api-guard
+    Cloudflare Worker, which DELETES any client-supplied
+    x-forwarded-for/x-real-ip/forwarded headers and re-sets XFF to the
+    real cf-connecting-ip before proxying. Cloudflare/cloudflared append
+    downstream hops AFTER that entry, so index 0 is the worker-attested
+    client address. A client hitting the tunnel hostname directly could
+    still spoof leading XFF entries — which is why per-IP keys must only
+    ever be a loose backstop, never the primary constraint for
+    availability-sensitive endpoints (see extension pair/claim)."""
     if request is None:
         return "anon"
     forwarded = request.headers.get("x-forwarded-for")

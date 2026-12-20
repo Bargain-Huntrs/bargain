@@ -133,6 +133,14 @@ async function startPairing(pairingToken: string, deviceLabel?: string) {
 async function pollPairing() {
   if (pairingPollRunning) return;
   pairingPollRunning = true;
+  // Exponential backoff: pairing typically completes in under a minute, so
+  // poll fast early (responsive UX) then cheap. Fixed 2s polling burned the
+  // entire hourly server rate-limit budget in the first minute of one
+  // session. 2s → ×1.5 → 12s ceiling: ~30 requests over the 5-minute
+  // pairing TTL instead of 150.
+  const POLL_START_MS = 2000;
+  const POLL_MAX_MS = 12000;
+  let pollDelay = POLL_START_MS;
   try {
     for (let i = 0; i < 150; i++) {
       const pairing = await loadPairing();
@@ -166,7 +174,8 @@ async function pollPairing() {
       } catch {
         // network flap — keep polling; the loop is bounded
       }
-      await new Promise((r) => setTimeout(r, 2000));
+      await new Promise((r) => setTimeout(r, pollDelay));
+      pollDelay = Math.min(pollDelay * 1.5, POLL_MAX_MS);
     }
     await savePairing(null);
   } finally {

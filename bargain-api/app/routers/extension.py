@@ -61,7 +61,6 @@ from app.services.comp_service import (
     pick_samples,
     query_hash,
     select_condition_items,
-    condition_query_token,
 )
 from app.services.profit_calculator import (
     Platform,
@@ -547,13 +546,11 @@ async def _analyze_core(
             "title": product.title,
             "normalized_title": norm_title,
         })
-        # Recall nudge for non-new retail conditions. This is transparent in
-        # query_used; filtering below remains the correctness layer because
-        # sellers often omit condition words from titles.
-        suffix = condition_query_token(product_condition)
-        if suffix and suffix.strip('"') not in query.lower():
-            query = f"{query} {suffix}"
-
+        # Condition is passed through the comp pipeline as structured matching
+        # state and cache identity. It is deliberately NOT glued onto the
+        # primary keyword string: live validation showed "brand mpn refurbished"
+        # over-constrains eBay title search to zero even when the correct item
+        # has healthy secondary-market comps.
     qhash = query_hash(query) if product_condition in (None, "", "unknown", "mixed") else query_hash(f"{query} ::condition:{product_condition}")
     snapshot = db.query(CompSnapshot).filter(CompSnapshot.query_hash == qhash).first()
     fresh = snapshot is not None and snapshot.expires_at and snapshot.expires_at > now
@@ -603,9 +600,6 @@ async def _analyze_core(
                         if not alt.negative:
                             snapshot = alt
                             query = fallbacks[0]
-                            suffix = condition_query_token(product_condition)
-                            if suffix and suffix.strip('"') not in query.lower():
-                                query = f"{query} {suffix}"
                             # method honesty: falling back means the primary
                             # identity failed — cap confidence accordingly
                             base_conf = min(base_conf, 0.72)

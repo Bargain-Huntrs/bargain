@@ -187,6 +187,32 @@ def test_condition_filtering_prefers_matching_rows():
     assert "mixed-condition" in unknown_meta["comp_condition_label"]
 
 
+def test_new_condition_drops_explicit_secondary_market_rows():
+    rows = [
+        {"title": "Sony WH1000XM4 headphones", "price": 150.0},
+        {"title": "Sony WH1000XM4 headphones", "price": 155.0},
+        {"title": "Sony WH1000XM4 headphones", "price": 160.0},
+        {"title": "Sony WH1000XM4 headphones Pre Owned", "price": 80.0},
+        {"title": "Sony WH1000XM4 headphones Refurbished", "price": 85.0},
+    ]
+    selected, meta = select_condition_items(rows, "new")
+    assert len(selected) == 3
+    assert min(r["price"] for r in selected) == 150.0
+    assert meta["comp_condition_state"] == "matched"
+
+
+def test_condition_grade_titles_are_secondary_market_evidence():
+    rows = [
+        {"title": "Apple AirPods Pro 2nd Gen - A Grade - OEM Authentic", "price": 64.0},
+        {"title": "Apple AirPods Pro 2nd Gen - Excellent condition", "price": 70.0},
+        {"title": "Apple AirPods Pro 2nd Gen - Very good condition", "price": 72.0},
+    ]
+    selected, meta = select_condition_items(rows, "refurbished")
+    assert len(selected) == 3
+    assert meta["comp_condition_state"] == "sparse"
+    assert meta["comp_condition_label"] == "refurbished/secondary-market comps"
+
+
 def test_analyze_refurb_condition_filters_comps_and_labels(client, db_mock):
     user = _prime_user(db_mock)
     token = _ext_token(user)
@@ -212,15 +238,15 @@ def test_analyze_refurb_condition_filters_comps_and_labels(client, db_mock):
         resp = client.post("/api/v1/extension/analyze", json={"product": product}, headers=_auth(token))
     assert resp.status_code == 200, resp.text
     data = resp.json()
-    assert "refurbished" in data["match"]["query_used"].lower()
+    assert "refurbished" not in data["match"]["query_used"].lower()  # recall-safe: condition is structured, not an over-constraining keyword
     assert data["comps"]["product_condition"] == "refurbished"
     assert data["comps"]["comp_condition_state"] == "matched"
     assert data["comps"]["comp_condition_label"] == "Refurbished comps"
     assert data["comps"]["median"] == 95.0  # not contaminated by the $180+ new rows
     assert all("Refurbished" in s["title"] for s in data["comps"]["samples"])
-    # upstream recall query carried the condition term too
+    # upstream recall query is not over-constrained by condition wording
     upstream_q = mock.await_args.args[0]
-    assert "refurbished" in upstream_q.lower()
+    assert "refurbished" not in upstream_q.lower()
 
 
 # ─── pairing flow ───────────────────────────────────────────────────────────

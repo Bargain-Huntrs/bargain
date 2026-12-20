@@ -191,6 +191,14 @@ def infer_item_condition(title: str, condition: object = None) -> str:
     explicit = normalize_condition(condition)
     if explicit != "unknown":
         return explicit
+    text = (title or "").strip().lower()
+    # eBay sellers often encode condition as a grade rather than the word
+    # "used"/"refurbished" ("A Grade", "Excellent condition", trailing
+    # " - Excellent"). Treat those as secondary-market evidence, not new.
+    if re.search(r"\b(a|b|c)[-\s]?grade\b|\bgrade\s+[abc]\b|\b(excellent|very good|good|fair)\s+condition\b", text):
+        return "used"
+    if re.search(r"[-–—]\s*(excellent|very good|good|fair)\s*$", text):
+        return "used"
     return normalize_condition(title)
 
 
@@ -246,11 +254,22 @@ def select_condition_items(items: list[dict], desired: str | None) -> tuple[list
     elif desired == "used":
         exact = [r for r in rows if r.get("condition_bucket") == "used"]
         compatible = exact
+    elif desired == "refurbished":
+        exact = [r for r in rows if r.get("condition_bucket") == "refurbished"]
+        # Used/open-box rows are not the same condition, but they are closer
+        # secondary-market evidence than sealed/new asks. They are used only
+        # when direct refurb evidence is thin, and the label says so.
+        secondary = [r for r in rows if r.get("condition_bucket") in ("used", "open_box")]
+        compatible = exact + secondary
     else:
         exact = [r for r in rows if r.get("condition_bucket") == desired]
         compatible = exact
 
     meta["condition_match_count"] = len(exact)
+    if desired == "refurbished" and len(exact) < 3 and len(compatible) >= 3:
+        meta["comp_condition_state"] = "sparse"
+        meta["comp_condition_label"] = "refurbished/secondary-market comps"
+        return compatible, meta
     if len(compatible) >= 3:
         meta["comp_condition_state"] = "matched"
         meta["comp_condition_label"] = f"{CONDITION_LABELS.get(desired, desired)} comps"

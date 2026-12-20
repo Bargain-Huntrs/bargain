@@ -26,6 +26,7 @@ from app.db.models import (
     DealThreadComment,
     DealThreadVote,
     DealVote,
+    DealWatch,
     DropshipChannelVote,
     DropshipSaved,
     DropshipWatch,
@@ -42,6 +43,9 @@ from app.db.models import (
     WebAuthnCredential,
     AuthSession,
     PasswordResetToken,
+    PriceDropNotification,
+    StoreMatchNotification,
+    StoreWatch,
 )
 from app.services.niche_service import get_all_niches, get_niche
 from app.services.email_service import send_welcome_email, send_password_reset_email, send_verification_email
@@ -1088,7 +1092,13 @@ async def delete_me(
             db.rollback()
 
     # Personal rows — safe to hard-delete (no inbound FKs, no shared value).
+    # Watch-notification rows go before the watches they reference; both are
+    # user-personal alert state, not community/financial records.
     for model in (
+        PriceDropNotification,
+        StoreMatchNotification,
+        DealWatch,
+        StoreWatch,
         WatchlistItem,
         SavedDeal,
         Alert,

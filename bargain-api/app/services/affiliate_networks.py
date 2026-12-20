@@ -909,6 +909,9 @@ def save_affiliate_deals_to_database(deals: list[AffiliateDeal], db_session) -> 
                 detected_at=datetime.utcnow(),
             )
             db_session.add(new_deal)
+            db_session.flush()
+            from app.services.store_watch_service import match_store_watches_for_new_deal
+            match_store_watches_for_new_deal(db_session, new_deal)
             db_session.commit()
             record_price_snapshot(db_session, deal_id, deal.retailer, buy_price)
             saved += 1

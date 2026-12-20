@@ -394,6 +394,45 @@ class PriceDropNotification(Base):
     sent_at = Column(DateTime)
 
 
+class StoreWatch(Base):
+    """A user watching a retailer/store for newly ingested deals.
+
+    ``retailer`` is always the canonical retailer key produced by
+    ``canonicalize_retailer`` (``best_buy``, ``home_depot``…), never the
+    hyphenated public URL slug or a network-specific campaign label.
+    """
+    __tablename__ = "store_watches"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False, index=True)
+    retailer = Column(String(100), nullable=False, index=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    __table_args__ = (UniqueConstraint("user_id", "retailer", name="uq_store_watches_user_retailer"),)
+
+
+class StoreMatchNotification(Base):
+    """One newly ingested retailer deal queued for one store watcher.
+
+    Rows are written at deal-ingest time and flushed by the same batched
+    watch-digest machinery as price drops — never one email per deal.
+    Status: pending|sent|failed.
+    """
+    __tablename__ = "store_match_notifications"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False, index=True)
+    deal_id = Column(UUID(as_uuid=True), ForeignKey("arbitrage_deals.id"), nullable=False, index=True)
+    watch_id = Column(UUID(as_uuid=True), ForeignKey("store_watches.id", ondelete="SET NULL"), nullable=True)
+    retailer = Column(String(100), nullable=False, index=True)
+    status = Column(String(20), default="pending", index=True)  # pending|sent|failed
+    attempts = Column(Integer, default=0)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    sent_at = Column(DateTime)
+
+    __table_args__ = (UniqueConstraint("user_id", "deal_id", name="uq_store_match_user_deal"),)
+
+
 class ScanRun(Base):
     """Track scan runs for monitoring and deduplication."""
     __tablename__ = "scan_runs"

@@ -151,6 +151,7 @@ export default async function StoreDealsPage({
               only showing a quiet signup link when the shelf is empty. */}
           <StoreAlertCapture
             retailerName={name}
+            retailerKey={retailerKeys[0] ?? slug}
             storeSlug={slug}
             hasLiveDeals={deals.length > 0}
           />

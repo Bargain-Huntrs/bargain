@@ -2095,3 +2095,29 @@ export async function setPriceAlertSettings(token: string, enabled: boolean) {
     body: JSON.stringify({ enabled }),
   }) as Promise<{ enabled: boolean }>;
 }
+
+export interface StoreWatch {
+  retailer: string;
+  created_at: string | null;
+}
+
+export async function getStoreWatches(token: string) {
+  return fetchWithAuth("/api/v1/price-alerts/store-watches", token) as Promise<StoreWatch[]>;
+}
+
+export async function getWatchedStoreIds(token: string) {
+  return fetchWithAuth("/api/v1/price-alerts/store-watches/ids", token) as Promise<string[]>;
+}
+
+export async function watchStore(token: string, retailer: string) {
+  return fetchWithAuth("/api/v1/price-alerts/store-watch", token, {
+    method: "POST",
+    body: JSON.stringify({ retailer }),
+  }) as Promise<{ watching: boolean; retailer: string }>;
+}
+
+export async function unwatchStore(token: string, retailer: string) {
+  await fetchWithAuth(`/api/v1/price-alerts/store-watch/${encodeURIComponent(retailer)}`, token, {
+    method: "DELETE",
+  });
+}

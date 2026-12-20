@@ -708,6 +708,9 @@ async def scrape_all_deals_public(
                         category=deal.get("category") or None,
                     )
                     db.add(new_deal)
+                    db.flush()
+                    from app.services.store_watch_service import match_store_watches_for_new_deal
+                    match_store_watches_for_new_deal(db, new_deal)
                     db.commit()
                     impact_saved += 1
                 except Exception as e:
@@ -1298,6 +1301,9 @@ async def scrape_impact_deals_public(
                     category=deal.get("category") or None,
                 )
                 db.add(new_deal)
+                db.flush()
+                from app.services.store_watch_service import match_store_watches_for_new_deal
+                match_store_watches_for_new_deal(db, new_deal)
                 db.commit()
                 deals_saved += 1
             except Exception as e:
@@ -2228,6 +2234,9 @@ def _save_opportunity(db: Session, opp: ArbitrageOpportunity) -> ArbitrageDeal:
         status="active",
     )
     db.add(deal)
+    db.flush()
+    from app.services.store_watch_service import match_store_watches_for_new_deal
+    match_store_watches_for_new_deal(db, deal)
     db.commit()
     db.refresh(deal)
     return deal

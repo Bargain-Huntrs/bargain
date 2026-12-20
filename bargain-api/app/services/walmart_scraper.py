@@ -438,6 +438,8 @@ def save_walmart_deals_to_database(products: list[WalmartProduct], db_session) -
             db_session.flush()
             from app.services.bolo_matcher import match_new_deal
             match_new_deal(db_session, new_deal)
+            from app.services.store_watch_service import match_store_watches_for_new_deal
+            match_store_watches_for_new_deal(db_session, new_deal)
             db_session.commit()
             saved += 1
 

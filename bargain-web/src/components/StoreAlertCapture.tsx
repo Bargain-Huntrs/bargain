@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
+import { getWatchedStoreIds, unwatchStore, watchStore } from "@/lib/api";
 
 function CaptureBell() {
   return (
@@ -21,31 +23,80 @@ function CaptureBell() {
   );
 }
 
+function comparableRetailer(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[']/g, "")
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "");
+}
+
 /**
- * Store-page signup capture. Store-wide watch objects are not a backend
- * primitive yet, so the copy is deliberately honest: the free account lets
- * the visitor watch individual live deals from this retailer for price-drop
- * emails. The signup URL carries the retailer context forward.
+ * Store-level watch capture. Signed-in visitors create a real retailer watch;
+ * guests carry the store context through signup, where the watch is created
+ * automatically after registration.
  */
 export default function StoreAlertCapture({
   retailerName,
+  retailerKey,
   storeSlug,
   hasLiveDeals,
 }: {
   retailerName: string;
+  retailerKey: string;
   storeSlug: string;
   hasLiveDeals: boolean;
 }) {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, idToken } = useAuth();
+  const [watching, setWatching] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const watchKey = comparableRetailer(retailerKey || storeSlug);
+
   const signupHref =
     `/signup?intent=store-alerts` +
     `&store=${encodeURIComponent(storeSlug)}` +
-    `&retailer=${encodeURIComponent(retailerName)}`;
-  const signedInHref = hasLiveDeals ? "#store-deals" : "/deals";
+    `&retailer=${encodeURIComponent(retailerName)}` +
+    `&retailerKey=${encodeURIComponent(retailerKey || storeSlug)}`;
+
+  useEffect(() => {
+    if (!idToken) return;
+    let cancelled = false;
+    getWatchedStoreIds(idToken)
+      .then((ids) => {
+        if (cancelled) return;
+        const normalized = ids.map(comparableRetailer);
+        setWatching(normalized.includes(watchKey));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [idToken, watchKey]);
+
+  const toggleWatch = useCallback(async () => {
+    if (!idToken || busy) return;
+    setBusy(true);
+    setError("");
+    const wasWatching = watching;
+    setWatching(!wasWatching);
+    try {
+      if (wasWatching) {
+        await unwatchStore(idToken, retailerKey || storeSlug);
+      } else {
+        await watchStore(idToken, retailerKey || storeSlug);
+      }
+    } catch {
+      setWatching(wasWatching);
+      setError("Could not update that store alert — try again.");
+    } finally {
+      setBusy(false);
+    }
+  }, [busy, idToken, watching, retailerKey, storeSlug]);
 
   return (
     <section
-      aria-label={`Price-drop alerts for ${retailerName} deals`}
+      aria-label={`New-deal alerts for ${retailerName}`}
       data-capture-band="store-price-alerts"
       className="relative mt-6 overflow-hidden rounded-2xl bg-zinc-950 p-5 text-white shadow-xl ring-1 ring-zinc-800 dark:ring-zinc-700 sm:p-6"
     >
@@ -65,24 +116,23 @@ export default function StoreAlertCapture({
           </div>
           <div>
             <span className="rounded-full bg-blue-400/15 px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-[0.16em] text-blue-200 ring-1 ring-blue-300/25">
-              Free account alert
+              Free store alert
             </span>
             <h2 className="mt-3 text-xl font-extrabold tracking-tight sm:text-2xl">
-              Price-drop alerts for {retailerName} deals — free
+              New {retailerName} deals by email — free
             </h2>
             <p className="mt-2 text-sm leading-6 text-zinc-300">
               {isAuthenticated ? (
                 <>
-                  Tap Watch on {retailerName} deals you care about and we&apos;ll
-                  email you when our tracker detects a lower price. Alerts are
-                  account notifications you can manage or turn off anytime.
+                  Watch {retailerName} and we&apos;ll email you when our scanners
+                  ingest new deals from this retailer. Matches are batched into
+                  a digest — never one email per deal.
                 </>
               ) : (
                 <>
-                  Create a free BargainHuntrs account, then tap Watch on{" "}
-                  {retailerName} deals you care about. We&apos;ll email you when
-                  our tracker detects a lower price. Alerts are account
-                  notifications you can manage or turn off anytime.
+                  Create a free BargainHuntrs account and we&apos;ll start watching{" "}
+                  {retailerName} for you automatically. New matches are batched
+                  into a digest — never one email per deal.
                 </>
               )}
             </p>
@@ -91,12 +141,30 @@ export default function StoreAlertCapture({
 
         <div className="flex flex-col sm:items-end">
           {isAuthenticated ? (
-            <Link
-              href={signedInHref}
-              className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-blue-500 px-5 py-3.5 text-base font-extrabold tracking-tight text-white shadow-lg shadow-blue-950/30 transition-all hover:-translate-y-0.5 hover:bg-blue-400 sm:w-auto sm:min-w-64"
-            >
-              Choose a deal to watch
-            </Link>
+            <>
+              <button
+                type="button"
+                onClick={toggleWatch}
+                disabled={busy}
+                className={`inline-flex min-h-12 w-full items-center justify-center rounded-xl px-5 py-3.5 text-base font-extrabold tracking-tight shadow-lg transition-all disabled:opacity-60 sm:w-auto sm:min-w-64 ${
+                  watching
+                    ? "bg-white text-blue-700 shadow-blue-950/20 hover:bg-blue-50"
+                    : "bg-blue-500 text-white shadow-blue-950/30 hover:-translate-y-0.5 hover:bg-blue-400"
+                }`}
+              >
+                {busy
+                  ? "Saving…"
+                  : watching
+                    ? `Watching ${retailerName} — alerts on`
+                    : `Watch new ${retailerName} deals`}
+              </button>
+              <Link
+                href="/watching"
+                className="mt-3 text-xs font-semibold text-blue-200 underline underline-offset-4 hover:text-white"
+              >
+                Manage your alerts
+              </Link>
+            </>
           ) : (
             <Link
               href={signupHref}
@@ -107,9 +175,14 @@ export default function StoreAlertCapture({
           )}
           <p className="mt-3 max-w-64 text-xs leading-5 text-zinc-400 sm:text-right">
             {isAuthenticated
-              ? "Open any live deal and use its Watch button for price-drop email alerts."
+              ? watching
+                ? "New retailer matches join your existing watch digest. Turn this off anytime."
+                : hasLiveDeals
+                  ? "One click watches this retailer; individual deal price-drop bells stay available below."
+                  : "One click watches this retailer even while the shelf is empty."
               : "Account creation is required so we know where to send deal alerts."}
           </p>
+          {error && <p className="mt-2 text-xs font-medium text-red-300">{error}</p>}
         </div>
       </div>
     </section>

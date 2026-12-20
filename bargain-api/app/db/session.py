@@ -240,6 +240,23 @@ def ensure_price_drop_schema(db) -> None:
     except Exception:
         db.rollback()
 
+
+def ensure_store_watch_schema(db) -> None:
+    """Store-watch tables — idempotent lazy DDL.
+
+    Production's alembic ledger lags the chain, so this startup hook is the
+    authoritative apply path (same pattern as ensure_price_drop_schema);
+    alembic revision 049 documents the schema for migrated environments.
+    """
+    try:
+        from app.db.models import StoreMatchNotification, StoreWatch
+        StoreWatch.__table__.create(bind=db.get_bind(), checkfirst=True)
+        StoreMatchNotification.__table__.create(bind=db.get_bind(), checkfirst=True)
+        db.commit()
+    except Exception:
+        db.rollback()
+
+
 def ensure_alert_indexes(db) -> None:
     """Composite index for the hot alert queries.
 

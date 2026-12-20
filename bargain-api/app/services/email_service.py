@@ -197,75 +197,142 @@ def send_deal_approved_email(email: str, deal_title: str, first_name: Optional[s
     return _send_email(email, f"Your deal '{subject_title}' was approved!", html)
 
 
-def send_price_drop_alert_email(email: str, drops: list[dict], first_name: Optional[str] = None) -> bool:
-    """Send one batched price-drop email for a user's watched deals.
+def send_price_drop_alert_email(
+    email: str,
+    drops: list[dict],
+    first_name: Optional[str] = None,
+    store_matches: Optional[list[dict]] = None,
+) -> bool:
+    """Send one batched watch-digest email.
 
     ``drops`` items: {title, deal_id, old_price, new_price, retailer}.
-    Plain facts only — no urgency/scarcity copy (owner rule).
+    ``store_matches`` items: {title, deal_id, price, retailer}. The two
+    sections share this one send so store watches extend the existing digest
+    machinery instead of creating parallel per-deal mail. Plain facts only —
+    no urgency/scarcity copy (owner rule).
     """
-    if not drops:
+    store_matches = store_matches or []
+    if not drops and not store_matches:
         return False
     name = (first_name or "").strip() or "there"
     site = _BRAND["site_url"]
     manage_url = f"{site}/watching"
 
-    lines_html = []
-    lines_text = []
-    for d in drops[:20]:
-        title = html_escape(str(d.get("title") or "Watched deal"))[:160]
-        old_p = float(d.get("old_price") or 0)
-        new_p = float(d.get("new_price") or 0)
-        url = f"{site}/deals/{d.get('deal_id')}"
-        lines_html.append(
-            f'<tr><td style="padding:12px 0;border-bottom:1px solid #e2e8f0;">'
-            f'<a href="{url}" style="color:#0f172a;font-weight:600;text-decoration:none;">{title}</a>'
-            f'<div style="margin-top:4px;font-size:14px;color:#64748b;">'
-            f'Was ${old_p:.2f} &rarr; <span style="color:#059669;font-weight:700;">now ${new_p:.2f}</span>'
-            f' &middot; <a href="{url}" style="color:{_BRAND["accent"]};">view deal</a>'
-            f"</div></td></tr>"
-        )
-        lines_text.append(f"- {d.get('title')}\n  Was ${old_p:.2f} -> now ${new_p:.2f}\n  {url}")
+    sections_html = []
+    sections_text = []
 
-    count = len(drops)
-    subject = (
-        f"Price drop: {str(drops[0].get('title') or 'watched deal')[:60]}"
-        if count == 1
-        else f"{count} price drops on your watched deals"
-    )
+    if drops:
+        lines_html = []
+        lines_text = []
+        for d in drops[:20]:
+            title = html_escape(str(d.get("title") or "Watched deal"))[:160]
+            old_p = float(d.get("old_price") or 0)
+            new_p = float(d.get("new_price") or 0)
+            url = f"{site}/deals/{d.get('deal_id')}"
+            lines_html.append(
+                f'<tr><td style="padding:12px 0;border-bottom:1px solid #e2e8f0;">'
+                f'<a href="{url}" style="color:#0f172a;font-weight:600;text-decoration:none;">{title}</a>'
+                f'<div style="margin-top:4px;font-size:14px;color:#64748b;">'
+                f'Was ${old_p:.2f} &rarr; <span style="color:#059669;font-weight:700;">now ${new_p:.2f}</span>'
+                f' &middot; <a href="{url}" style="color:{_BRAND["accent"]};">view deal</a>'
+                f"</div></td></tr>"
+            )
+            lines_text.append(f"- {d.get('title')}\n  Was ${old_p:.2f} -> now ${new_p:.2f}\n  {url}")
+        sections_html.append(
+            '<h2 style="margin:18px 0 4px;font-size:17px;color:#0f172a;">Price drops</h2>'
+            f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0">{"".join(lines_html)}</table>'
+        )
+        sections_text.append("Price drops:\n" + "\n\n".join(lines_text))
+
+    if store_matches:
+        lines_html = []
+        lines_text = []
+        for m in store_matches[:20]:
+            title = html_escape(str(m.get("title") or "New deal"))[:160]
+            price = float(m.get("price") or 0)
+            retailer = html_escape(str(m.get("retailer") or "").replace("_", " "))[:80]
+            url = f"{site}/deals/{m.get('deal_id')}"
+            lines_html.append(
+                f'<tr><td style="padding:12px 0;border-bottom:1px solid #e2e8f0;">'
+                f'<a href="{url}" style="color:#0f172a;font-weight:600;text-decoration:none;">{title}</a>'
+                f'<div style="margin-top:4px;font-size:14px;color:#64748b;">'
+                f'${price:.2f} at {retailer}'
+                f' &middot; <a href="{url}" style="color:{_BRAND["accent"]};">view deal</a>'
+                f"</div></td></tr>"
+            )
+            lines_text.append(
+                f"- {m.get('title')}\n  ${price:.2f} at {str(m.get('retailer') or '').replace('_', ' ')}\n  {url}"
+            )
+        sections_html.append(
+            '<h2 style="margin:18px 0 4px;font-size:17px;color:#0f172a;">New deals at stores you watch</h2>'
+            f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0">{"".join(lines_html)}</table>'
+        )
+        sections_text.append("New deals at stores you watch:\n" + "\n\n".join(lines_text))
+
+    drop_count = len(drops)
+    store_count = len(store_matches)
+    if drop_count and store_count:
+        subject = f"Watch digest: {drop_count} price drop{'s' if drop_count != 1 else ''}, {store_count} new store deal{'s' if store_count != 1 else ''}"
+    elif drop_count:
+        subject = (
+            f"Price drop: {str(drops[0].get('title') or 'watched deal')[:60]}"
+            if drop_count == 1
+            else f"{drop_count} price drops on your watched deals"
+        )
+    else:
+        first_retailer = str(store_matches[0].get("retailer") or "watched store").replace("_", " ")
+        subject = (
+            f"New {first_retailer} deal: {str(store_matches[0].get('title') or 'new deal')[:48]}"
+            if store_count == 1
+            else f"{store_count} new deals at stores you watch"
+        )
 
     address = (getattr(settings, "MAILING_ADDRESS", "") or "").strip()
     address_html = f"{html_escape(address)}<br />" if address else ""
     address_text = f"{address}\n" if address else ""
 
+    if drop_count and store_count:
+        intro = "Your watched deals and stores have new updates:"
+    elif drop_count:
+        intro = "A deal you are watching dropped in price:" if drop_count == 1 else "Deals you are watching dropped in price:"
+    else:
+        intro = "A new deal was found at a store you watch:" if store_count == 1 else "New deals were found at stores you watch:"
+
     body = f"""
         <p>Hi {html_escape(name)},</p>
-        <p>{'A deal you are watching' if count == 1 else 'Deals you are watching'} dropped in price:</p>
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-          {''.join(lines_html)}
-        </table>
+        <p>{intro}</p>
+        {''.join(sections_html)}
         <p style="font-size:13px;color:#64748b;margin-top:20px;">
           Prices come from retailer feeds and can change or go out of stock at any time —
           verify the live merchant price before buying.
         </p>
-        {_cta(manage_url, 'Manage Your Watched Deals')}
+        {_cta(manage_url, 'Manage Your Alerts')}
     """
     footer = (
-        f"You received this email because you are watching {'this deal' if count == 1 else 'these deals'} on BargainHuntrs.<br />"
+        f"You received this email because you watch deals or stores on BargainHuntrs.<br />"
         f'{address_html}'
-        f'<a href="{manage_url}" style="color:{_BRAND["accent"]};text-decoration:underline;">Manage or turn off price-drop alerts</a>'
+        f'<a href="{manage_url}" style="color:{_BRAND["accent"]};text-decoration:underline;">Manage or turn off watch alerts</a>'
+    )
+    total = drop_count + store_count
+    heading = (
+        "Watch digest"
+        if drop_count and store_count
+        else "Price drop alert"
+        if drop_count
+        else "New store deals"
     )
     html = _branded(
-        preheader=f"{'1 price drop' if count == 1 else f'{count} price drops'} on your watched deals",
-        heading="Price drop alert",
+        preheader=f"{'1 watch alert' if total == 1 else f'{total} watch alerts'} from BargainHuntrs",
+        heading=heading,
         body=body,
         footer_note=footer,
     )
     text = (
         f"Hi {name},\n\n"
-        f"{'A deal you are watching' if count == 1 else 'Deals you are watching'} dropped in price:\n\n"
-        + "\n\n".join(lines_text)
+        f"{intro}\n\n"
+        + "\n\n".join(sections_text)
         + f"\n\nPrices come from retailer feeds and can change or go out of stock — verify the live merchant price before buying."
-        f"\n\nManage or turn off price-drop alerts: {manage_url}\n{address_text}"
+        f"\n\nManage or turn off watch alerts: {manage_url}\n{address_text}"
     )
     return _send_email(email, subject, html, text)
 

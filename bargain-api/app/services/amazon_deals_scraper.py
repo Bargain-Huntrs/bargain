@@ -750,6 +750,9 @@ def save_deals_to_database(deals: list[AmazonDeal], db_session) -> int:
             )
             db_session.add(new_deal)
             new_deal.score = calculate_deal_score(new_deal)
+            db_session.flush()
+            from app.services.store_watch_service import match_store_watches_for_new_deal
+            match_store_watches_for_new_deal(db_session, new_deal)
             db_session.commit()
             record_price_snapshot(db_session, deal.asin, "amazon", deal.deal_price)
             saved += 1

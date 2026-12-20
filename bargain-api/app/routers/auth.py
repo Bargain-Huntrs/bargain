@@ -571,12 +571,14 @@ async def phone_send(request: Request, body: PhoneSendRequest):
     if not telnyx_verify_configured():
         raise HTTPException(status_code=503, detail="SMS verification is temporarily unavailable")
     try:
-        await send_sms_verification(phone)
+        verification_id = await send_sms_verification(phone)
     except TelnyxVerifyError as e:
+        logger.warning("phone/send failed for %s: %s", phone, e.detail)
         raise HTTPException(
             status_code=502 if e.retryable else 400,
             detail=e.detail if not e.retryable else "Couldn't send SMS — try again later",
         )
+    logger.info("phone/send: verification %s issued for %s", verification_id, phone)
     return {"success": True}
 
 
@@ -600,7 +602,9 @@ async def phone_confirm(request: Request, body: PhoneConfirmRequest):
             detail="Verification provider error — try again" if e.retryable else "Wrong or expired code — request a new one",
         )
     if result != "accepted":
+        logger.warning("phone/confirm rejected for %s: telnyx=%s", phone, result)
         raise HTTPException(status_code=400, detail="Wrong or expired code — request a new one")
+    logger.info("phone/confirm accepted for %s", phone)
     return {"success": True, "phoneProof": _make_phone_proof_token(phone)}
 
 

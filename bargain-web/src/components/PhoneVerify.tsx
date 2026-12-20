@@ -90,7 +90,7 @@ export default function PhoneVerify({ phone, onVerified, onError, compact }: Pro
       )}
       {step === "sent" && (
         <p className={`text-xs ${compact ? "text-amber-800 dark:text-amber-300" : "text-slate-400"}`}>
-          Code sent to {phone}
+          Code sent to {phone} — valid for 15 min. Resending while it&apos;s valid texts the same code again.
         </p>
       )}
       {error && <p className={`text-xs ${compact ? "text-red-700 dark:text-red-300" : "text-red-400"}`}>{error}</p>}

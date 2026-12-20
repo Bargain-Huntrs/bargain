@@ -10,11 +10,13 @@ import PasskeyButton from "@/components/PasskeyButton";
 import PhoneVerify from "@/components/PhoneVerify";
 import PasswordInput from "@/components/auth/PasswordInput";
 import { trackSignUp } from "@/lib/ads";
-import { watchDeal } from "@/lib/api";
+import { watchDeal, watchStore } from "@/lib/api";
 
 type SignupIntentContext = {
   intent: string | null;
   retailer: string | null;
+  store: string | null;
+  retailerKey: string | null;
   watchDealId: string | null;
 };
 
@@ -42,16 +44,26 @@ export default function SignupPage() {
   const [signupContext, setSignupContext] = useState<SignupIntentContext>({
     intent: null,
     retailer: null,
+    store: null,
+    retailerKey: null,
     watchDealId: null,
   });
   const [watchAdded, setWatchAdded] = useState(false);
   const [watchAddFailed, setWatchAddFailed] = useState(false);
+  // Optional post-signup destination (e.g. the extension connect flow hands
+  // users back to /extension/connect/resume). Same open-redirect validation
+  // as the login page: local absolute paths only.
+  const [nextPath, setNextPath] = useState("/dashboard");
 
   useEffect(() => {
     let cancelled = false;
     queueMicrotask(() => {
       if (cancelled) return;
       const params = new URLSearchParams(window.location.search);
+      const next = params.get("next") || params.get("redirect");
+      if (next && next.startsWith("/") && !next.startsWith("//")) {
+        setNextPath(next);
+      }
       const ref = cleanContextText(params.get("ref"), 120);
       if (ref) {
         setReferralCode(ref);
@@ -60,6 +72,8 @@ export default function SignupPage() {
       setSignupContext({
         intent: cleanContextText(params.get("intent"), 40),
         retailer: cleanContextText(params.get("retailer"), 80),
+        store: cleanContextText(params.get("store"), 100),
+        retailerKey: cleanContextText(params.get("retailerKey"), 100),
         watchDealId: watchDealId && UUID_RE.test(watchDealId) ? watchDealId : null,
       });
     });
@@ -99,6 +113,23 @@ export default function SignupPage() {
         } catch {
           setWatchAddFailed(true);
         }
+      } else if (
+        signupContext.intent === "store-alerts" &&
+        result.accessToken &&
+        (signupContext.retailerKey || signupContext.store)
+      ) {
+        // Store-page guests asked for retailer-level alerts. Complete that
+        // exact intent with the fresh session — no fake "feature coming soon"
+        // dead end and no extra manual step after registration.
+        try {
+          await watchStore(
+            result.accessToken,
+            signupContext.retailerKey || signupContext.store || ""
+          );
+          setWatchAdded(true);
+        } catch {
+          setWatchAddFailed(true);
+        }
       }
       setRegistered(true);
     } else {
@@ -126,7 +157,7 @@ export default function SignupPage() {
             {/* Auth mode toggle */}
             <div className="mb-6 grid grid-cols-2 gap-1 rounded-xl bg-zinc-100 p-1 dark:bg-zinc-800">
               <Link
-                href="/login"
+                href={nextPath === "/dashboard" ? "/login" : `/login?next=${encodeURIComponent(nextPath)}`}
                 className="rounded-lg px-3 py-2 text-center text-sm font-medium text-zinc-600 transition-colors hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
               >
                 Sign in
@@ -169,9 +200,21 @@ export default function SignupPage() {
               <div className="mb-5 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900 dark:border-blue-900/60 dark:bg-blue-950/30 dark:text-blue-200">
                 <p className="font-semibold">{signupContext.retailer} deal-alert setup</p>
                 <p className="mt-1 leading-5">
-                  Create your free account, then open any live {signupContext.retailer}{" "}
-                  deal and tap Watch to receive price-drop email alerts.
+                  Create your free account and we&apos;ll automatically watch{" "}
+                  {signupContext.retailer} for newly ingested deals. Matches arrive
+                  in a digest — never one email per deal.
                 </p>
+                {registered && watchAdded && (
+                  <p className="mt-2 font-medium text-emerald-700 dark:text-emerald-300">
+                    ✓ Store watch added — new-deal alerts are on.
+                  </p>
+                )}
+                {registered && watchAddFailed && (
+                  <p className="mt-2 font-medium text-amber-700 dark:text-amber-300">
+                    Account created. Return to the {signupContext.retailer} page and
+                    tap Watch once more to finish enabling alerts.
+                  </p>
+                )}
               </div>
             )}
 
@@ -180,7 +223,7 @@ export default function SignupPage() {
                 {error}
                 {errorStatus === 409 && (
                   <span className="ml-1">
-                    <Link href="/login" className="underline font-medium">
+                    <Link href={nextPath === "/dashboard" ? "/login" : `/login?next=${encodeURIComponent(nextPath)}`} className="underline font-medium">
                       Log in instead
                     </Link>
                   </span>
@@ -326,11 +369,11 @@ export default function SignupPage() {
                   mode="register"
                   label="Add a passkey for faster sign-in"
                   onError={setError}
-                  onSuccess={() => router.push("/dashboard")}
+                  onSuccess={() => router.push(nextPath)}
                 />
                 <button
                   type="button"
-                  onClick={() => router.push("/dashboard")}
+                  onClick={() => router.push(nextPath)}
                   className="mt-3 w-full text-center text-xs font-medium text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-50"
                 >
                   Skip for now
@@ -353,7 +396,7 @@ export default function SignupPage() {
                   email={email}
                   label="Sign in with a passkey"
                   onError={setError}
-                  onSuccess={() => router.push("/dashboard")}
+                  onSuccess={() => router.push(nextPath)}
                 />
                 {!email && (
                   <p className="mt-2 text-center text-xs text-zinc-400 dark:text-zinc-600">
@@ -366,7 +409,7 @@ export default function SignupPage() {
             <p className="mt-6 text-center text-sm text-zinc-500 dark:text-zinc-400">
               Already have an account?{" "}
               <Link
-                href="/login"
+                href={nextPath === "/dashboard" ? "/login" : `/login?next=${encodeURIComponent(nextPath)}`}
                 className="font-semibold text-zinc-900 hover:underline dark:text-zinc-50"
               >
                 Sign in

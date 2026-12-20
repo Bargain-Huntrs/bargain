@@ -95,7 +95,7 @@ export interface AnalysisResult {
   analysis_id: string;
   status: string;
   product_key: string;
-  cache: { state: "hit" | "miss" | "stale" | "negative"; age_seconds: number | null };
+  cache: { state: "hit" | "miss" | "stale" | "negative"; age_seconds: number | null; force_refresh_cooled_down?: boolean; retry_after_seconds?: number };
   match: { confidence: number; method: string; query_used: string; explanation: string };
   comps: CompsBlock | null;
   profit: ProfitBlock | null;

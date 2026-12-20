@@ -116,6 +116,16 @@ export default function ExtensionConnectPage() {
               >
                 Sign in to connect
               </Link>
+              <p className="mt-4 text-xs text-zinc-500 dark:text-zinc-400">
+                No account yet?{" "}
+                <Link
+                  href="/signup?next=/extension/connect/resume"
+                  className="font-semibold text-zinc-700 underline underline-offset-4 hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-zinc-50"
+                >
+                  Create one free
+                </Link>{" "}
+                — email and password is all it takes, and the free tier includes 25 fresh comp lookups a month.
+              </p>
             </>
           ) : null}
 

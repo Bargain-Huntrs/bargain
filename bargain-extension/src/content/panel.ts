@@ -416,6 +416,11 @@ export class LensPanel {
     } else if (degraded === "quota_exhausted") {
       this.body.appendChild(el("div", "info-strip", "Quota reached — showing your cached snapshot. Fresh lookups resume at reset."));
     }
+    if (cache.force_refresh_cooled_down) {
+      const mins = Math.max(1, Math.ceil((cache.retry_after_seconds || 0) / 60));
+      this.body.appendChild(el("div", "info-strip",
+        `These comps were freshly pulled ${ageLabel(cache.age_seconds) || "just now"} — eBay sold data doesn't move minute-to-minute, so the re-fetch was skipped and no lookup credit was used. Next fresh pull in ~${mins}m.`));
+    }
 
     // ── score ring ──
     const scoreRow = el("div", "score-row");
@@ -695,12 +700,13 @@ export class LensPanel {
     this.actions.appendChild(mkBtn("I bought this", "", () => this.cb.onBought()));
     this.actions.appendChild(mkBtn("Copy listing title", "", () => this.cb.onCopyTitle()));
     const cooldown = this.cb.forceRefreshCooldownSeconds();
-    const refreshBtn = mkBtn(cooldown > 0 ? `Refresh in ${cooldown}s` : "Force refresh", "", () => this.cb.onForceRefresh());
+    const cdLabel = cooldown > 90 ? `${Math.ceil(cooldown / 60)}m` : `${cooldown}s`;
+    const refreshBtn = mkBtn(cooldown > 0 ? `Refresh in ${cdLabel}` : "Force refresh", "", () => this.cb.onForceRefresh());
     if (cooldown > 0) {
       refreshBtn.disabled = true;
-      refreshBtn.title = "One force refresh per product per minute protects comp-provider quota";
+      refreshBtn.title = "Force refresh is rate-limited per product — sold comps do not move minute-to-minute, and re-fetches consume shared quota";
     } else {
-      refreshBtn.title = "Bypass cache and fetch fresh sold comps (uses quota; 60s cooldown)";
+      refreshBtn.title = "Bypass cache and fetch fresh sold comps (uses one lookup credit; 15-minute per-product cooldown)";
     }
     this.actions.appendChild(refreshBtn);
     this.actions.appendChild(mkBtn("Full analysis ↗", "", () => this.cb.onOpenFull()));

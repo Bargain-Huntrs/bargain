@@ -464,3 +464,123 @@ def test_web_refresh_token_rejected_by_extension_refresh(client, db_mock):
     web_refresh = create_refresh_token(str(user.id))
     resp = client.post("/api/v1/auth/extension/refresh", json={"token": web_refresh})
     assert resp.status_code == 401
+
+
+def _fresh_snapshot(db_mock, fetched_at=None):
+    """Install a pre-existing fresh snapshot for the PRODUCT's primary query."""
+    from app.services.comp_service import query_hash
+    q = "050446964590 KSM150PSER"
+    snap = CompSnapshot(
+        query_hash=query_hash(q),
+        query_text=q,
+        source="compsapi",
+        stats={"sold_count": 20, "median": 300.0, "p25": 280, "p75": 320, "sales_per_day_30d": 0.3, "latest_sold_at": None, "sold_count_30d": 9, "price_cv": 0.1},
+        sample_comps=[],
+        negative=False,
+        fetched_at=fetched_at or datetime.utcnow(),
+        expires_at=datetime.utcnow() + timedelta(hours=12),
+    )
+    db_mock.first_return_for(CompSnapshot, snap)
+    return snap
+
+
+def test_force_refresh_within_cooldown_serves_snapshot_free(client, db_mock):
+    """Force-refresh inside the 15-min minimum interval must NOT hit upstream
+    or consume quota — the existing snapshot is the fresh data, served labeled."""
+    user = _prime_user(db_mock)
+    token = _ext_token(user)
+    _fresh_snapshot(db_mock, fetched_at=datetime.utcnow() - timedelta(minutes=4))
+    mock_fetch = AsyncMock(return_value=_compsapi_payload(12))
+    with patch("app.routers.extension.fetch_compsapi", new=mock_fetch):
+        resp = client.post(
+            "/api/v1/extension/analyze",
+            json={"product": PRODUCT, "preferences": {"force_refresh": True}},
+            headers=_auth(token),
+        )
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    assert mock_fetch.await_count == 0  # no upstream call
+    assert data["quota"]["used"] == 0   # no fresh-lookup credit consumed
+    assert data["cache"]["force_refresh_cooled_down"] is True
+    assert data["cache"]["retry_after_seconds"] > 0
+    assert data["cache"]["state"] == "hit"
+
+
+def test_force_refresh_after_cooldown_refetches(client, db_mock):
+    """Force-refresh on a snapshot older than the minimum interval is a real
+    re-fetch: upstream call happens and one fresh-lookup credit is consumed."""
+    user = _prime_user(db_mock)
+    token = _ext_token(user)
+    _fresh_snapshot(db_mock, fetched_at=datetime.utcnow() - timedelta(minutes=20))
+    mock_fetch = AsyncMock(return_value=_compsapi_payload(12))
+    with patch("app.routers.extension.fetch_compsapi", new=mock_fetch):
+        resp = client.post(
+            "/api/v1/extension/analyze",
+            json={"product": PRODUCT, "preferences": {"force_refresh": True}},
+            headers=_auth(token),
+        )
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    assert mock_fetch.await_count >= 1
+    assert data["quota"]["used"] == 1
+    assert "force_refresh_cooled_down" not in data["cache"]
+
+
+def test_force_refresh_without_snapshot_fetches(client, db_mock):
+    """No cached snapshot at all — force refresh is an ordinary fresh lookup."""
+    user = _prime_user(db_mock)
+    token = _ext_token(user)
+    db_mock.first_return_for(CompSnapshot, None)
+    mock_fetch = AsyncMock(return_value=_compsapi_payload(12))
+    with patch("app.routers.extension.fetch_compsapi", new=mock_fetch):
+        resp = client.post(
+            "/api/v1/extension/analyze",
+            json={"product": PRODUCT, "preferences": {"force_refresh": True}},
+            headers=_auth(token),
+        )
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    assert mock_fetch.await_count >= 1
+    assert data["quota"]["used"] == 1
+
+
+def test_correct_query_reruns_with_user_query(client, db_mock):
+    """Correct-query reruns the original analysis input with the user's query
+    override, marks the match as user-corrected, and counts the correction."""
+    user = _prime_user(db_mock)
+    token = _ext_token(user)
+    payload = _compsapi_payload(12)
+    with patch("app.routers.extension.fetch_compsapi", new=AsyncMock(return_value=payload)):
+        resp = client.post("/api/v1/extension/analyze", json={"product": PRODUCT}, headers=_auth(token))
+    assert resp.status_code == 200, resp.text
+    analysis_id = resp.json()["analysis_id"]
+
+    # make the original analysis retrievable by id
+    analyses = [o for o in db_mock.added if isinstance(o, ExtensionAnalysis)]
+    assert analyses
+    db_mock.first_return_for(ExtensionAnalysis, analyses[0])
+
+    with patch("app.routers.extension.fetch_compsapi", new=AsyncMock(return_value=payload)):
+        resp2 = client.post(
+            f"/api/v1/extension/analyze/{analysis_id}/correct-query",
+            json={"query": "KitchenAid KSM150PSER mixer empire red"},
+            headers=_auth(token),
+        )
+    assert resp2.status_code == 200, resp2.text
+    data = resp2.json()
+    assert data["match"]["method"] == "user_corrected"
+    assert data["match"]["query_used"] == "KitchenAid KSM150PSER mixer empire red"
+    assert data["corrected_from"] == analysis_id
+
+
+def test_correct_query_rejects_other_users_analysis(client, db_mock):
+    user = _prime_user(db_mock)
+    token = _ext_token(user)
+    db_mock.first_return_for(ExtensionAnalysis, None)  # not found for this user
+    import uuid as _uuid
+    resp = client.post(
+        f"/api/v1/extension/analyze/{_uuid.uuid4()}/correct-query",
+        json={"query": "some query"},
+        headers=_auth(token),
+    )
+    assert resp.status_code == 404

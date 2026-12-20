@@ -65,7 +65,7 @@ function rememberCorrection(p: ExtractedProduct, q: string | null) {
   }
 }
 
-const FORCE_REFRESH_COOLDOWN_MS = 60_000;
+const FORCE_REFRESH_COOLDOWN_MS = 15 * 60_000; // matches the server-side minimum re-fetch interval
 function forceRefreshStorageKey(p: ExtractedProduct): string {
   return `lens-force-refresh-at:${productKey(p)}`;
 }
@@ -190,7 +190,8 @@ async function forceRefresh() {
   const p = await ensurePanel();
   if (remaining > 0) {
     if (currentResult) p.render(currentResult, product);
-    p.notify(`Fresh comps were just pulled for this product — force refresh unlocks in ${Math.ceil(remaining / 1000)}s.`);
+    const secs = Math.ceil(remaining / 1000);
+    p.notify(`Fresh comps were just pulled for this product — force refresh unlocks in ${secs > 90 ? `~${Math.ceil(secs / 60)}m` : `${secs}s`}.`);
     return;
   }
   markForceRefresh(product);

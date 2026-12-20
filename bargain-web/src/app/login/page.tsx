@@ -61,7 +61,7 @@ export default function LoginPage() {
                 Sign in
               </span>
               <Link
-                href="/signup"
+                href={nextPath === "/dashboard" ? "/signup" : `/signup?next=${encodeURIComponent(nextPath)}`}
                 className="rounded-lg px-3 py-2 text-center text-sm font-medium text-zinc-600 transition-colors hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
               >
                 Get started
@@ -161,7 +161,7 @@ export default function LoginPage() {
             <p className="mt-6 text-center text-sm text-zinc-500 dark:text-zinc-400">
               Don&apos;t have an account?{" "}
               <Link
-                href="/signup"
+                href={nextPath === "/dashboard" ? "/signup" : `/signup?next=${encodeURIComponent(nextPath)}`}
                 className="font-semibold text-zinc-900 hover:underline dark:text-zinc-50"
               >
                 Get started free

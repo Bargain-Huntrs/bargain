@@ -81,6 +81,13 @@ TIER_FRESH_LOOKUP_QUOTA = {
 }
 
 PAIRING_TTL_SECONDS = 300
+# Force-refresh abuse guard. Forced re-fetch is the ONLY path that bypasses
+# the shared snapshot cache, so without a floor one user could burn the shared
+# upstream comp budget re-pulling identical rows. Sold comps move on a
+# timescale of hours, not seconds — within this window the existing snapshot
+# IS the fresh data, so we serve it labeled instead of refetching, and no
+# fresh-lookup credit is consumed.
+FORCE_REFRESH_MIN_INTERVAL = timedelta(minutes=15)
 POSITIVE_TTL = timedelta(hours=settings.COMPS_CACHE_TTL_HOURS)
 NEGATIVE_TTL = timedelta(hours=settings.COMPS_NEGATIVE_TTL_HOURS)
 
@@ -559,7 +566,14 @@ async def _analyze_core(
     degraded = None
 
     # 3. decide whether a fresh upstream lookup is needed (and affordable)
-    needs_fetch = prefs.force_refresh or not fresh
+    force_cooled_down = False
+    force_retry_after = 0
+    if prefs.force_refresh and snapshot is not None and snapshot.fetched_at:
+        snap_age = now - snapshot.fetched_at
+        if snap_age < FORCE_REFRESH_MIN_INTERVAL:
+            force_cooled_down = True
+            force_retry_after = int((FORCE_REFRESH_MIN_INTERVAL - snap_age).total_seconds())
+    needs_fetch = (prefs.force_refresh and not force_cooled_down) or not fresh
     usage = None
     if needs_fetch:
         usage = _usage_row(db, user)
@@ -677,6 +691,9 @@ async def _analyze_core(
         analysis_input, product, pkey, snapshot, cache_state, cache_age,
         match, profit, score, quota, degraded,
     )
+    if force_cooled_down:
+        result["cache"]["force_refresh_cooled_down"] = True
+        result["cache"]["retry_after_seconds"] = force_retry_after
     result["analysis_id"] = str(analysis.id)
     result["status"] = "ready"
     analysis.result = result

@@ -107,7 +107,7 @@ export default function WatchButton({
             ? "Watching — click to stop price-drop alerts for this deal"
             : "Watch this deal — get an email when the price drops"
         }
-        className={`inline-flex min-h-12 w-full items-center justify-center gap-2.5 rounded-xl px-5 py-3.5 text-base font-extrabold tracking-tight shadow-lg transition-all disabled:opacity-60 sm:w-auto sm:min-w-56 ${
+        className={`inline-flex min-h-12 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 py-3.5 text-base font-extrabold tracking-tight shadow-lg transition-all disabled:opacity-60 ${
           watching
             ? "bg-white text-blue-700 shadow-blue-950/20 hover:bg-blue-50"
             : "bg-blue-500 text-white shadow-blue-950/30 hover:-translate-y-0.5 hover:bg-blue-400"

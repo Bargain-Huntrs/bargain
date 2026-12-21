@@ -883,17 +883,17 @@ def main() -> None:
         return plats
 
     # Owner approval gate (directive 2026-12-20): an item carrying
-    # "approved": false never publishes — it stays pending until the owner
-    # flips the flag. Legacy items without the field are unaffected.
+    # only items explicitly carrying "approved": true publish.
+    # Everything else — false, missing, anything — stays pending.
     unapproved = [i for i in queue
-                  if i["date"] <= today and i.get("approved") is False
+                  if i["date"] <= today and i.get("approved") is not True
                   and expected(i) - set(state.get(i["date"], {}))]
     if unapproved:
-        print(f"::warning title=social::{len(unapproved)} due post(s) HELD — approved:false (owner gate)")
+        print(f"::warning title=social::{len(unapproved)} due post(s) HELD — awaiting owner approval")
     due = sorted(
         (item for item in queue
          if item["date"] <= today
-         and item.get("approved") is not False
+         and item.get("approved") is True
          and expected(item) - set(state.get(item["date"], {}))),
         key=lambda i: i["date"],
     )[-1:]

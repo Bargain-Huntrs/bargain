@@ -882,9 +882,18 @@ def main() -> None:
             plats.add("reddit")
         return plats
 
+    # Owner approval gate (directive 2026-12-20): an item carrying
+    # "approved": false never publishes — it stays pending until the owner
+    # flips the flag. Legacy items without the field are unaffected.
+    unapproved = [i for i in queue
+                  if i["date"] <= today and i.get("approved") is False
+                  and expected(i) - set(state.get(i["date"], {}))]
+    if unapproved:
+        print(f"::warning title=social::{len(unapproved)} due post(s) HELD — approved:false (owner gate)")
     due = sorted(
         (item for item in queue
          if item["date"] <= today
+         and item.get("approved") is not False
          and expected(item) - set(state.get(item["date"], {}))),
         key=lambda i: i["date"],
     )[-1:]

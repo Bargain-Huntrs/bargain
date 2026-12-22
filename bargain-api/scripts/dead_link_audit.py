@@ -114,6 +114,34 @@ def main():
                 (row_id,),
             )
 
+    # Foreign-attribution sweep — no HTTP needed. Any active deal whose
+    # buy_url is an affiliate tracker NOT carrying our ids pays someone else.
+    # (Found live 2026-12-22: bensbargains CJ id + foreign impact id 10531 in
+    # active inventory, ingested through the RSS extraction hole.)
+    cur.execute("""
+        SELECT id, buy_url FROM arbitrage_deals
+        WHERE status = 'active' AND (
+            buy_url ILIKE ANY(ARRAY['%kqzyfj%','%dpbolvw%','%jdoqocy%','%tkqlhce%','%anrdoezrs%',
+                                    '%shareasale.com%','%avantlink.com%','%awin1.com%','%linksynergy.com%',
+                                    '%skimlinks.com%','%redirectingat.com%'])
+            OR ((buy_url ILIKE '%sjv.io%' OR buy_url ILIKE '%pxf.io%' OR buy_url ILIKE '%goto.%')
+                AND buy_url NOT ILIKE '%1208408%')
+            OR (buy_url ILIKE '%amazon.com%' AND buy_url ILIKE '%tag=%' AND buy_url NOT ILIKE '%tag=bargain0ae-20%')
+        )
+    """)
+    foreign = cur.fetchall()
+    if foreign and not args.dry_run:
+        for row_id, url in foreign:
+            cur.execute(
+                "UPDATE arbitrage_deals SET status = 'archived', "
+                "dead_report_count = COALESCE(dead_report_count, 0) + 1 WHERE id = %s",
+                (row_id,),
+            )
+    if foreign:
+        log_line(f"  foreign-attribution: {len(foreign)} deal(s){' archived' if not args.dry_run else ''} paying third parties")
+        for row_id, url in foreign[:10]:
+            log_line(f"  foreign: id={row_id} {url[:90]}")
+
     mode = "DRY-RUN " if args.dry_run else ""
     log_line(
         f"{mode}audit: {len(rows)} probed — {ok} ok, {len(dead)} dead"

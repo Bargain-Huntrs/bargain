@@ -192,11 +192,20 @@ class ImpactPromoCode:
     end_date: Optional[datetime] = None
 
 
+_campaigns_cache: tuple[float, list] = (0.0, [])
+_CAMPAIGNS_TTL = 6 * 3600  # campaigns change rarely; cache 6h
+
+
 async def fetch_campaigns() -> list[ImpactCampaign]:
-    """Fetch all brand partnership campaigns."""
+    """Fetch all brand partnership campaigns (cached 6h; 429s return stale cache)."""
     if not _is_configured():
         logger.info("Impact.com not configured — skipping")
         return []
+
+    global _campaigns_cache
+    cached_at, cached = _campaigns_cache
+    if cached and (datetime.utcnow().timestamp() - cached_at) < _CAMPAIGNS_TTL:
+        return cached
 
     sid = settings.IMPACT_ACCOUNT_SID
     auth = _get_auth()
@@ -211,6 +220,9 @@ async def fetch_campaigns() -> list[ImpactCampaign]:
                 resp = await client.get(url, auth=auth, headers=headers, params={"PageSize": "100", "Page": str(page)})
 
                 if resp.status_code != 200:
+                    if resp.status_code == 429 and cached:
+                        logger.warning("Impact campaigns 429 — serving stale cache")
+                        return cached
                     logger.warning(f"Impact campaigns error: {resp.status_code}")
                     return campaigns
 
@@ -236,6 +248,8 @@ async def fetch_campaigns() -> list[ImpactCampaign]:
     except Exception as e:
         logger.error(f"Impact campaigns fetch failed: {e}")
 
+    if campaigns:
+        _campaigns_cache = (datetime.utcnow().timestamp(), campaigns)
     logger.info(f"Impact: {len(campaigns)} campaigns")
     return campaigns
 

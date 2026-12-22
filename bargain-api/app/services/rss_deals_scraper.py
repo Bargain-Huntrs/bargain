@@ -370,8 +370,11 @@ def save_rss_deals_to_database(deals: list[RSSDeal], db_session) -> int:
                 # Use the actual product URL with affiliate tag
                 buy_url = add_affiliate_tag(deal.product_url, deal.retailer)
             else:
-                # Try to affiliate-tag the deal URL itself
-                buy_url = add_affiliate_tag(deal.deal_url, deal.retailer)
+                # No direct merchant URL extractable — saving would link the
+                # aggregator's post page (slickdeals/dansdeals): zero commission
+                # and visitors leak to a competitor. Worthless by definition.
+                logger.debug(f"Skipping RSS deal with no merchant URL: {deal.title[:60]}")
+                continue
 
             original_price = deal.original_price or deal.deal_price
             net_profit = original_price - deal.deal_price if original_price else D("0")

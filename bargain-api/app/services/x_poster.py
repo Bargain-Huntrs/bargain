@@ -540,7 +540,69 @@ def _format_deal_tweet(
     return tweet
 
 
-async def _post_to_channel(api_key: str, channel_id: str, text: str, image_url: Optional[str] = None, service: str = "twitter") -> dict:
+async def _cull_stalest_queued_post(api_key: str, org_id: str, channel_id: str) -> Optional[str]:
+    """Delete the stalest queued post (earliest dueAt) on a full channel.
+
+    Returns the deleted post id, or None on failure. Used to free a slot
+    when shareNext is rejected because the queue is at its plan cap.
+    """
+    query = """
+    query Stalest($input: PostsInput!) {
+      posts(input: $input) {
+        edges { node { id dueAt } }
+      }
+    }
+    """
+    delete_mutation = """
+    mutation DeletePost($input: DeletePostInput!) {
+      deletePost(input: $input) {
+        __typename
+        ... on PostActionSuccess { post { id } }
+        ... on MutationError { message }
+      }
+    }
+    """
+    try:
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            resp = await client.post(
+                BUFFER_API_URL,
+                json={
+                    "query": query,
+                    "variables": {
+                        "input": {
+                            "organizationId": org_id,
+                            "filter": {"status": "scheduled", "channelIds": [channel_id]},
+                        }
+                    },
+                },
+                headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+            )
+            edges = (resp.json().get("data") or {}).get("posts", {}).get("edges", [])
+            if not edges:
+                return None
+            stalest = min(
+                (e["node"] for e in edges if e["node"].get("dueAt")),
+                key=lambda n: n["dueAt"],
+                default=None,
+            )
+            if not stalest:
+                return None
+            dresp = await client.post(
+                BUFFER_API_URL,
+                json={"query": delete_mutation, "variables": {"input": {"id": stalest["id"]}}},
+                headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+            )
+            dresult = (dresp.json().get("data") or {}).get("deletePost", {})
+            if dresult.get("__typename") == "PostActionSuccess":
+                logger.info(f"Culled stale queued post {stalest['id']} on channel {channel_id[:8]}")
+                return stalest["id"]
+            logger.warning(f"Queue cull failed on {channel_id[:8]}: {dresult.get('message')}")
+    except Exception as e:
+        logger.warning(f"Queue cull error on {channel_id[:8]}: {e}")
+    return None
+
+
+async def _post_to_channel(api_key: str, channel_id: str, text: str, image_url: Optional[str] = None, service: str = "twitter", share_mode: str = "addToQueue") -> dict:
     """Post to a single Buffer channel via GraphQL API."""
     mutation = """
     mutation CreatePost($input: CreatePostInput!) {
@@ -563,7 +625,7 @@ async def _post_to_channel(api_key: str, channel_id: str, text: str, image_url: 
         "channelId": channel_id,
         "text": text,
         "schedulingType": "automatic",
-        "mode": "addToQueue",
+        "mode": share_mode,
         "assets": [],
     }
 
@@ -730,23 +792,57 @@ async def post_to_buffer(tweet_text: str, image_url: Optional[str] = None) -> di
         api_key, org_id, active_channel_ids
     )
 
-    # Skip channels that are individually at the queue limit
+    # Channels at the queue limit don't get skipped — fresh deals take the
+    # priority lane (shareNext = publish at the channel's next slot, ahead of
+    # the stale backlog). Queues drain ~1-2/day while scraping queues more,
+    # so addToQueue behind a saturated queue means deals publish days stale;
+    # price errors are often dead by then. If shareNext is itself rejected
+    # for queue depth, cull the stalest queued post and retry once.
     at_limit_channels = {
         cid for cid in active_channel_ids
         if per_channel_counts.get(cid, 0) >= max_queue
     }
+    priority_results: list = []
     if at_limit_channels:
-        logger.warning(
-            f"Buffer channels at queue limit ({at_limit_channels}). Skipping them."
+        logger.info(
+            f"Buffer queues at limit ({at_limit_channels}) — posting via shareNext priority lane"
         )
-        channels = [(cid, svc) for cid, svc in channels if cid not in at_limit_channels]
+        normal_channels = [(cid, svc) for cid, svc in channels if cid not in at_limit_channels]
+        for cid, svc in [c for c in channels if c[0] in at_limit_channels]:
+            result = await _post_to_channel(
+                api_key, cid, _retag_utm_source(tweet_text, svc), image_url, svc,
+                share_mode="shareNext",
+            )
+            if result.get("status") == "error":
+                culled = await _cull_stalest_queued_post(api_key, org_id, cid)
+                if culled:
+                    result = await _post_to_channel(
+                        api_key, cid, _retag_utm_source(tweet_text, svc), image_url, svc,
+                        share_mode="shareNext",
+                    )
+            priority_results.append(result)
+        channels = normal_channels
         if not channels:
+            successes = [r for r in priority_results if isinstance(r, dict) and r.get("status") == "success"]
+            failures = [r for r in priority_results if isinstance(r, dict) and r.get("status") == "error"]
+            if successes:
+                return {
+                    "status": "success",
+                    "post_id": successes[0].get("post_id"),
+                    "channels_posted": len(successes),
+                    "channels_failed": len(failures),
+                    "skipped_channels": list(disconnected_channels),
+                    "priority_lane": True,
+                    "results": priority_results,
+                }
             total = sum(per_channel_counts.values())
             return {
                 "status": "queue_full",
                 "queue_count": total,
                 "max_queue": max_queue,
-                "error": f"Buffer queue full for all active channels",
+                "error": "Buffer queue full for all active channels and priority lane rejected",
+                "skipped_channels": list(disconnected_channels | at_limit_channels),
+                "results": priority_results,
             }
 
     # Post to all healthy channels concurrently. Buffer shares one text
@@ -756,10 +852,15 @@ async def post_to_buffer(tweet_text: str, image_url: Optional[str] = None) -> di
         _post_to_channel(api_key, cid, _retag_utm_source(tweet_text, svc), image_url, svc)
         for cid, svc in channels
     ]
-    results = await asyncio.gather(*tasks, return_exceptions=True)
+    results = priority_results + list(await asyncio.gather(*tasks, return_exceptions=True))
 
     successes = [r for r in results if isinstance(r, dict) and r.get("status") == "success"]
     failures = [r for r in results if isinstance(r, dict) and r.get("status") == "error"]
+
+    lane_failed = {
+        r["channel_id"] for r in priority_results
+        if isinstance(r, dict) and r.get("status") == "error" and r.get("channel_id")
+    }
 
     if successes:
         return {
@@ -767,14 +868,14 @@ async def post_to_buffer(tweet_text: str, image_url: Optional[str] = None) -> di
             "post_id": successes[0].get("post_id"),
             "channels_posted": len(successes),
             "channels_failed": len(failures),
-            "skipped_channels": list(disconnected_channels | at_limit_channels),
+            "skipped_channels": list(disconnected_channels | lane_failed),
             "results": results,
         }
     else:
         return {
             "status": "error",
             "error": "; ".join(f.get("error", "?") for f in failures) or "All channels failed",
-            "skipped_channels": list(disconnected_channels | at_limit_channels),
+            "skipped_channels": list(disconnected_channels | lane_failed | at_limit_channels),
             "results": results,
         }
 

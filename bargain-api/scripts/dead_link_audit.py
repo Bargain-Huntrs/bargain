@@ -106,7 +106,13 @@ def main():
 
     if not args.dry_run:
         for row_id, url, status, final_url in dead:
-            cur.execute("UPDATE arbitrage_deals SET status = 'archived' WHERE id = %s", (row_id,))
+            # dead_report_count>0 permanently suppresses re-ingestion of the
+            # same product by the impact/amazon scrapers (dead stays dead).
+            cur.execute(
+                "UPDATE arbitrage_deals SET status = 'archived', "
+                "dead_report_count = COALESCE(dead_report_count, 0) + 1 WHERE id = %s",
+                (row_id,),
+            )
 
     mode = "DRY-RUN " if args.dry_run else ""
     log_line(

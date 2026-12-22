@@ -10,3 +10,5 @@
 - [ ] 2026-12-20 | exec-engineer sweep: no change — all dirty paths remain foreign claim-scoped (`.devin` churn + `.devin/lens-verify` evidence 37-41h + drafts). Nothing touched, report only.
 
 - [ ] 2026-12-21 | exec-engineer sweep: `.devin/lens-verify/` p1-* artifacts + `.devin/drafts/` specs ~3d stale (>48h) — commit-or-delete by owning agent. Otherwise clean, in sync w/ origin.
+
+- [ ] 2026-12-22 | exec-engineer sweep: behind-1 resolved via ff-pull (social cards). `.devin/lens-verify/` p1-* artifacts + `.devin/drafts/{comps-data-validation,reseller-extension-spec}.md` ~85-89h stale (>48h) — commit-or-delete by owning agent. Otherwise clean, in sync.

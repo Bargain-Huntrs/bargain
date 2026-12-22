@@ -7,6 +7,7 @@ import Footer from "@/components/Footer";
 import PriceHistoryChart from "@/components/PriceHistoryChart";
 import AiVerdict from "@/components/AiVerdict";
 import DealPriceAlertCapture from "@/components/DealPriceAlertCapture";
+import NewsletterPopup from "@/components/NewsletterPopup";
 import {
   reportDeadDeal,
   type ArbitrageDeal,
@@ -180,6 +181,8 @@ export default function DealPageClient({
           <PriceHistoryChart deal={deal} initialHistory={initialHistory} />
         </div>
       </main>
+
+      <NewsletterPopup />
 
       <Footer />
     </div>

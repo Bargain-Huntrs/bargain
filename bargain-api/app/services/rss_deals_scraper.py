@@ -186,11 +186,28 @@ def _extract_amazon_asin(text: str) -> Optional[str]:
     return None
 
 
+# Affiliate tracker hosts — a URL on one of these is never a direct merchant
+# link. RSS feeds (esp. bensbargains) embed THEIR OWN tagged affiliate links in
+# item descriptions; extracting them re-publishes a competitor's affiliate link
+# on our site, paying them for our clicks. (Found live 2026-12-22: 4 active
+# deals carrying bensbargains' CJ publisher id 404255.)
+_SKIP_IN_EXTRACTION = (
+    # aggregator post pages
+    "slickdeals.net", "techbargains.com", "bensbargains.com", "dansdeals.com",
+    # affiliate tracker/redirect hosts (any network — ours or theirs; the
+    # pipeline re-tags clean merchant URLs downstream regardless)
+    "kqzyfj.com", "dpbolvw.net", "dpbolvw.com", "jdoqocy.com", "tkqlhce.com",
+    "anrdoezrs.net", "cj.com", "sjv.io", "goto.walmart.com", "avantlink.com",
+    "shareasale.com", "linksynergy.com", "awin1.com", "skimlinks.com",
+    "redirectingat.com", "go.redirectingat.com", "rakuten.com", "ebates.com",
+)
+
+
 def _extract_product_url(description: str) -> str:
     """Extract a direct product URL from text."""
     urls = re.findall(r'https?://[^\s<>"\']+', description)
     for url in urls:
-        if any(skip in url for skip in ["slickdeals.net", "techbargains.com", "bensbargains.com", "dansdeals.com"]):
+        if any(skip in url for skip in _SKIP_IN_EXTRACTION):
             continue
         return url
     return ""

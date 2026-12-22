@@ -659,6 +659,12 @@ async def fetch_all_impact_deals() -> list[dict]:
         if _is_non_english_title(product.name):
             filtered_count += 1
             continue
+        # Skip regional storefront campaigns (OnePlus FR, IN-Lenovo, …) —
+        # US buyers can't purchase there, so every click is a dead end
+        retailer_key = _normalize_retailer(product.campaign_name)
+        if _is_regional_campaign(product.campaign_name or "", retailer_key):
+            filtered_count += 1
+            continue
 
         discount = 0
         if product.original_price and product.price and product.original_price > product.price:
@@ -671,7 +677,7 @@ async def fetch_all_impact_deals() -> list[dict]:
             "deal_price": float(product.price) if product.price else None,
             "original_price": float(product.original_price) if product.original_price else None,
             "discount_percent": discount,
-            "retailer": _normalize_retailer(product.campaign_name),
+            "retailer": retailer_key,
             "network": "impact",
             "campaign_id": product.campaign_id,
             "category": product.category,
@@ -684,6 +690,23 @@ async def fetch_all_impact_deals() -> list[dict]:
         )
     logger.info(f"Impact: returning {len(deals)} deals")
     return deals
+
+
+# Regional storefront campaigns that don't serve US buyers — their products
+# have English titles and clean redirect URLs, so they slip past the URL/title
+# localization filters, but the click lands on a French/Indian/etc storefront
+# with EUR/INR pricing and no US shipping. Dead-end clicks, zero conversion.
+# (Found live 2026-12-22: 13 active oneplus_fr deals in a US-facing inventory.)
+_REGIONAL_CAMPAIGN_RE = re.compile(
+    r"(?:^|[^A-Za-z])(FR|DE|IT|ES|JP|BR|IN|India)(?:[^A-Za-z]|$)"
+)
+_REGIONAL_RETAILER_SUFFIXES = ("_fr", "_de", "_in", "_it", "_es", "_jp", "_br")
+
+
+def _is_regional_campaign(campaign_name: str, retailer_key: str) -> bool:
+    if campaign_name and _REGIONAL_CAMPAIGN_RE.search(campaign_name):
+        return True
+    return any(retailer_key.endswith(sfx) for sfx in _REGIONAL_RETAILER_SUFFIXES)
 
 
 def _normalize_retailer(campaign_name: str) -> str:

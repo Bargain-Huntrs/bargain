@@ -3,6 +3,8 @@
 
 - The owner's name is **Obdul Reid** — spelled O-B-D-U-L. Never "Abdul", never any other variant.
 - Any email, letter, signature, or message signed on behalf of the owner MUST use "Obdul Reid". Verify the spelling before sending.
+**Exception per owner directive 2026-12-21 (FINAL):** marketing, drip, nurture, welcome, and cold-outreach email NEVER uses the owner's name — signatures are always the brand/team voice ("The <Brand> Team" or a role account). "Obdul Reid" appears only on messages the owner personally writes or explicitly approves as a specific one-off. When in doubt, use the team voice.
+
 
 
 ## SMS Provider: Telnyx ONLY

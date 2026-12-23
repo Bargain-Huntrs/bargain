@@ -1,0 +1,39 @@
+{
+  "started_at": "2026-12-19T07:29:49.726Z",
+  "onboardingText": "◆ BargainHuntrs Lens Find it. Flip it. Profit. Know what it sells for before you buy it. Lens watches supported Walmart, Target, and Best Buy product pages and overlays real eBay sold comps, condition-aware pricing, profit after fees, velocity, and an honest flip-confidence score — right where sourcing decisions happen. 1 Connect once Securely pair Lens with your BargainHuntrs account. Login stays on bargainhuntrs.com; the extension receives scoped rotating credentials. 2 Browse retail Open a su",
+  "pages": {
+    "bestbuy_refurb_initial": {
+      "present": true,
+      "text": " :host { all: initial; font-family: ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif; } * { box-sizing: border-box; margin: 0; padding: 0; } .lens-root { position: fixed; top: 96px; right: 16px; width: 340px; max-height: calc(100vh - 128px); z-index: 2147483646; display: flex; flex-direction: column; background: linear-gradient(160deg, #0d1220 0%, #101828 100%); border: 1px solid #1f2a44; border-radius: 14px; box-shadow: 0 12px 40px rgba(0,0,0,0.55), 0 0 0 1px rgba(245,176,65,0.06); color: #e6ebf5; overflow: hidden; transition: transform .25s ease, opacity .25s ease; } .lens-root.collapsed { transform: translateX(calc(100% - 44px)); } .lens-root.collapsed .lens-body, .lens-root.collapsed .lens-actions { display: none; } .lens-header { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: rgba(245,176,65,0.07); border-bottom: 1px solid #1f2a44; cursor: default; user-select: none; } .lens-dot { width: 22px; height: 22px; border-radius: 6px; flex: none; background: radial-gradient(circle at 35% 35%, #f5b041, #b97a12); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800; color: #101828; } .lens-ti",
+      "condition": "Item condition: Refurbished · mixed-condition comps",
+      "links": [],
+      "roverHrefs": [],
+      "allRover": false,
+      "queryInput": "Apple MQD83AM/A refurbished",
+      "refreshText": "Force refresh",
+      "refreshDisabled": false
+    },
+    "bestbuy_refurb_after_correction": {
+      "present": true,
+      "text": " :host { all: initial; font-family: ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif; } * { box-sizing: border-box; margin: 0; padding: 0; } .lens-root { position: fixed; top: 96px; right: 16px; width: 340px; max-height: calc(100vh - 128px); z-index: 2147483646; display: flex; flex-direction: column; background: linear-gradient(160deg, #0d1220 0%, #101828 100%); border: 1px solid #1f2a44; border-radius: 14px; box-shadow: 0 12px 40px rgba(0,0,0,0.55), 0 0 0 1px rgba(245,176,65,0.06); color: #e6ebf5; overflow: hidden; transition: transform .25s ease, opacity .25s ease; } .lens-root.collapsed { transform: translateX(calc(100% - 44px)); } .lens-root.collapsed .lens-body, .lens-root.collapsed .lens-actions { display: none; } .lens-header { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: rgba(245,176,65,0.07); border-bottom: 1px solid #1f2a44; cursor: default; user-select: none; } .lens-dot { width: 22px; height: 22px; border-radius: 6px; flex: none; background: radial-gradient(circle at 35% 35%, #f5b041, #b97a12); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800; color: #101828; } .lens-ti",
+      "condition": "Item condition: Refurbished · mixed-condition comps",
+      "links": [],
+      "roverHrefs": [],
+      "allRover": false,
+      "queryInput": "Apple MQD83AM/A refurbished",
+      "refreshText": "Force refresh",
+      "refreshDisabled": false
+    },
+    "bestbuy_refurb_remembered_reload": {
+      "present": false
+    },
+    "bestbuy_new": {
+      "present": false
+    },
+    "walmart_lego": {
+      "present": false
+    }
+  },
+  "correction_error": "Cannot read properties of undefined (reading 'includes')",
+  "finished_at": "2026-12-19T07:30:49.800Z"
+}

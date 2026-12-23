@@ -203,6 +203,8 @@ def _user_payload(user: User) -> dict:
         "phoneNumber": user.phone_number,
         "emailVerified": user.email_verified,
         "phoneVerified": user.phone_verified,
+        "referralCode": user.referral_code,
+        "createdAt": user.created_at.isoformat() if user.created_at else None,
     }
 
 
@@ -601,6 +603,7 @@ async def phone_confirm(request: Request, body: PhoneConfirmRequest):
     try:
         result = await check_sms_verification(phone, code)
     except TelnyxVerifyError as e:
+        logger.warning("phone/confirm upstream error for %s: %s", phone, e.detail)
         raise HTTPException(
             status_code=502 if e.retryable else 400,
             detail="Verification provider error — try again" if e.retryable else "Wrong or expired code — request a new one",

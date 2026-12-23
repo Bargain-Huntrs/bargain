@@ -87,6 +87,12 @@ const TABS: { key: TabKey; label: string; hint: string }[] = [
   { key: "tools", label: "Tools", hint: "Calculators and generators — no need to leave your HQ" },
 ];
 
+const NAV_SECTIONS: { title: string; keys: TabKey[] }[] = [
+  { title: "Pipeline", keys: ["haul", "saved", "shopping", "wishlist"] },
+  { title: "Intel", keys: ["bolo", "watchlist", "alerts"] },
+  { title: "Business", keys: ["dropship", "tools"] },
+];
+
 const TOOLS: { key: ToolKey; label: string; desc: string }[] = [
   { key: "profit", label: "Profit Calculator", desc: "Net profit, ROI & fees before you buy" },
   { key: "listing", label: "Listing Generator", desc: "Optimized title, description & pricing" },
@@ -662,6 +668,13 @@ export default function DashboardPage() {
     );
   }
 
+  const tabCount = (key: TabKey): number => {
+    if (key === "haul") return haul.length;
+    if (key === "saved") return savedDeals.length;
+    if (key === "watchlist") return items.length;
+    return listItems.filter((i) => i.list_type === key).length;
+  };
+
   return (
     <div className="min-h-full bg-zinc-50 dark:bg-zinc-950">
       <header className="border-b border-zinc-200 bg-white px-6 py-4 dark:border-zinc-800 dark:bg-zinc-900">
@@ -696,7 +709,69 @@ export default function DashboardPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-6 py-12">
+      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+      <div className="flex flex-col gap-6 md:flex-row">
+        {/* CRM sidebar — menu lives on the left. Mobile falls back to the
+            horizontal tab row inside the content column. */}
+        <aside className="hidden w-52 shrink-0 md:block">
+          <nav className="sticky top-6 space-y-5">
+            {NAV_SECTIONS.map((sec) => (
+              <div key={sec.title}>
+                <p className="px-3 text-[10px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+                  {sec.title}
+                </p>
+                <div className="mt-1 space-y-0.5">
+                  {sec.keys.map((key) => {
+                    const t = TABS.find((x) => x.key === key);
+                    if (!t) return null;
+                    const count = tabCount(key);
+                    const active = tab === key;
+                    return (
+                      <button
+                        key={key}
+                        onClick={() => setTab(key)}
+                        className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors ${
+                          active
+                            ? "bg-zinc-900 text-white dark:bg-zinc-50 dark:text-zinc-900"
+                            : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
+                        }`}
+                      >
+                        <span>{t.label}</span>
+                        {count > 0 && (
+                          <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${active ? "bg-white/20" : "bg-zinc-200 dark:bg-zinc-700"}`}>
+                            {count}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+            <div>
+              <p className="px-3 text-[10px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+                Account
+              </p>
+              <div className="mt-1 space-y-0.5">
+                {([
+                  ["/referrals", "Referrals"],
+                  ["/coupons", "Coupon Codes"],
+                  ["/settings/profile", "Profile"],
+                  ["/settings", "Settings"],
+                ] as const).map(([href, label]) => (
+                  <Link
+                    key={href}
+                    href={href}
+                    className="block rounded-lg px-3 py-2 text-sm font-medium text-zinc-600 transition-colors hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
+                  >
+                    {label}
+                  </Link>
+                ))}
+              </div>
+            </div>
+          </nav>
+        </aside>
+        <div className="min-w-0 flex-1">
         {error && (
           <div className="mb-6 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-600 dark:bg-red-950 dark:text-red-400">
             {error}
@@ -866,7 +941,7 @@ export default function DashboardPage() {
 
         {/* Tabs */}
         <div className="mt-8">
-          <div className="flex gap-1 overflow-x-auto rounded-xl border border-zinc-200 bg-white p-1 dark:border-zinc-800 dark:bg-zinc-900">
+          <div className="flex gap-1 overflow-x-auto rounded-xl border border-zinc-200 bg-white p-1 md:hidden dark:border-zinc-800 dark:bg-zinc-900">
             {TABS.map((t) => (
               <button
                 key={t.key}
@@ -1433,6 +1508,8 @@ export default function DashboardPage() {
             </div>
           </Link>
         </div>
+        </div>
+      </div>
       </main>
     </div>
   );

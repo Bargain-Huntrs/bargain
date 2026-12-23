@@ -4,6 +4,14 @@ import Footer from "@/components/Footer";
 
 const SETTINGS_CARDS = [
   {
+    href: "/settings/profile",
+    eyebrow: "Identity",
+    title: "Profile",
+    description: "Your name, public nickname, referral code, and account details.",
+    accent: "border-zinc-200 bg-zinc-100 text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300",
+    icon: "ID",
+  },
+  {
     href: "/settings/security",
     eyebrow: "Account protection",
     title: "Security & passkeys",

@@ -1528,6 +1528,25 @@ export async function getCrmMembers(
   return fetchWithAuth(`/api/v1/crm/members?${qs.toString()}`, token);
 }
 
+export type CrmMemberDetail = {
+  id: string;
+  email: string;
+  name: string;
+  tier: string;
+  role: string;
+  emailVerified: boolean;
+  phoneVerified: boolean;
+  alertPrefs: { email: boolean; sms: boolean; discord: boolean; telegram: boolean; push: boolean };
+  affiliateClicks: number;
+  submittedDeals: number;
+  createdAt: string | null;
+  activities: { id: string; type: string; body: string; dueAt: string | null; doneAt: string | null; createdAt: string | null }[];
+};
+
+export async function getCrmMemberDetail(token: string, userId: string): Promise<CrmMemberDetail> {
+  return fetchWithAuth(`/api/v1/crm/members/${userId}`, token);
+}
+
 export async function getCrmLeads(
   token: string,
   params: { status?: string; kind?: string } = {}

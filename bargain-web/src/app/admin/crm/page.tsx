@@ -11,6 +11,8 @@ import {
   getCrmStats,
   getCrmActivity,
   getCrmMembers,
+  getCrmMemberDetail,
+  type CrmMemberDetail,
   getCrmLeads,
   reviewCrmLead,
   getCrmTasks,
@@ -43,6 +45,9 @@ export default function AdminCrmPage() {
   const [members, setMembers] = useState<CrmMember[]>([]);
   const [leads, setLeads] = useState<CrmLead[]>([]);
   const [tasks, setTasks] = useState<CrmTask[]>([]);
+  const [memberDetail, setMemberDetail] = useState<CrmMemberDetail | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [noteBody, setNoteBody] = useState("");
 
   const [memberSearch, setMemberSearch] = useState("");
   const [memberTier, setMemberTier] = useState("");
@@ -224,6 +229,39 @@ export default function AdminCrmPage() {
     );
   }
 
+  const openMemberDetail = async (userId: string) => {
+    if (!idToken) return;
+    setDetailLoading(true);
+    setMemberDetail(null);
+    try {
+      const d = await getCrmMemberDetail(idToken, userId);
+      setMemberDetail(d);
+    } catch {
+      setError("Couldn't load that member");
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
+  const addMemberNote = async () => {
+    if (!idToken || !memberDetail || !noteBody.trim()) return;
+    setActionLoading("note");
+    try {
+      await createCrmActivity(idToken, {
+        subject_user_id: memberDetail.id,
+        type: "note",
+        body: noteBody.trim(),
+      });
+      setNoteBody("");
+      await openMemberDetail(memberDetail.id);
+      setSuccess("Note logged");
+    } catch {
+      setError("Couldn't log the note");
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
   const TABS: { key: Tab; label: string }[] = [
     { key: "overview", label: "Overview" },
     { key: "members", label: "Members" },
@@ -235,7 +273,7 @@ export default function AdminCrmPage() {
     <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950">
       <Header />
 
-      <main className="mx-auto max-w-6xl px-6 py-12">
+      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-2xl font-black text-zinc-900 dark:text-zinc-50">CRM</h1>
@@ -251,7 +289,28 @@ export default function AdminCrmPage() {
           </Link>
         </div>
 
-        <div className="mt-8 flex gap-1 rounded-xl border border-zinc-200 bg-white p-1 dark:border-zinc-800 dark:bg-zinc-900">
+        <div className="mt-6 flex flex-col gap-6 md:flex-row">
+          {/* CRM sidebar — menu on the left, same shell as Hunter HQ. */}
+          <aside className="hidden w-48 shrink-0 md:block">
+            <nav className="sticky top-6 space-y-0.5">
+              {TABS.map((tab) => (
+                <button
+                  key={tab.key}
+                  onClick={() => setActiveTab(tab.key)}
+                  className={`block w-full rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors ${
+                    activeTab === tab.key
+                      ? "bg-zinc-900 text-white dark:bg-zinc-50 dark:text-zinc-900"
+                      : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </nav>
+          </aside>
+          <div className="min-w-0 flex-1">
+        {/* Mobile fallback — horizontal tab row. */}
+        <div className="flex gap-1 rounded-xl border border-zinc-200 bg-white p-1 md:hidden dark:border-zinc-800 dark:bg-zinc-900">
           {TABS.map((tab) => (
             <button
               key={tab.key}
@@ -422,7 +481,11 @@ export default function AdminCrmPage() {
                 </thead>
                 <tbody className="bg-white dark:bg-zinc-950">
                   {members.map((m) => (
-                    <tr key={m.id} className="border-b border-zinc-100 dark:border-zinc-800/50">
+                    <tr
+                    key={m.id}
+                    onClick={() => openMemberDetail(m.id)}
+                    className="cursor-pointer border-b border-zinc-100 transition-colors hover:bg-zinc-50 dark:border-zinc-800/50 dark:hover:bg-zinc-800/40"
+                  >
                       <td className="px-4 py-3">
                         <span className="font-medium text-zinc-900 dark:text-zinc-100">
                           {m.name || m.email}
@@ -614,6 +677,100 @@ export default function AdminCrmPage() {
             </div>
           </div>
         )}
+          {/* Member detail drawer */}
+          {(detailLoading || memberDetail) && (
+            <div className="fixed inset-0 z-50 flex justify-end bg-black/30" onClick={() => setMemberDetail(null)}>
+              <div
+                className="h-full w-full max-w-md overflow-y-auto bg-white p-6 shadow-xl dark:bg-zinc-900"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-center justify-between">
+                  <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-50">
+                    {detailLoading ? "Loading…" : memberDetail?.name || memberDetail?.email}
+                  </h2>
+                  <button
+                    onClick={() => setMemberDetail(null)}
+                    className="rounded-lg border border-zinc-300 px-2.5 py-1 text-xs text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                  >
+                    Close
+                  </button>
+                </div>
+                {memberDetail && (
+                  <div className="mt-5 space-y-5">
+                    <dl className="divide-y divide-zinc-100 dark:divide-zinc-800">
+                      {[
+                        ["Email", memberDetail.email],
+                        ["Tier", (memberDetail.tier || "free").toUpperCase()],
+                        ["Role", memberDetail.role],
+                        ["Verified", [memberDetail.emailVerified && "email", memberDetail.phoneVerified && "phone"].filter(Boolean).join(" + ") || "none"],
+                        ["Member since", memberDetail.createdAt ? new Date(memberDetail.createdAt).toLocaleDateString() : "—"],
+                        ["Affiliate clicks", String(memberDetail.affiliateClicks)],
+                        ["Submitted deals", String(memberDetail.submittedDeals)],
+                      ].map(([k, v]) => (
+                        <div key={k} className="flex justify-between py-2 text-sm">
+                          <dt className="text-zinc-500 dark:text-zinc-400">{k}</dt>
+                          <dd className="font-medium text-zinc-900 dark:text-zinc-100">{v}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                    <div>
+                      <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Alert channels</h3>
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {Object.entries(memberDetail.alertPrefs).map(([ch, on]) => (
+                          <span
+                            key={ch}
+                            className={`rounded-full px-2.5 py-1 text-[11px] font-medium ${
+                              on
+                                ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400"
+                                : "bg-zinc-100 text-zinc-400 dark:bg-zinc-800 dark:text-zinc-500"
+                            }`}
+                          >
+                            {ch}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                    <div>
+                      <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Notes & activity</h3>
+                      <div className="mt-2 space-y-2">
+                        {memberDetail.activities.length === 0 && (
+                          <p className="text-xs text-zinc-400">Nothing logged yet.</p>
+                        )}
+                        {memberDetail.activities.map((a) => (
+                          <div key={a.id} className="rounded-lg border border-zinc-200 p-3 dark:border-zinc-800">
+                            <div className="flex items-center justify-between">
+                              <span className="text-[10px] font-semibold uppercase tracking-wide text-zinc-400">{a.type}</span>
+                              <span className="text-[10px] text-zinc-400">
+                                {a.createdAt ? new Date(a.createdAt).toLocaleDateString() : ""}
+                              </span>
+                            </div>
+                            <p className="mt-1 text-sm text-zinc-700 dark:text-zinc-300">{a.body}</p>
+                          </div>
+                        ))}
+                      </div>
+                      <div className="mt-3 flex gap-2">
+                        <input
+                          value={noteBody}
+                          onChange={(e) => setNoteBody(e.target.value)}
+                          placeholder="Log a note about this member…"
+                          className="flex-1 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50"
+                        />
+                        <button
+                          onClick={addMemberNote}
+                          disabled={actionLoading === "note" || !noteBody.trim()}
+                          className="rounded-lg bg-zinc-900 px-3 py-2 text-xs font-semibold text-white hover:bg-zinc-800 disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-900"
+                        >
+                          Log
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+          </div>
+        </div>
       </main>
 
       <Footer />

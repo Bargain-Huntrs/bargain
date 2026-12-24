@@ -14,3 +14,5 @@
 - [ ] 2026-12-22 | exec-engineer sweep: behind-1 resolved via ff-pull (social cards). `.devin/lens-verify/` p1-* artifacts + `.devin/drafts/{comps-data-validation,reseller-extension-spec}.md` ~85-89h stale (>48h) — commit-or-delete by owning agent. Otherwise clean, in sync.
 - [ ] 2026-12-22 | exec-engineer sweep: GitHub reports 1 dependabot vulnerability on default branch (high, alert #138) — needs a dep-audit pass: https://github.com/Bargain-Huntrs/bargain/security/dependabot/138
 - [ ] 2026-12-23 | exec-engineer sweep: RESOLVED — lens-verify/drafts/social-cards flags cleared (committed upstream); only .devin churn remained, committed. Repo green, in sync. Standing: 1 dependabot vuln (high, alert #138 as of 12-22) — dep-audit pass open.
+
+- [ ] 2026-12-24 | exec-engineer sweep: `bargain-api/app/services/telnyx_verify.py` verify_profile_id fix uncommitted ~21h — already deployed on oracle box; owning agent should commit to keep repo = prod. Standing: 1 dependabot high (alert #138, as of 12-22).

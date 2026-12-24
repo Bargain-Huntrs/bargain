@@ -25,6 +25,8 @@ Daily ritual: **round table 8:00 AM PT** — new ideas get ranked into P1–P3 t
 
 - 2026-12-23 | devin-crm-shell | **DONE — `ba9deac` pushed; API+WEB DEPLOYED.** Hunter HQ converted to CRM layout: left-sidebar nav (Pipeline/Intel/Business groups, badge counts preserved) + Account link section; mobile keeps horizontal tabs. New /settings/profile page (name+nickname edit, account facts) — user direction: 'we are building a crm so menu items go on the left'. API _user_payload now carries createdAt+referralCode. NOTE for future CRM work: owner expects left-nav as the shell pattern across authenticated surfaces — extend the same pattern when CRM entities (leads/deal sheets/customers) land. | `bargain-web/src/app/dashboard/page.tsx`, `bargain-web/src/app/settings/profile/`, `bargain-api/app/routers/auth.py` |
 
+- 2026-12-23 | devin-crm-shell | **DONE — `9fa4d61` pushed; WEB DEPLOYED.** Admin CRM now shares the left-nav shell + members drill-down: rows click into a slide-over with verification state, alert channels, clicks/submissions counts, member-since, activity notes + inline note logging (existing API, zero backend changes). Dependabot push-warning investigated: zero OPEN alerts per the API — noise. CRM gaps remaining: pipeline_analytics endpoint still unused in UI, lead-review workflow thin, member segmentation absent. | `bargain-web/src/app/admin/crm/page.tsx`, `bargain-web/src/lib/api.ts` |
+
 ## Active
 
 - 2026-12-23 | exec-engineer | **DONE — sweep.** In sync w/ origin. RESOLVED: `.devin/lens-verify/` + `.devin/drafts/` + `tools/social/cards/*.mp4` flags cleared — committed upstream. Only `.devin` churn remained; committed today. No env/secret leaks. | `.devin/{AGENT_STATE,OWNER_TASKS.agent}.md` |

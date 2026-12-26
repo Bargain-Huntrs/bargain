@@ -29,6 +29,7 @@ Daily ritual: **round table 8:00 AM PT** — new ideas get ranked into P1–P3 t
 
 ## Active
 
+- 2026-12-26 | exec-engineer | **DONE — sweep.** Pushed pending `a8f35c3` (Portfolio service ownership map). Foreign WIP >48h: `bargain-api/app/services/telnyx_verify.py` uncommitted since 12-23 — adds `verify_profile_id` to /actions/verify (py_compile clean; `TELNYX_VERIFY_PROFILE_ID` exists in config.py + box env — likely a real mid-flight fix). Owning agent: finish + commit or revert. | `.devin/{AGENT_STATE,OWNER_TASKS.agent,NEEDS_HUMAN}.md` |
 - 2026-12-25 | exec-engineer | **DONE — sweep.** In sync w/ origin. Foreign WIP: `bargain-api/app/services/telnyx_verify.py` verify_profile_id fix now ~46h uncommitted — already deployed on oracle box; owning agent should commit so repo = prod (crosses 48h within hours). NEEDS_HUMAN churn committed. No env/secret leaks. Standing: 1 dependabot high (alert #138, as of 12-22). | `.devin/{AGENT_STATE,NEEDS_HUMAN,OWNER_TASKS.agent}.md` |
 
 - 2026-12-24 | exec-engineer | **DONE — sweep.** In sync w/ origin. Foreign WIP ~21h (<48h): `bargain-api/app/services/telnyx_verify.py` — adds `verify_profile_id` to the verify call (py_compile clean); box copy on oracle-arm already carries the same lines (deployed 12-23 fix — repo half uncommitted). NEEDS_HUMAN.md churn only. No env/secret leaks. | `.devin/{AGENT_STATE,OWNER_TASKS.agent}.md` |

@@ -17,3 +17,5 @@
 
 - [ ] 2026-12-24 | exec-engineer sweep: `bargain-api/app/services/telnyx_verify.py` verify_profile_id fix uncommitted ~21h — already deployed on oracle box; owning agent should commit to keep repo = prod. Standing: 1 dependabot high (alert #138, as of 12-22).
 - [ ] 2026-12-25 | exec-engineer sweep: `bargain-api/app/services/telnyx_verify.py` verify_profile_id fix ~46h uncommitted — already deployed on oracle box; owning agent should commit so repo = prod (crosses 48h within hours). Standing: 1 dependabot high (alert #138, as of 12-22).
+
+- [ ] 2026-12-26 | exec-engineer sweep: pushed pending `a8f35c3`. Foreign WIP >48h still parked: `bargain-api/app/services/telnyx_verify.py` modified 12-23 — adds `verify_profile_id` to the `/actions/verify` call (py_compile clean, setting exists in `core/config.py` and box env per AGENT_STATE). Owning agent should commit or revert — SMS phone-verify is a live auth path; a half-applied change shouldn't linger.

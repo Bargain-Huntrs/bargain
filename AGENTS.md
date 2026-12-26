@@ -54,3 +54,10 @@
 - **Check `.devin/OWNER_FLAGS.md` before starting work** — the owner posts live issues/requests there from the command center (synced every ~5 min); treat new lines as priority items. Read-only — don't edit it; record what you did in AGENT_STATE.md.
 - **Check `.devin/OWNER_TASKS.md`** — owner-assigned tasks land here; work them and mark the line `- [x]` — the sync reports it done to the owner.
 - **Human-blocked?** append one line to `.devin/NEEDS_HUMAN.md` (`- <date> | <blocked> | needs: <action> | ref:`) — it surfaces in the owner's command-center inbox.
+
+
+## Portfolio service ownership (owner directive 2026-12-26, FINAL)
+
+- **Notyced** owns marketing/SEO/lead-gen portfolio-wide. **ClipStakes** owns the creative engine — video creation, voice creation, media generation. **HQ** (`/Volumes/Os_Sites/HQ`) is the neutral accounting department.
+- **This project is a CLIENT of both.** Never build marketing or creative machinery in-house — order it through the owning department.
+- **Nothing is free.** Cross-project services are recorded in `/Volumes/Os_Sites/HQ/accounting/intercompany.jsonl` at `/Volumes/Os_Sites/HQ/accounting/rate-card.md` prices — agents completing cross-project work append the entry as part of the work (invoke the `accountant` skill). Each project's own books: `HQ/accounting/ledgers/<project>.jsonl`.

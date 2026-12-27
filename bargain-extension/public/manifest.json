@@ -1,9 +1,11 @@
 {
   "manifest_version": 3,
-  "name": "BargainHuntrs Lens — eBay Sold Comps for Flipping",
+  "name": "BargainHuntrs Lens \u2014 eBay Sold Comps for Flipping",
   "version": "0.1.0",
-  "description": "Sold-price comps, profit math, and flip confidence overlaid on Walmart, Target, and Best Buy product pages. Estimates only — verify before you buy.",
-  "permissions": ["storage"],
+  "description": "eBay sold-price comps and profit math overlaid on Walmart, Target & Best Buy product pages. Estimates only.",
+  "permissions": [
+    "storage"
+  ],
   "host_permissions": [
     "https://api.bargainhuntrs.com/*",
     "https://www.walmart.com/*",
@@ -20,7 +22,9 @@
         "https://www.target.com/*",
         "https://www.bestbuy.com/*"
       ],
-      "js": ["content/index.js"],
+      "js": [
+        "content/index.js"
+      ],
       "run_at": "document_idle"
     }
   ],

@@ -57,6 +57,14 @@ def _send_email(to_email: str, subject: str, html_body: str) -> bool:
         logger.info(f"[NEWSLETTER CONSOLE] To: {to_email} | Subject: {subject}")
         return False
     try:
+        from app.services.postmaster import try_postmaster
+
+        pm = try_postmaster("bargain.outreach", to_email, subject, html_body)
+        if pm == "sent":
+            logger.info(f"Newsletter sent to {to_email} via postmaster")
+            return True
+        if pm == "stop":
+            return False
         import resend
         resend.api_key = settings.RESEND_API_KEY
         params = {

@@ -95,6 +95,14 @@ def _send_email(to_email: str, subject: str, html_body: str, text_body: Optional
         return False
 
     try:
+        from app.services.postmaster import try_postmaster
+
+        pm = try_postmaster("bargain.transactional", to_email, subject, html_body, text_body)
+        if pm == "sent":
+            logger.info(f"Email sent to {to_email} via postmaster")
+            return True
+        if pm == "stop":
+            return False
         import resend
         resend.api_key = settings.RESEND_API_KEY
 

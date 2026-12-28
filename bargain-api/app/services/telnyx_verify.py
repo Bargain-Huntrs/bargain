@@ -93,7 +93,10 @@ async def check_sms_verification(phone_number: str, code: str) -> str:
             r = await client.post(
                 f"{_TELNYX_BASE}/verifications/by_phone_number/{phone_number}/actions/verify",
                 headers=_headers(),
-                json={"code": code},
+                json={
+                    "code": code,
+                    "verify_profile_id": settings.TELNYX_VERIFY_PROFILE_ID,
+                },
             )
             data = r.json() if r.content else {}
     except httpx.HTTPError as e:

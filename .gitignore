@@ -71,3 +71,6 @@ ENV/
 
 # local social-pipeline env cache (contains live tokens - never commit)
 .social-env.cache
+
+# build artifacts (never commit)
+*.ipa

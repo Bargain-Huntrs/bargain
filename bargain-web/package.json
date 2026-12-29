@@ -10,7 +10,7 @@
     "clean": "rm -rf .next node_modules",
     "preview": "opennextjs-cloudflare preview",
     "deploy": "opennextjs-cloudflare deploy",
-    "build:cf": "next build --webpack && find .next -name '._*' -delete && opennextjs-cloudflare build --skipNextBuild --dangerouslyUseUnsupportedNextVersion",
+    "build:cf": "next build --webpack && find .next -name '._*' -delete && opennextjs-cloudflare build --skipNextBuild --dangerouslyUseUnsupportedNextVersion && node scripts/patch-worker-cache.mjs",
     "cf-typegen": "opennextjs-cloudflare cf-typegen"
   },
   "dependencies": {

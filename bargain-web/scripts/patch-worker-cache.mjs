@@ -1,26 +1,34 @@
-// Post-build patch: inject an edge-cache shim into the OpenNext worker entry.
+// Post-build patch: inject an edge-cache shim v2 into the OpenNext worker entry.
 //
-// Why this exists (2026-12-28, Cloudflare CPU-limit email triage):
-// bargain-web burned a median ~36ms CPU/request — over the Workers free-plan
-// budget — because every HTML request booted the full Next.js server runtime,
-// even for content that never changes per user. Zone-level Cache Rules would
-// fix it, but the deploy token has no ruleset permissions. The worker entry
-// lazy-imports the multi-MB server bundle (`await import("./server-functions/
-// default/handler.mjs")`), so answering cacheable document requests BEFORE that
-// point skips loading the framework entirely: near-zero CPU on cache hits.
+// v1 (2026-12-28): cache-first short-circuit before the lazy server-bundle
+// import — cache hits skip loading the Next.js framework entirely (~0 CPU).
+// Verified live on bargain-web: p50 CPU dropped 48ms → 12-30ms in burst hours.
 //
-// Safety model — a response is only ever cached when ALL of these hold:
+// v2 (2026-12-29) — production data showed hits alone are not enough because
+// crawler traffic is long-tail unique URLs (low natural hit rate):
+//   1. Junk-crawler blocklist — ahrefs/semrush/mj12/bytespider/petalbot/etc.
+//      get a 403 before ANY work: zero framework boot, zero cache lookup.
+//      Ports the battle-tested policy from settle-web/cache-wrapper.mjs.
+//      Core search engines (Google/Bing/DDG) and AI search crawlers
+//      (OAI-SearchBot, PerplexityBot) stay allowed — only scrapers/trainers
+//      that never send customers are blocked.
+//   2. Cache-key normalization — tracking params (utm_*, fbclid, gclid, ...)
+//      make every crawler URL unique and defeat the cache; stripping them
+//      collapses variants into one entry. Params sorted for stability.
+//   3. cache.put failure hardened (.catch) — rejections in waitUntil can't
+//      surface as invocation errors.
+//
+// Safety model unchanged from v1 — a response is only cached when ALL hold:
 //   GET/HEAD document request, canonical host, not /api/, not /_next/,
-//   no RSC/navigation indicators (which negotiate different content),
-//   no auth cookie present; response is 200 text/html with no set-cookie.
+//   no RSC/navigation indicators, no auth cookie; 200 text/html, no set-cookie.
 // Pages render user-independent HTML (auth is localStorage-only — verified
-// repo-wide grep: zero server-side cookie reads), so a cached page is correct
-// for every visitor. Everything fail-open: any shim error falls through to
-// the original handler. Redeploying without this patch fully reverts.
+// repo-wide grep), so a cached page is correct for every visitor.
+// Everything fail-open: any shim error falls through to the original handler.
 //
-// The patch is deterministic and idempotent: it rewrites `export default {`
-// into a captured const and appends the shim wrapper. It runs at the end of
-// `pnpm build:cf` (see package.json) so every future deploy keeps the shim.
+// The patcher is self-healing across versions: it strips any previously
+// injected shim block (the shim is always appended at EOF after the marker
+// comment) before applying the current version, so re-running after edits
+// upgrades in place. Runs at the end of the cf build so every deploy keeps it.
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -29,16 +37,21 @@ import { dirname, join } from "node:path";
 const here = dirname(fileURLToPath(import.meta.url));
 const workerPath = join(here, "..", ".open-next", "worker.js");
 
-const SHIM_MARKER = "__edgeCacheShim";
-const src = readFileSync(workerPath, "utf8");
+const SHIM_BEGIN = "\n// ---- edge-cache shim (scripts/patch-worker-cache.mjs) ----";
+const MARKER = "__edgeCacheShimV2";
 
-if (src.includes(SHIM_MARKER)) {
-  console.log("patch-worker-cache: already patched, skipping");
-  process.exit(0);
+let src = readFileSync(workerPath, "utf8");
+
+// Strip any prior shim injection (v1 or v2): the shim block is always the
+// final bytes of the file, starting at the marker comment.
+const shimStart = src.indexOf(SHIM_BEGIN);
+if (shimStart !== -1) {
+  src = src.slice(0, shimStart) + "\n";
+  src = src.replace("const __origWorker = {", "export default {");
 }
 
 if (!src.includes("export default {")) {
-  console.error("patch-worker-cache: `export default {` not found in worker.js — entrypoint shape changed, NOT patching (deploy proceeds unshimmed)");
+  console.error("patch-worker-cache: `export default {` not found — entrypoint shape changed, NOT patching (deploy proceeds unshimmed)");
   process.exit(0); // fail-open: never break the deploy pipeline
 }
 
@@ -47,8 +60,31 @@ const patched = src.replace(
   "const __origWorker = {",
 ) + `
 // ---- edge-cache shim (scripts/patch-worker-cache.mjs) ----
-const ${SHIM_MARKER} = true;
+const ${MARKER} = true;
 const __shimHosts = new Set(["bargainhuntrs.com", "www.bargainhuntrs.com"]);
+const __shimAuthCookie = "bargain_auth_token";
+
+// Junk crawlers — scrapers/trainers that never send a customer. Core search
+// (googlebot/bingbot/duckduckbot) and AI search (oai-searchbot/perplexitybot)
+// deliberately absent: they drive real discovery. Ported from settle-web.
+const __shimBlockedUa = /(?:ahrefsbot|semrushbot|mj12bot|dotbot|dataforseobot|exabot|bytespider|petalbot|baiduspider|sogou|yandexbot|imagesiftbot|keenablebot|ai2bot|omgilibot|ccbot|gptbot|claudebot|meta-externalagent|meta-externalads|meta-webindexer|amazonbot|diffbot|youbot|cohere-ai)/i;
+const __shimCoreSearchUa = /(?:googlebot|google-inspectiontool|bingbot|bingpreview|duckduckbot|duckduckgo|oai-searchbot|perplexitybot)/i;
+
+const __shimTrackingParam = /^(utm_|fbclid|gclid|gbraid|wbraid|msclkid|mc_cid|mc_eid|igshid|ttclid|twclid|dclid|_ga|gad_source|srsltid|vero_id|wickedid|spm|mibextid|ck_subscriber_id)/i;
+
+function __shimCacheKey(request) {
+  const url = new URL(request.url);
+  let touched = false;
+  for (const name of [...url.searchParams.keys()]) {
+    if (__shimTrackingParam.test(name)) {
+      url.searchParams.delete(name);
+      touched = true;
+    }
+  }
+  if (!touched) return request;
+  url.searchParams.sort();
+  return new Request(url.toString(), { method: "GET" });
+}
 
 function __shimEligible(request) {
   if (request.method !== "GET" && request.method !== "HEAD") return false;
@@ -60,16 +96,27 @@ function __shimEligible(request) {
   if (request.headers.has("rsc")) return false;
   if (request.headers.has("next-router-prefetch")) return false;
   if (request.headers.has("next-router-state-tree")) return false;
-  if ((request.headers.get("cookie") || "").includes("bargain_auth_token")) return false;
+  if ((request.headers.get("cookie") || "").includes(__shimAuthCookie)) return false;
   return true;
 }
 
 export default {
   async fetch(request, env, ctx) {
     try {
+      // Junk crawlers: near-zero CPU rejection before any other work.
+      if ((request.method === "GET" || request.method === "HEAD")) {
+        const ua = request.headers.get("user-agent") || "";
+        if (ua && __shimBlockedUa.test(ua) && !__shimCoreSearchUa.test(ua)) {
+          return new Response("Forbidden\\n", {
+            status: 403,
+            headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "x-edge-shim": "BOT-BLOCK" },
+          });
+        }
+      }
       if (__shimEligible(request)) {
         const cache = caches.default;
-        const hit = await cache.match(request);
+        const key = __shimCacheKey(request);
+        const hit = await cache.match(key);
         if (hit) {
           const out = new Response(hit.body, hit);
           out.headers.set("x-edge-shim", "HIT");
@@ -86,7 +133,7 @@ export default {
             const out = new Response(resp.body, resp);
             out.headers.set("cache-control", "public, s-maxage=3600");
             out.headers.set("x-edge-shim", "MISS-STORED");
-            ctx.waitUntil(cache.put(request, out.clone()));
+            ctx.waitUntil(cache.put(key, out.clone()).catch(() => {}));
             return out;
           }
         } catch {
@@ -103,4 +150,4 @@ export default {
 `;
 
 writeFileSync(workerPath, patched);
-console.log("patch-worker-cache: shim injected into .open-next/worker.js");
+console.log("patch-worker-cache: edge-cache shim v2 injected into .open-next/worker.js");

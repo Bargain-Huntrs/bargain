@@ -164,12 +164,30 @@ def cj_freight_us(vid, token: str) -> tuple[float, str]:
         return 0.0, ""
 
 
+# Regulated-category exclusions (legal review 2026-12-29, docs/DROPSHIP_LEGAL_REVIEW.md
+# item #4): as merchant of record WE carry US product liability — CPSC-regulated
+# categories are hard exclusions regardless of margin. Children's products (CPSIA),
+# ingestibles, skin-contact cosmetics with claims, medical devices, real lasers,
+# high-power mains electrical — these are permanently off-limits in Phase 1.
+REGULATED_RE = re.compile(
+    r"\b(toy|toys|kids|children|baby|infant|toddler| crib |nursery|teething|"
+    r"supplement|vitamin|protein powder|collagen|edible|gummy|gummies|"
+    r"cosmetic|skincare|skin care|serum|cream|moisturizer|anti-aging|sunscreen|"
+    r"medical|therapeutic|treatment|pain relief|blood pressure|glucose|"
+    r"laser pointer|laser pen|e-cigarette|vape|"
+    r"hair straightener|curling iron|flat iron|space heater|heating element)\b",
+    re.IGNORECASE,
+)
+
+
 def fit_flags(title: str) -> list[str]:
     flags = []
     if IP_BRAND_RE.search(title):
         flags.append("IP_RISK")
     if HAZMAT_RE.search(title):
         flags.append("HAZMAT_SHIPPING")
+    if REGULATED_RE.search(title):
+        flags.append("REGULATED_CATEGORY")
     return flags
 
 
@@ -258,6 +276,10 @@ async def evaluate_term(term: str, cj_token: str, comps_lookup, max_products: in
         c.flags.extend(fit_flags(c.title))
         if "IP_RISK" in c.flags:
             c.verdict = "SKIP_IP"
+            out.append(c)
+            continue
+        if "REGULATED_CATEGORY" in c.flags:
+            c.verdict = "SKIP_REGULATED"
             out.append(c)
             continue
         # Comps query is the TERM, not the CJ title (verified 2026-12-29: CJ titles

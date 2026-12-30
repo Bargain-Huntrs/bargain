@@ -86,6 +86,9 @@ _RATE_LIMITS: dict[str, tuple[int, int]] = {
     "extension-refresh": (60, 3600),
     "extension-analyze": (10, 60),
     "extension-correct": (10, 3600),
+    # demand capture is cheap but write-shaped — generous per-user budget,
+    # tight enough that a scripted account can't flood the demand signal
+    "extension-product-request": (60, 3600),
 }
 
 

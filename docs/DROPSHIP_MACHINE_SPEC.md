@@ -76,6 +76,28 @@ Speed is an edge: trend detected → listing live in hours (SI automation), not 
   nothing auto-fails silently to a customer.
 - **Exception queue**: order failures, cancellations, returns — human review, always.
 
+
+## 5b. BargainHuntrs Lens — the extension is three assets in one
+
+The existing Chrome extension (v0.1.0, submission package staged) is not a side project —
+it plugs into the machine at three points:
+
+1. **Shared brain** — the Lens already computes retail-price vs eBay-sold-comp spread
+   (comp_service backend). That IS the margin-validation engine of tier-2 product
+   selection. One infrastructure, two faces — no duplicate work.
+2. **Demand-capture interface** — enhance the Lens with a "request this product" button:
+   a user browsing ANY retail site can flag an item into our sourcing flywheel without
+   ever visiting our site. Every lookup a Lens user performs is also a proprietary
+   demand signal feeding tier-1/tier-2 selection — resellers telling us what they're
+   researching, in real time, for free.
+3. **Phase-2 seller funnel** — the Lens audience IS the reseller demographic. When the
+   seller platform opens, the extension is the acquisition channel: "you research flips
+   with us — now sell them on the machine." No cold acquisition cost.
+
+Lens enhancement workstream (ordered): finish Chrome Web Store submission (screenshots
+with real comps post-pairing) → "request this product" wiring into the flywheel →
+demand-signal aggregation into the selection pipeline.
+
 ## 6. TikTok Shop operating constraints (verified 2026-12)
 
 - 6% referral fee, no setup fee. Creator commission set by us (10-20% typical).

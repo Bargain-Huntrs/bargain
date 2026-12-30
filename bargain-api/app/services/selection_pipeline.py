@@ -186,7 +186,21 @@ async def evaluate_term(term: str, cj_token: str, comps_lookup, max_products: in
             price = round(min(c.comps_median * 0.92, TARGET_SALE_MAX) - 0.01, 2)
             c.suggested_price = price
             c.net_per_sale = margin_math(c.cj_cost, c.est_shipping, price)
-            if c.net_per_sale >= MIN_NET_SPREAD:
+            if c.comps_median > 8 * max(c.cj_cost, 0.01) and c.comps_median > 40:
+                # Premium-market mismatch signature (verified 2026-12-29): a $4.89
+                # CJ straightener brush "comped" at $170 median — every sold row was
+                # Dyson/Cloud Nine, i.e. the query matched a brand market our generic
+                # item can't enter. High ratio alone is NOT suspicious (dropshipping
+                # is high-markup by nature — a verified pet fountain comped 11.7x at
+                # $34 median with perfectly matching generic titles). The signature
+                # is high ratio AND a high absolute median — that's brand money.
+                c.flags.append("SUSPICIOUS_SPREAD")
+                c.verdict = "REVIEW"
+            elif c.comps_count < 3:
+                # n=1-2 sold rows is anecdote, not market evidence — never BUY on it
+                c.flags.append("LOW_SAMPLE")
+                c.verdict = "THIN" if (c.net_per_sale or 0) >= 6 else "SKIP_MARGIN"
+            elif c.net_per_sale >= MIN_NET_SPREAD:
                 c.verdict = "BUY"
             elif c.net_per_sale >= 6:
                 c.verdict = "THIN"
@@ -204,7 +218,7 @@ async def run_pipeline(terms: list[str], cj_token: str, comps_lookup, max_produc
     seen: set = set()
     for t in terms:
         allc.extend(await evaluate_term(t, cj_token, comps_lookup, max_products=max_products, seen_pids=seen))
-    order = {"BUY": 0, "THIN": 1, "UNKNOWN_NO_COMPS": 2, "UNKNOWN": 2, "SKIP_MARGIN": 3, "SKIP_IP": 4}
+    order = {"BUY": 0, "REVIEW": 0, "THIN": 1, "UNKNOWN_NO_COMPS": 2, "UNKNOWN": 2, "SKIP_MARGIN": 3, "SKIP_IP": 4}
     return sorted(allc, key=lambda c: order.get(c.verdict, 9))
 
 # KNOWN V1 GAPS (verified 2026-12-29 end-to-end test):

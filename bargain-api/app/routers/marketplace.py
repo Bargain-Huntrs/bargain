@@ -204,15 +204,25 @@ async def price_check(
     if item.comps_checked_at and (datetime.utcnow() - item.comps_checked_at).total_seconds() < 86400:
         return {"ok": True, "cached": True, "item": _item_payload(item, viewer_is_seller=True)}
 
-    from app.services.comp_service import fetch_compsapi, compute_stats, filter_comp_items
     query = item.title.strip()[:200]
-    try:
-        raw = await fetch_compsapi(query, days=90)
-    except Exception as e:
-        logger.warning("marketplace price-check fetch failed: %s", e)
-        raise HTTPException(status_code=502, detail="Comps provider unavailable — try again shortly")
-    items = filter_comp_items((raw or {}).get("items") or [], query)
-    stats = compute_stats(items, lookback_days=90) if items else {}
+    # shared comps brain: cache-first through the same snapshot pool the Lens
+    # uses — one upstream lookup serves both machines, and a query the Lens
+    # already answered costs the marketplace zero quota.
+    from app.services.comp_service import query_hash
+    from app.db.models import CompSnapshot
+    now = datetime.utcnow()
+    cond = item.condition or "unknown"
+    qhash = query_hash(query) if cond in (None, "", "unknown", "mixed") else query_hash(f"{query} ::condition:{cond}")
+    snapshot = db.query(CompSnapshot).filter(CompSnapshot.query_hash == qhash).first()
+    fresh = snapshot is not None and snapshot.expires_at and snapshot.expires_at > now
+    if not fresh:
+        from app.routers.extension import _fetch_and_store_snapshot
+        try:
+            snapshot = await _fetch_and_store_snapshot(db, query, condition=cond)
+        except Exception as e:
+            logger.warning("marketplace price-check fetch failed: %s", e)
+            raise HTTPException(status_code=502, detail="Comps provider unavailable — try again shortly")
+    stats = dict(snapshot.stats or {})
     if stats.get("median") is None:
         raise HTTPException(status_code=422, detail="No sold comps found — pricing data unavailable for this item")
 
@@ -223,7 +233,7 @@ async def price_check(
     item.comps_count = stats.get("sold_count")
     item.comps_checked_at = datetime.utcnow()
     db.commit()
-    return {"ok": True, "cached": False, "item": _item_payload(item, viewer_is_seller=True)}
+    return {"ok": True, "cached": bool(fresh), "item": _item_payload(item, viewer_is_seller=True)}
 
 
 @router.post("/items/{item_id}/publish")

@@ -173,9 +173,27 @@ def fit_flags(title: str) -> list[str]:
     return flags
 
 
-def margin_math(cj_cost: float, est_shipping: float, sale_price: float) -> float:
-    fees = (sale_price * (TIKTOK_REFERRAL + CREATOR_COMMISSION + STRIPE_PCT + RETURN_RESERVE)) + STRIPE_FIXED
-    return round(sale_price - cj_cost - est_shipping - fees, 2)
+TIKTOK_BUYER_SHIPPING = 5.99   # standard buyer-paid fee under $30 (verified 2026-12-29 seller docs)
+FREE_SHIP_THRESHOLD = 30.0     # orders >= $30 buyer expects free shipping — seller eats freight
+
+
+def margin_math(cj_cost: float, est_shipping: float, sale_price: float,
+                creator_pct: float = CREATOR_COMMISSION) -> float:
+    """TikTok Shop economics, verified 2026-12-29:
+    - Under $30: buyer pays $5.99 shipping at checkout — freight is mostly a
+      pass-through, NOT seller-eaten (the v1 model ate it all and every verdict
+      was too pessimistic by ~$6). Shortfall = max(0, freight - buyer_fee).
+    - >= $30: free-shipping expectation — seller absorbs full freight.
+    - Referral + creator % apply to the TOTAL collected incl. buyer shipping.
+    """
+    buyer_ship = TIKTOK_BUYER_SHIPPING if sale_price < FREE_SHIP_THRESHOLD else 0.0
+    collected = sale_price + buyer_ship
+    fees = (collected * (TIKTOK_REFERRAL + creator_pct + STRIPE_PCT + RETURN_RESERVE)) + STRIPE_FIXED
+    # Revenue includes what the buyer paid for shipping; cost includes the FULL
+    # freight we pay CJ. (v2 bug caught same-day: netting freight by buyer_ship
+    # while also counting buyer_ship as revenue double-counted the reimbursement
+    # and inflated every margin by up to $5.99.)
+    return round(collected - cj_cost - est_shipping - fees, 2)
 
 
 GENERIC_TOKENS = {"the","a","an","and","or","of","with","in","for","on","by","hot","new",

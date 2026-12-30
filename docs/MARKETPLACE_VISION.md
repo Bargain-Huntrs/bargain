@@ -132,3 +132,67 @@ Buildable, not gimmicks:
 2. Returns refinement confirm (§5): returnless-under-threshold + any-condition vs original unopened-only framing
 3. First-cohort partner recruiting: approve hand-picking 5-10 from existing users
 4. Product-liability insurance decision carried from DROPSHIP_LEGAL_REVIEW (not a blocker at validation volume, blocker before scale)
+
+
+## 10. Channel architecture — owner decision 2026-12-30 (supersedes TikTok-first framing)
+
+**The flagship is the homeland. TikTok Shop is demoted from channel #1 to optional satellite.**
+
+Reasoning (owner instinct + research confirmation):
+- TikTok Shop's 2-day dispatch SLA is enforced by auto-cancel + strikes against the SHOP.
+  Partner inventory ships on partner behavior we don't control — one bad partner burns
+  the entire shop account. Structurally incompatible with the marketplace model.
+- TikTok Shop enforcement is random/algorithmic (bans without explanation, AI-staffed
+  support, per 2025 seller reporting) — it is rented land with a capricious landlord.
+
+Therefore, split by CONTROL:
+- **Partner inventory (uncontrolled shipping) → flagship only.** Never exposed to
+  TikTok's SLA clock.
+- **CJ-catalog items (automated end-to-end fulfillment we control) → may ride TikTok
+  Shop later as a satellite channel**, because the SLA is genuinely hittable there.
+  If banned: zero structural damage.
+- **TikTok-the-content-platform ≠ TikTok-Shop-the-transaction-layer.** Organic content,
+  LIVE selling, audience building on TikTok/Shorts/Reels remains core demand generation —
+  it's free and nothing breaks if an account dies. We use their distribution; we never
+  depend on their permission to transact.
+
+Demand-generation assets replacing the marketplace-demand crutch:
+1. ClipStakes content engine — video at near-zero marginal cost, in-house, permanent
+2. Existing deal-feed audience — the feed and its traffic already exist
+3. Partner network bootstrap — every seller promotes their own items (Poshmark/Depop growth model)
+4. Own creator-affiliate program — commission-tracked links; affiliate/click-tracking
+   machinery already exists in the codebase. The TikTok creator network concept,
+   replicated without TikTok's permission
+5. Email capture on every transaction — the unbannable owned asset
+6. Economics: no 6% referral + no forced creator commission — flat commission can
+   undercut every competitor AND we keep all of it
+
+
+## 11. Fulfillment architecture — "same-day with Prime" (owner directive 2026-12-30)
+
+The marketplace's fulfillment is two-tier:
+
+**Tier 1 — "Get It Today" (Prime-powered same-day):**
+- Active where buyer AND seller are inside a Prime courier coverage zone (Atlanta-first)
+- Seller experience: pack, hand to courier at their DOOR — no post office, no labels.
+  Nobody in peer resale offers doorstep pickup; recruiting weapon
+- Buyer experience: ordered in the morning, delivered by evening — a claim Amazon
+  cannot match for distributed resale inventory (their same-day is warehouse-bound)
+- Economics: courier cost >> USPS label, so same-day is buyer-paid premium or
+  reserved for higher-ticket items — priced openly, never subsidized into a hole
+- Returns inversion: courier porch pickup for returns in coverage zones — the most
+  hated chore in ecommerce, deleted
+- Intercompany: Prime bills Bargain at rate-card prices per delivery — HQ accounting
+  records both sides. Nothing is free (portfolio doctrine)
+- "Powered by Prime delivery" badge = the vertical-integration story:
+  same-day with zero warehouses — distributed inventory + distributed couriers
+
+**Tier 2 — standard tracked shipping everywhere else:**
+- Platform-generated labels/QR codes (seller scans at drop-off — no printer needed)
+- SLA watchdog unchanged: 2-business-day dispatch countdown per order
+
+**Launch geography doctrine (forced by this architecture): density-first, city-by-city.**
+Atlanta is launch city: founding sellers, buyer marketing, courier coverage all
+concentrated. Thin national spread is marketplace death; one-city density is magic.
+Every new Prime coverage zone automatically unlocks a marketplace zone — the two
+ventures expand together, each dragging the other.

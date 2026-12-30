@@ -260,9 +260,16 @@ async def evaluate_term(term: str, cj_token: str, comps_lookup, max_products: in
             c.verdict = "SKIP_IP"
             out.append(c)
             continue
+        # Comps query is the TERM, not the CJ title (verified 2026-12-29: CJ titles
+        # are keyword-stuffed SEO strings whose derived queries return zero comps,
+        # while the clean term — "flame aroma diffuser" — returns n=10. The term IS
+        # the market category; the title is marketing noise). Fallback to title
+        # tokens only if the term yields nothing.
         from app.services.comp_service import normalize_title, _strongest_tokens
-        q = _strongest_tokens(normalize_title(c.title), max_tokens=6)
-        stats = await comps_lookup(q)
+        stats = await comps_lookup(term)
+        if not stats or not stats.get("median"):
+            q = _strongest_tokens(normalize_title(c.title), max_tokens=6)
+            stats = await comps_lookup(q)
         if stats and stats.get("median"):
             c.comps_median = stats["median"]
             c.comps_count = stats.get("sold_count", 0)

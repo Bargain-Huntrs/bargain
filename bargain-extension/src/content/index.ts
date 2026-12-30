@@ -88,6 +88,7 @@ async function ensurePanel(): Promise<LensPanel> {
     onConnect: startConnect,
     onCorrectQuery: (q) => void correctQuery(q),
     onSave: () => void saveAnalysis(),
+    onRequestProduct: () => void requestProduct(),
     onBolo: () => void addBolo(),
     onBought: () => void addHaul(),
     onCopyTitle: () => void copyTitle(),
@@ -214,6 +215,22 @@ async function saveAnalysis() {
   await send({ type: "save-analysis", analysisId: currentResult.analysis_id });
   currentResult.saved = true;
   if (currentProduct && panel) panel.render(currentResult, currentProduct);
+}
+
+async function requestProduct() {
+  if (!currentProduct) return;
+  const resp = await send<{ ok: boolean; data?: { duplicate?: boolean; demand_count?: number } }>({
+    type: "product-request",
+    product: currentProduct,
+  });
+  if (resp?.ok && resp.data?.duplicate) {
+    toast(panel!, "Already requested — demand vote counted");
+  } else if (resp?.ok) {
+    const n = resp.data?.demand_count;
+    toast(panel!, n && n > 1 ? `Requested — ${n} shoppers want this` : "Requested — added to the sourcing queue");
+  } else {
+    toast(panel!, "Request failed");
+  }
 }
 
 async function addBolo() {

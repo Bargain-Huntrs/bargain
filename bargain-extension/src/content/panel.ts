@@ -258,6 +258,7 @@ function dateShort(iso: string | null): string {
 
 export interface PanelCallbacks {
   onCorrectQuery: (query: string) => void;
+  onRequestProduct: () => void;
   onSave: () => void;
   onBolo: () => void;
   onBought: () => void;
@@ -696,6 +697,7 @@ export class LensPanel {
     const saveBtn = mkBtn(result.saved ? "✓ Saved" : "Save", result.saved ? "done" : "", () => this.cb.onSave());
     if (result.saved) saveBtn.disabled = true;
     this.actions.appendChild(saveBtn);
+    this.actions.appendChild(mkBtn("Request this product", "", () => this.cb.onRequestProduct()));
     this.actions.appendChild(mkBtn("+ BOLO", "", () => this.cb.onBolo()));
     this.actions.appendChild(mkBtn("I bought this", "", () => this.cb.onBought()));
     this.actions.appendChild(mkBtn("Copy listing title", "", () => this.cb.onCopyTitle()));

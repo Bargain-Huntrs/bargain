@@ -311,6 +311,8 @@ def ensure_extension_schema(db) -> None:
         ExtensionAnalysis.__table__.create(bind=db.get_bind(), checkfirst=True)
         ExtensionUsageCounter.__table__.create(bind=db.get_bind(), checkfirst=True)
         ExtensionPairingToken.__table__.create(bind=db.get_bind(), checkfirst=True)
+        from app.db.models import ProductRequest
+        ProductRequest.__table__.create(bind=db.get_bind(), checkfirst=True)
         db.commit()
     except Exception:
         db.rollback()

@@ -1224,3 +1224,26 @@ class ExtensionPairingToken(Base):
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     expires_at = Column(DateTime, nullable=False)
     claimed_at = Column(DateTime)
+
+
+class ProductRequest(Base):
+    """Demand capture — a Lens user saying "I want this product" from any
+    retail page. Tier-1 demand signal per the dropship spec: a request is
+    someone telling us they'll buy BEFORE we spend anything. Counts per
+    normalized title feed the selection pipeline ahead of trend terms.
+    """
+    __tablename__ = "product_requests"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False, index=True)
+    retailer = Column(String(40), nullable=False)
+    title = Column(String(300), nullable=False)
+    normalized_title = Column(String(300), nullable=False, index=True)
+    canonical_url = Column(Text)
+    price_seen = Column(Numeric(10, 2))     # what the user saw — demand-at-price evidence
+    retailer_item_id = Column(String(80))
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "normalized_title", name="uq_product_request_user_title"),
+    )

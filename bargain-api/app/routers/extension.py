@@ -717,6 +717,85 @@ async def _analyze_core(
     return result
 
 
+
+
+class ProductRequestBody(BaseModel):
+    product: ExtractedProduct
+
+
+@router.post("/product-request", status_code=status.HTTP_201_CREATED)
+async def create_product_request(
+    request: Request,
+    body: ProductRequestBody,
+    current_user: User = Depends(get_extension_user),
+    db: Session = Depends(get_db),
+):
+    """Demand capture — "request this product" from the Lens panel.
+    A request is someone telling us they'll buy BEFORE we spend anything;
+    counts per normalized title are the tier-1 selection signal per spec.
+    Idempotent per user+title (unique constraint) — repeated clicks are fine."""
+    from app.db.models import ProductRequest
+    from app.services.comp_service import normalize_title
+
+    rate_limit_or_429("extension-product-request", f"u:{current_user.id}")
+    norm = normalize_title(body.product.title)[:300]
+    if len(norm) < 4:
+        raise HTTPException(status_code=422, detail="Title too thin to identify a product")
+    existing = db.query(ProductRequest).filter(
+        ProductRequest.user_id == current_user.id,
+        ProductRequest.normalized_title == norm,
+    ).first()
+    if existing:
+        return {"ok": True, "duplicate": True, "request_id": str(existing.id)}
+    row = ProductRequest(
+        user_id=current_user.id,
+        retailer=body.product.retailer,
+        title=body.product.title[:300],
+        normalized_title=norm,
+        canonical_url=body.product.canonicalUrl,
+        price_seen=body.product.price,
+        retailer_item_id=(body.product.retailerItemId or None),
+    )
+    db.add(row)
+    db.commit()
+    # demand count for this product across all users — the number that matters
+    count = db.query(ProductRequest).filter(ProductRequest.normalized_title == norm).count()
+    return {"ok": True, "duplicate": False, "request_id": str(row.id), "demand_count": count}
+
+
+@router.get("/product-requests/demand")
+async def product_request_demand(
+    current_user: User = Depends(get_extension_user),
+    db: Session = Depends(get_db),
+    limit: int = 25,
+):
+    """Ranked demand — most-requested products across all users. This feeds
+    the selection pipeline ahead of trend terms (spec: requests outrank
+    firehose signals because they ARE demand, not inference)."""
+    from app.db.models import ProductRequest
+    from sqlalchemy import func
+
+    rows = (
+        db.query(
+            ProductRequest.normalized_title,
+            func.count(ProductRequest.id).label("n"),
+            func.max(ProductRequest.title).label("title"),
+            func.avg(ProductRequest.price_seen).label("avg_price_seen"),
+        )
+        .group_by(ProductRequest.normalized_title)
+        .order_by(func.count(ProductRequest.id).desc())
+        .limit(min(limit, 100))
+        .all()
+    )
+    return {
+        "demand": [
+            {"title": r.title, "normalized": r.normalized_title, "requests": r.n,
+             "avg_price_seen": float(r.avg_price_seen) if r.avg_price_seen else None}
+            for r in rows
+        ]
+    }
+
+
 @router.post("/analyze")
 async def analyze(
     request: Request,

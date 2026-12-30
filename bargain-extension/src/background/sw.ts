@@ -293,6 +293,11 @@ chrome.runtime.onMessage.addListener((msg: Msg, _sender, sendResponse) => {
           sendResponse({ ok: true, data });
           break;
         }
+        case "product-request": {
+          const data = await postJson("/api/v1/extension/product-request", { product: msg.product });
+          sendResponse({ ok: true, data });
+          break;
+        }
         case "get-auth": {
           const auth = await refreshIfNeeded();
           const pairing = await loadPairing();

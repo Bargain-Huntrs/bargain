@@ -109,6 +109,61 @@ def cj_search(term: str, token: str, page_size: int = 5) -> list[dict]:
         return []
 
 
+def cj_product_detail(pid: str, token: str) -> dict:
+    try:
+        r = httpx.get(
+            f"{CJ_BASE}/product/query",
+            params={"pid": pid},
+            headers={"CJ-Access-Token": token},
+            timeout=20.0,
+        )
+        d = r.json()
+        return d.get("data") or {} if d.get("code") == 200 else {}
+    except Exception as e:
+        logger.warning("cj product/query failed: %s", e)
+        return {}
+
+
+def pick_variant(detail: dict) -> dict | None:
+    """Cheapest US-plug variant if plug variants exist, else cheapest overall.
+    sellPrice range low-end is NOT cost (verified 2026-12-29: pet fountain list
+    price $2.94 vs real US-variant cost $10.22 — 3.5x). Variant level or nothing."""
+    variants = detail.get("variants") or []
+    if not variants:
+        return None
+    us = [v for v in variants if v.get("variantKey") and v["variantKey"].endswith("-US") and "220V" not in v["variantKey"]]
+    pool = us or variants
+    # Accessory trap (verified 2026-12-29): variant lists often include cheap
+    # consumables (replacement filters, pumps) — the cheapest variant is NOT the
+    # product. Median-priced variant is the robust main-product proxy.
+    priced = sorted(pool, key=lambda v: v.get("variantSellPrice") or 0)
+    priced = [v for v in priced if (v.get("variantSellPrice") or 0) > 0]
+    if not priced:
+        return None
+    return priced[len(priced) // 2]
+
+
+def cj_freight_us(vid, token: str) -> tuple[float, str]:
+    """Cheapest US->US channel. Returns (price, aging). 0 means unknown."""
+    try:
+        r = httpx.post(
+            f"{CJ_BASE}/logistic/freightCalculate",
+            json={"startCountryCode": "US", "endCountryCode": "US",
+                  "products": [{"vid": str(vid), "quantity": 1}]},
+            headers={"CJ-Access-Token": token},
+            timeout=20.0,
+        )
+        d = r.json()
+        chans = [c for c in (d.get("data") or []) if c.get("logisticPrice")]
+        if not chans:
+            return 0.0, ""
+        best = min(chans, key=lambda c: c["logisticPrice"])
+        return float(best["logisticPrice"]), str(best.get("logisticAging") or "")
+    except Exception as e:
+        logger.warning("cj freight failed: %s", e)
+        return 0.0, ""
+
+
 def fit_flags(title: str) -> list[str]:
     flags = []
     if IP_BRAND_RE.search(title):
@@ -163,11 +218,26 @@ async def evaluate_term(term: str, cj_token: str, comps_lookup, max_products: in
         c = Candidate(term=term)
         c.cj_pid = pid
         c.title = title
-        try:
-            c.cj_cost = float(p.get("sellPrice") or 0)
-        except (TypeError, ValueError):
-            c.cj_cost = 0.0
-        c.flags = fit_flags(c.title)
+        # REAL cost + freight, not estimates (verified 2026-12-29: list-price cost
+        # was 3.5x below variant truth, and real freight $6-12/unit vs $3 guess —
+        # estimate-based verdicts were fiction in both directions)
+        detail = cj_product_detail(pid, cj_token)
+        v = pick_variant(detail)
+        if v:
+            c.cj_cost = float(v.get("variantSellPrice") or 0)
+            price_freight, aging = cj_freight_us(v.get("vid"), cj_token)
+            if price_freight:
+                c.est_shipping = price_freight
+                if aging:
+                    c.flags.append(f"AGING_{aging}d")
+            c.flags.append(f"VARIANT:{str(v.get('variantKey'))[:20]}")
+        else:
+            try:
+                c.cj_cost = float(p.get("sellPrice") or 0)
+            except (TypeError, ValueError):
+                c.cj_cost = 0.0
+            c.flags.append("NO_VARIANT_COST")
+        c.flags.extend(fit_flags(c.title))
         if "IP_RISK" in c.flags:
             c.verdict = "SKIP_IP"
             out.append(c)

@@ -89,6 +89,11 @@ _RATE_LIMITS: dict[str, tuple[int, int]] = {
     # demand capture is cheap but write-shaped — generous per-user budget,
     # tight enough that a scripted account can't flood the demand signal
     "extension-product-request": (60, 3600),
+    # marketplace ingestion — write-shaped, per-user budgets sized so a real
+    # seller listing a batch is never blocked but a scripted account can't
+    # flood the feed
+    "marketplace-create": (60, 3600),
+    "marketplace-photo": (120, 3600),
 }
 
 

@@ -1,0 +1,331 @@
+"""Feed-first marketplace — the owner-directed vision of 2026-12-30.
+
+Partners hold inventory and ship; we are the sales channel + merchant-facing
+layer. Products are the atomic unit, distributed algorithmically through the
+feed — sellers never build a store. Pricing is comps-validated and the oracle
+is PUBLIC on every listing: radical transparency as the trust weapon.
+
+v1 scope per vision §8: item ingestion (4-photo standard), comps-validated
+pricing, feed browse, fix-before-strike lifecycle. Orders/commission/boost
+machinery land on top of this spine.
+"""
+import logging
+import os
+import re
+import uuid as uuidlib
+from datetime import datetime
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, status
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field, field_validator
+from sqlalchemy import func
+from sqlalchemy.orm import Session
+from uuid import UUID
+
+from app.db.session import get_db
+from app.db.models import User, MarketplaceItem
+from app.routers.auth import get_current_user, request_ip
+from app.core.rate_limit import rate_limit_or_429
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter(prefix="/api/v1/marketplace", tags=["marketplace"])
+
+VALID_CONDITIONS = {"new", "like_new", "good", "fair", "for_parts"}
+VALID_TYPES = {"one_of_one", "commodity"}
+LIVE_STATUSES = {"live"}
+
+# photo storage — oracle-box filesystem, served through this router. Same
+# operational shape as the media proxy cache; no new infra for v1.
+UPLOAD_DIR = os.environ.get("MARKETPLACE_UPLOAD_DIR", os.path.expanduser("~/apps/Bargain/marketplace-photos"))
+MAX_PHOTOS = 4  # the 4-photo standard — vision §3
+MAX_PHOTO_BYTES = 8 * 1024 * 1024
+
+
+def _item_payload(item: MarketplaceItem, viewer_is_seller: bool = False) -> dict:
+    out = {
+        "id": str(item.id),
+        "inventoryType": item.inventory_type,
+        "title": item.title,
+        "description": item.description,
+        "category": item.category,
+        "condition": item.condition,
+        "photos": item.photos or [],
+        "quantity": item.quantity,
+        "price": float(item.price) if item.price is not None else None,
+        # the comps oracle is PUBLIC — radical transparency, vision §6
+        "comps": {
+            "median": float(item.comps_median) if item.comps_median is not None else None,
+            "p25": float(item.comps_p25) if item.comps_p25 is not None else None,
+            "p75": float(item.comps_p75) if item.comps_p75 is not None else None,
+            "count": item.comps_count,
+            "checkedAt": item.comps_checked_at.isoformat() if item.comps_checked_at else None,
+        },
+        "status": item.status,
+        "soldAt": item.sold_at.isoformat() if item.sold_at else None,
+        "createdAt": item.created_at.isoformat() if item.created_at else None,
+        "boosted": bool(item.boosted_until and item.boosted_until > datetime.utcnow()),
+    }
+    if viewer_is_seller:
+        out["statusNote"] = item.status_note
+        out["commissionRate"] = float(item.commission_rate) if item.commission_rate is not None else None
+    return out
+
+
+class ItemCreate(BaseModel):
+    title: str = Field(..., min_length=4, max_length=500)
+    description: Optional[str] = Field(None, max_length=5000)
+    category: Optional[str] = Field(None, max_length=100)
+    condition: str = Field(..., max_length=40)
+    price: float = Field(..., gt=0, le=1_000_000)
+    inventory_type: str = "one_of_one"
+    quantity: int = Field(1, ge=1, le=10_000)
+
+    @field_validator("condition")
+    @classmethod
+    def _condition_ok(cls, v: str) -> str:
+        if v not in VALID_CONDITIONS:
+            raise ValueError(f"condition must be one of {sorted(VALID_CONDITIONS)}")
+        return v
+
+    @field_validator("inventory_type")
+    @classmethod
+    def _type_ok(cls, v: str) -> str:
+        if v not in VALID_TYPES:
+            raise ValueError(f"inventory_type must be one of {sorted(VALID_TYPES)}")
+        return v
+
+
+class ItemUpdate(BaseModel):
+    title: Optional[str] = Field(None, min_length=4, max_length=500)
+    description: Optional[str] = Field(None, max_length=5000)
+    category: Optional[str] = Field(None, max_length=100)
+    condition: Optional[str] = Field(None, max_length=40)
+    price: Optional[float] = Field(None, gt=0, le=1_000_000)
+    quantity: Optional[int] = Field(None, ge=0, le=10_000)
+
+
+def _get_own_item(item_id: str, user: User, db: Session) -> MarketplaceItem:
+    item = db.query(MarketplaceItem).filter(MarketplaceItem.id == UUID(item_id)).first()
+    if item is None:
+        raise HTTPException(status_code=404, detail="Item not found")
+    if item.seller_id != user.id:
+        raise HTTPException(status_code=403, detail="Not your item")
+    return item
+
+
+# ─── seller side: ingestion ────────────────────────────────────────────────
+
+@router.post("/items", status_code=status.HTTP_201_CREATED)
+async def create_item(
+    body: ItemCreate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Create a marketplace item in draft. Photos attach separately (the
+    4-photo flow), then the seller publishes — listing without at least one
+    real photo is rejected for one-of-one finds (no stock-photo-only rule)."""
+    rate_limit_or_429("marketplace-create", f"u:{current_user.id}")
+    item = MarketplaceItem(
+        seller_id=current_user.id,
+        inventory_type=body.inventory_type,
+        title=body.title.strip(),
+        description=(body.description or "").strip() or None,
+        category=body.category,
+        condition=body.condition,
+        price=body.price,
+        quantity=body.quantity if body.inventory_type == "commodity" else 1,
+        status="draft",
+    )
+    db.add(item)
+    db.commit()
+    db.refresh(item)
+    return {"ok": True, "item": _item_payload(item, viewer_is_seller=True)}
+
+
+@router.post("/items/{item_id}/photos", status_code=status.HTTP_201_CREATED)
+async def upload_photo(
+    item_id: str,
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Attach one photo (call up to 4x — the 4-photo standard). Photos are
+    the anti-mismatch evidence chain: they anchor both buyer trust and any
+    later dispute resolution."""
+    rate_limit_or_429("marketplace-photo", f"u:{current_user.id}")
+    item = _get_own_item(item_id, current_user, db)
+    photos = list(item.photos or [])
+    if len(photos) >= MAX_PHOTOS:
+        raise HTTPException(status_code=422, detail=f"Maximum {MAX_PHOTOS} photos per item")
+    ctype = (file.content_type or "").lower()
+    ext = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}.get(ctype)
+    if ext is None:
+        raise HTTPException(status_code=422, detail="Photos must be JPEG, PNG or WebP")
+    data = await file.read()
+    if len(data) > MAX_PHOTO_BYTES:
+        raise HTTPException(status_code=422, detail="Photo too large (8MB max)")
+    if len(data) < 1024:
+        raise HTTPException(status_code=422, detail="Photo too small — likely not a real image")
+
+    os.makedirs(UPLOAD_DIR, exist_ok=True)
+    fname = f"{item.id}-{uuidlib.uuid4().hex[:10]}{ext}"
+    with open(os.path.join(UPLOAD_DIR, fname), "wb") as fh:
+        fh.write(data)
+    photos.append(f"/api/v1/marketplace/photos/{fname}")
+    item.photos = photos
+    db.commit()
+    return {"ok": True, "photos": photos, "count": len(photos)}
+
+
+@router.get("/photos/{fname}")
+async def serve_photo(fname: str):
+    """Photos are public — they appear on public listings."""
+    if not re.fullmatch(r"[A-Za-z0-9._-]+", fname) or ".." in fname:
+        raise HTTPException(status_code=400, detail="Bad filename")
+    path = os.path.join(UPLOAD_DIR, fname)
+    if not os.path.isfile(path):
+        raise HTTPException(status_code=404, detail="Not found")
+    media = "image/jpeg" if fname.endswith(".jpg") else "image/png" if fname.endswith(".png") else "image/webp"
+    return FileResponse(path, media_type=media, headers={"Cache-Control": "public, max-age=86400, immutable"})
+
+
+@router.post("/items/{item_id}/price-check")
+async def price_check(
+    item_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """The comps oracle at listing time — median sold price for this kind of
+    item, cached onto the listing and SHOWN PUBLICLY. Sellers price with data,
+    not panic (vision §4 row 5). Quota-frugal: one fresh pull per item per day."""
+    item = _get_own_item(item_id, current_user, db)
+    if item.comps_checked_at and (datetime.utcnow() - item.comps_checked_at).total_seconds() < 86400:
+        return {"ok": True, "cached": True, "item": _item_payload(item, viewer_is_seller=True)}
+
+    from app.services.comp_service import fetch_compsapi, compute_stats, filter_comp_items
+    query = item.title.strip()[:200]
+    try:
+        raw = await fetch_compsapi(query, days=90)
+    except Exception as e:
+        logger.warning("marketplace price-check fetch failed: %s", e)
+        raise HTTPException(status_code=502, detail="Comps provider unavailable — try again shortly")
+    items = filter_comp_items((raw or {}).get("items") or [], query)
+    stats = compute_stats(items, lookback_days=90) if items else {}
+    if stats.get("median") is None:
+        raise HTTPException(status_code=422, detail="No sold comps found — pricing data unavailable for this item")
+
+    item.comps_query = query
+    item.comps_median = stats.get("median")
+    item.comps_p25 = stats.get("p25")
+    item.comps_p75 = stats.get("p75")
+    item.comps_count = stats.get("sold_count")
+    item.comps_checked_at = datetime.utcnow()
+    db.commit()
+    return {"ok": True, "cached": False, "item": _item_payload(item, viewer_is_seller=True)}
+
+
+@router.post("/items/{item_id}/publish")
+async def publish_item(
+    item_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Draft → live. Gates: one-of-one finds need at least one real photo
+    (the no stock-photo-only rule); every item needs the comps oracle run
+    at least once — pricing without data is how race-to-bottom starts."""
+    item = _get_own_item(item_id, current_user, db)
+    if item.status not in ("draft", "delisted"):
+        raise HTTPException(status_code=422, detail=f"Item is {item.status}, not draft")
+    if item.inventory_type == "one_of_one" and not (item.photos or []):
+        raise HTTPException(status_code=422, detail="One-of-one finds need at least one real photo — no stock-photo-only listings")
+    if item.comps_checked_at is None:
+        raise HTTPException(status_code=422, detail="Run the price check first — listings are comps-validated, always")
+    item.status = "live"
+    db.commit()
+    return {"ok": True, "item": _item_payload(item, viewer_is_seller=True)}
+
+
+@router.post("/items/{item_id}/delist")
+async def delist_item(
+    item_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    item = _get_own_item(item_id, current_user, db)
+    item.status = "delisted"
+    db.commit()
+    return {"ok": True}
+
+
+@router.patch("/items/{item_id}")
+async def update_item(
+    item_id: str,
+    body: ItemUpdate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    item = _get_own_item(item_id, current_user, db)
+    if item.status == "sold":
+        raise HTTPException(status_code=422, detail="Sold items are immutable")
+    data = body.model_dump(exclude_unset=True)
+    if "condition" in data and data["condition"] not in VALID_CONDITIONS:
+        raise HTTPException(status_code=422, detail="Invalid condition")
+    for k, v in data.items():
+        setattr(item, k, v)
+    if item.inventory_type == "one_of_one":
+        item.quantity = 1
+    db.commit()
+    return {"ok": True, "item": _item_payload(item, viewer_is_seller=True)}
+
+
+@router.get("/mine")
+async def my_items(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    rows = (
+        db.query(MarketplaceItem)
+        .filter(MarketplaceItem.seller_id == current_user.id)
+        .order_by(MarketplaceItem.created_at.desc())
+        .limit(200)
+        .all()
+    )
+    return {"items": [_item_payload(r, viewer_is_seller=True) for r in rows]}
+
+
+# ─── public side: the feed ─────────────────────────────────────────────────
+
+@router.get("/items")
+async def browse_items(
+    db: Session = Depends(get_db),
+    category: Optional[str] = None,
+    limit: int = 40,
+    offset: int = 0,
+):
+    """The feed — products as the atomic unit. Boosted items surface first
+    (flat-fee promotion, Sponsored-labeled in the UI layer), then freshest.
+    One-of-one scarcity is part of the payload: quantity 1 IS the conversion
+    weapon and the client should render it."""
+    q = db.query(MarketplaceItem).filter(MarketplaceItem.status.in_(LIVE_STATUSES))
+    if category:
+        q = q.filter(MarketplaceItem.category == category)
+    rows = (
+        q.order_by(
+            MarketplaceItem.boosted_until.desc().nullslast(),
+            MarketplaceItem.created_at.desc(),
+        )
+        .offset(max(0, offset))
+        .limit(min(limit, 100))
+        .all()
+    )
+    return {"items": [_item_payload(r) for r in rows]}
+
+
+@router.get("/items/{item_id}")
+async def item_detail(item_id: str, db: Session = Depends(get_db)):
+    item = db.query(MarketplaceItem).filter(MarketplaceItem.id == UUID(item_id)).first()
+    if item is None or item.status not in LIVE_STATUSES | {"sold"}:
+        raise HTTPException(status_code=404, detail="Item not found")
+    return {"item": _item_payload(item)}

@@ -294,6 +294,17 @@ def ensure_bolo_schema(db) -> None:
         db.rollback()
 
 
+def ensure_marketplace_schema(db) -> None:
+    """marketplace_items — the feed-first marketplace atomic unit (vision doc
+    2026-12-30). Same idempotent lazy-DDL pattern as the extension schema."""
+    try:
+        from app.db.models import MarketplaceItem
+        MarketplaceItem.__table__.create(bind=db.get_bind(), checkfirst=True)
+        db.commit()
+    except Exception:
+        db.rollback()
+
+
 def ensure_extension_schema(db) -> None:
     """Reseller-extension tables + auth_sessions metadata columns — idempotent
     lazy DDL, same pattern as ensure_price_drop_schema (production's alembic

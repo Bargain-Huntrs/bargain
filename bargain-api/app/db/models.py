@@ -612,6 +612,56 @@ class SellerSubmission(Base):
     created_at = Column(DateTime, default=datetime.utcnow, index=True)
 
 
+class MarketplaceItem(Base):
+    """The marketplace atomic unit — a partner-listed item sold through the
+    feed-first marketplace (vision doc 2026-12-30). Partners hold inventory
+    and ship; we are the sales channel + merchant-facing layer.
+
+    Two inventory types: one_of_one (the reseller soul — scarcity as a
+    conversion weapon) and commodity (multi-seller, buy-box when density
+    exists in v2). Pricing is comps-validated at listing time — the oracle
+    is public on the listing (radical transparency as trust)."""
+    __tablename__ = "marketplace_items"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    seller_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False, index=True)
+
+    inventory_type = Column(String(20), nullable=False, default="one_of_one")  # one_of_one, commodity
+    title = Column(String(500), nullable=False)
+    description = Column(Text)
+    category = Column(String(100), index=True)
+    condition = Column(String(40))  # new, like_new, good, fair, for_parts
+    photos = Column(JSON, default=list)  # up to 4 — the 4-photo standard; no stock-only unique finds
+    quantity = Column(Integer, default=1, nullable=False)
+
+    price = Column(Numeric(10, 2), nullable=False)
+    # comps oracle — the transparency weapon, shown publicly on the listing
+    comps_median = Column(Numeric(10, 2))
+    comps_p25 = Column(Numeric(10, 2))
+    comps_p75 = Column(Numeric(10, 2))
+    comps_count = Column(Integer)
+    comps_checked_at = Column(DateTime)
+    comps_query = Column(String(500))
+
+    # lifecycle: draft → pending_review → live → sold / delisted.
+    # fix-before-strike per vision: policy issues notify + correction window,
+    # never silent removal.
+    status = Column(String(20), default="draft", index=True)
+    status_note = Column(String(500))  # correction instructions when flagged
+
+    # economics snapshot at listing time — commission machinery lands with
+    # the order pipeline; the rate is frozen per item so a later rate change
+    # never rewrites live deals under a seller
+    commission_rate = Column(Numeric(4, 3))  # e.g. 0.10 — owner sets the number
+    boosted_until = Column(DateTime)  # flat-fee boost promotion, v1 simple
+
+    sold_at = Column(DateTime)
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    seller = relationship("User", foreign_keys=[seller_id])
+
+
 class ReferralClaim(Base):
     """Record of a user sign-up that came through another user's referral code."""
     __tablename__ = "referral_claims"

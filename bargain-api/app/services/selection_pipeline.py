@@ -330,6 +330,25 @@ async def evaluate_term(term: str, cj_token: str, comps_lookup, max_products: in
     return out
 
 
+def demand_scan_terms(db, min_requests: int = 1, limit: int = 30) -> list[tuple[str, int]]:
+    """User-submitted product requests ranked by demand count — the spec's
+    tier-1 selection signal. These outrank trend-firehose terms because a
+    request IS stated demand, not inference. Returns (normalized_title, n).
+    Titles are normalized user input; the pipeline's relevance gate decides
+    whether CJ carries anything matching."""
+    from app.db.models import ProductRequest
+    from sqlalchemy import func
+    rows = (
+        db.query(ProductRequest.normalized_title, func.count(ProductRequest.id).label("n"))
+        .group_by(ProductRequest.normalized_title)
+        .having(func.count(ProductRequest.id) >= min_requests)
+        .order_by(func.count(ProductRequest.id).desc())
+        .limit(limit)
+        .all()
+    )
+    return [(r.normalized_title, r.n) for r in rows]
+
+
 async def run_pipeline(terms: list[str], cj_token: str, comps_lookup, max_products: int = 1) -> list[Candidate]:
     allc = []
     seen: set = set()

@@ -66,21 +66,46 @@ class Candidate:
     confidence_note: str = ""
 
 
+def _parse_sell_price(raw) -> float:
+    """CJ sellPrice is often a range string '8.26 -- 16.52' — take the low end
+    (conservative cost floor; variant detail needs product/query per-item)."""
+    if raw is None:
+        return 0.0
+    if isinstance(raw, (int, float)):
+        return float(raw)
+    m = re.findall(r"[\d.]+", str(raw))
+    return float(m[0]) if m else 0.0
+
+
 def cj_search(term: str, token: str, page_size: int = 5) -> list[dict]:
+    """V2 elasticsearch endpoint — V1 list silently ignores keyWord and returns
+    the same generic bestsellers for every query (verified 2026-12-29)."""
     try:
         r = httpx.get(
-            f"{CJ_BASE}/product/list",
-            params={"keyWord": term, "countryCode": "US", "pageNum": 1, "pageSize": page_size},
+            f"{CJ_BASE}/product/listV2",
+            params={"keyWord": term, "page": 1, "size": page_size},
             headers={"CJ-Access-Token": token},
             timeout=20.0,
         )
         d = r.json()
         if d.get("code") != 200:
-            logger.warning("cj list code %s: %s", d.get("code"), str(d.get("message"))[:80])
+            logger.warning("cj listV2 code %s: %s", d.get("code"), str(d.get("message"))[:80])
             return []
-        return (d.get("data") or {}).get("list") or []
+        out = []
+        for wrapper in (d.get("data") or {}).get("content") or []:
+            for p in wrapper.get("productList") or []:
+                out.append({
+                    "pid": p.get("id"),
+                    "productNameEn": p.get("nameEn") or "",
+                    "sellPrice": _parse_sell_price(p.get("sellPrice")),
+                    "inventory": p.get("warehouseInventoryNum"),
+                    "listedNum": p.get("listedNum"),  # how many sellers list it — saturation proxy
+                    "bigImage": p.get("bigImage"),
+                    "sku": p.get("sku"),
+                })
+        return out
     except Exception as e:
-        logger.warning("cj list failed: %s", e)
+        logger.warning("cj listV2 failed: %s", e)
         return []
 
 
@@ -98,14 +123,46 @@ def margin_math(cj_cost: float, est_shipping: float, sale_price: float) -> float
     return round(sale_price - cj_cost - est_shipping - fees, 2)
 
 
-async def evaluate_term(term: str, cj_token: str, comps_lookup, max_products: int = 2) -> list[Candidate]:
+GENERIC_TOKENS = {"the","a","an","and","or","of","with","in","for","on","by","hot","new",
+                  "sale","free","shipping","wholesale","dropshipping","2024","2025","2026",
+                  "high","quality","fashion","men","women","kids","home","use"}
+
+def relevance_score(term: str, title: str) -> float:
+    """Token overlap between the search intent and the product title.
+    CJ keyword search is loose — this is the gate that stops quota burn on junk matches."""
+    tt = {t for t in re.sub(r"[^\w\s]", " ", term.lower()).split() if t not in GENERIC_TOKENS and len(t) > 2}
+    if not tt:
+        return 0.0
+    tl = title.lower()
+    hits = sum(1 for t in tt if t in tl)
+    return hits / len(tt)
+
+
+async def evaluate_term(term: str, cj_token: str, comps_lookup, max_products: int = 2,
+                        seen_pids: set | None = None, min_relevance: float = 0.5) -> list[Candidate]:
     """One term → up to max_products evaluated candidates. comps_lookup is an
-    async callable(query)->stats dict injected so caching/quota policy lives outside."""
+    async callable(query)->stats dict injected so caching/quota policy lives outside.
+    v2: relevance gate + pid dedupe — no comps quota spent on junk or repeats."""
     out = []
-    for p in cj_search(term, cj_token, page_size=max_products)[:max_products]:
+    seen_pids = seen_pids if seen_pids is not None else set()
+    products = cj_search(term, cj_token, page_size=8)
+    picked = 0
+    for p in products:
+        if picked >= max_products:
+            break
+        pid = str(p.get("pid") or "")
+        title = (p.get("productNameEn") or "").strip()
+        if pid in seen_pids:
+            continue
+        rel = relevance_score(term, title)
+        if rel < min_relevance:
+            logger.info("relevance gate: %.2f < %.2f — skipping %s", rel, min_relevance, title[:50])
+            continue
+        seen_pids.add(pid)
+        picked += 1
         c = Candidate(term=term)
-        c.cj_pid = str(p.get("pid") or "")
-        c.title = (p.get("productNameEn") or "").strip()
+        c.cj_pid = pid
+        c.title = title
         try:
             c.cj_cost = float(p.get("sellPrice") or 0)
         except (TypeError, ValueError):
@@ -115,19 +172,18 @@ async def evaluate_term(term: str, cj_token: str, comps_lookup, max_products: in
             c.verdict = "SKIP_IP"
             out.append(c)
             continue
-        # comps query: strongest tokens of the CJ title
         from app.services.comp_service import normalize_title, _strongest_tokens
         q = _strongest_tokens(normalize_title(c.title), max_tokens=6)
         stats = await comps_lookup(q)
         if stats and stats.get("median"):
             c.comps_median = stats["median"]
             c.comps_count = stats.get("sold_count", 0)
-            # suggested price: slightly under comps median, capped to impulse band
+            # Price is anchored to the MARKET, never to the margin we wish we had.
+            # v1 bug (caught 2026-12-29): repricing at the spread floor when market
+            # price couldn't carry it produced fantasy BUYs — selling at 2x the proven
+            # comps median is not a margin, it's a fiction. If the market price can't
+            # carry the spread, the honest verdict is SKIP.
             price = round(min(c.comps_median * 0.92, TARGET_SALE_MAX) - 0.01, 2)
-            if price < c.cj_cost + c.est_shipping + MIN_NET_SPREAD:
-                # can't hit both the band and the spread — price at spread floor instead
-                price = round((c.cj_cost + c.est_shipping + MIN_NET_SPREAD) / (1 - TIKTOK_REFERRAL - CREATOR_COMMISSION - STRIPE_PCT - RETURN_RESERVE) + 0.99, 2)
-                c.flags.append("ABOVE_IMPULSE_BAND" if price > TARGET_SALE_MAX else "THIN_MARGIN")
             c.suggested_price = price
             c.net_per_sale = margin_math(c.cj_cost, c.est_shipping, price)
             if c.net_per_sale >= MIN_NET_SPREAD:
@@ -143,10 +199,11 @@ async def evaluate_term(term: str, cj_token: str, comps_lookup, max_products: in
     return out
 
 
-async def run_pipeline(terms: list[str], cj_token: str, comps_lookup) -> list[Candidate]:
+async def run_pipeline(terms: list[str], cj_token: str, comps_lookup, max_products: int = 1) -> list[Candidate]:
     allc = []
+    seen: set = set()
     for t in terms:
-        allc.extend(await evaluate_term(t, cj_token, comps_lookup))
+        allc.extend(await evaluate_term(t, cj_token, comps_lookup, max_products=max_products, seen_pids=seen))
     order = {"BUY": 0, "THIN": 1, "UNKNOWN_NO_COMPS": 2, "UNKNOWN": 2, "SKIP_MARGIN": 3, "SKIP_IP": 4}
     return sorted(allc, key=lambda c: order.get(c.verdict, 9))
 

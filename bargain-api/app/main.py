@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.routers import media
-from app.routers import auth, watchlist, waitlist, arbitrage, subscriptions, coupons, notifications, affiliate, community, gamification, seller, referrals, resale, newsletter, pinterest, properties, contact, listings, dashboard, ai, crm, feedback, dropship, dropship_ai, price_alerts, extension, marketplace
+from app.routers import auth, watchlist, waitlist, arbitrage, subscriptions, coupons, notifications, affiliate, community, gamification, seller, referrals, resale, newsletter, pinterest, properties, contact, listings, dashboard, ai, crm, feedback, dropship, dropship_ai, price_alerts, extension, marketplace, marketplace_orders
 from app.routers.alerts import router as alerts_router, scheduler_router
 
 # WebAuthn (passkeys) is optional — requires python-webauthn package
@@ -86,6 +86,7 @@ app.include_router(contact.router)
 app.include_router(ai.router)
 app.include_router(crm.router)
 app.include_router(marketplace.router)
+app.include_router(marketplace_orders.router)
 app.include_router(feedback.router)
 app.include_router(dropship.router)
 app.include_router(dropship_ai.router)
@@ -161,7 +162,7 @@ async def startup_event():
     # any email addresses already stored in public author_name fields.
     # Must run before serving requests — User model maps the column.
     try:
-        from app.db.session import SessionLocal, ensure_privacy_schema, ensure_auth_session_schema, ensure_password_reset_schema, ensure_alert_indexes, ensure_push_device_schema, ensure_webauthn_schema, ensure_price_drop_schema, ensure_store_watch_schema, ensure_extension_schema, ensure_bolo_schema, ensure_marketplace_schema
+        from app.db.session import SessionLocal, ensure_privacy_schema, ensure_auth_session_schema, ensure_password_reset_schema, ensure_alert_indexes, ensure_push_device_schema, ensure_webauthn_schema, ensure_price_drop_schema, ensure_store_watch_schema, ensure_extension_schema, ensure_bolo_schema, ensure_marketplace_schema, ensure_marketplace_orders_schema
         with SessionLocal() as _db:
             ensure_privacy_schema(_db)
             ensure_auth_session_schema(_db)
@@ -173,6 +174,7 @@ async def startup_event():
             ensure_store_watch_schema(_db)
             ensure_extension_schema(_db)
             ensure_marketplace_schema(_db)
+            ensure_marketplace_orders_schema(_db)
             ensure_bolo_schema(_db)
         print("[Startup] privacy schema patch applied (users.nickname + author_name scrub)")
     except Exception as e:

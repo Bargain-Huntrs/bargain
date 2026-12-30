@@ -2140,3 +2140,177 @@ export async function unwatchStore(token: string, retailer: string) {
     method: "DELETE",
   });
 }
+
+
+// ─── Marketplace (feed-first marketplace — vision 2026-12-30) ─────────────
+
+export interface MarketplaceItem {
+  id: string;
+  inventoryType: "one_of_one" | "commodity";
+  title: string;
+  description?: string;
+  category?: string;
+  condition: string;
+  photos: string[];
+  quantity: number;
+  price: number;
+  comps: {
+    median?: number | null;
+    p25?: number | null;
+    p75?: number | null;
+    count?: number | null;
+    checkedAt?: string | null;
+  };
+  status: string;
+  soldAt?: string | null;
+  createdAt?: string | null;
+  boosted?: boolean;
+  statusNote?: string;
+  commissionRate?: number;
+}
+
+export interface MarketplaceOrder {
+  id: string;
+  itemId: string;
+  itemTitle?: string;
+  itemPhotos?: string[];
+  quantity: number;
+  itemPrice: number;
+  shippingPrice: number;
+  totalPrice: number;
+  status: string;
+  carrier?: string;
+  trackingNumber?: string;
+  fulfillmentTier?: string;
+  paidAt?: string | null;
+  dispatchDeadline?: string | null;
+  dispatchedAt?: string | null;
+  deliveredAt?: string | null;
+  createdAt?: string | null;
+  buyerEmail?: string;
+  shippingAddress?: Record<string, string | null>;
+  sellerPayoutAmount?: number;
+}
+
+const API_PHOTO_BASE = API_URL;
+
+export function marketplacePhotoUrl(photo: string): string {
+  if (!photo) return "";
+  if (photo.startsWith("http")) return photo;
+  if (photo.startsWith("/api/")) return `${API_PHOTO_BASE}${photo}`;
+  return `${API_PHOTO_BASE}/api/v1/marketplace/photos/${photo}`;
+}
+
+export async function browseMarketplace(category?: string): Promise<MarketplaceItem[]> {
+  const qs = category ? `?category=${encodeURIComponent(category)}` : "";
+  const data = await fetchPublic(`/api/v1/marketplace/items${qs}`);
+  return data.items || [];
+}
+
+export async function getMarketplaceItem(id: string): Promise<MarketplaceItem | null> {
+  try {
+    const data = await fetchPublic(`/api/v1/marketplace/items/${id}`);
+    return data.item || null;
+  } catch {
+    return null;
+  }
+}
+
+export async function createMarketplaceCheckout(itemId: string, email: string, quantity = 1): Promise<{ orderId: string; checkoutUrl: string }> {
+  return fetchPublic(`/api/v1/marketplace/checkout`, {
+    method: "POST",
+    body: JSON.stringify({ item_id: itemId, buyer_email: email, quantity }),
+  });
+}
+
+export async function getMarketplaceOrder(orderId: string): Promise<MarketplaceOrder> {
+  return fetchPublic(`/api/v1/marketplace/orders/${orderId}`);
+}
+
+export async function confirmMarketplaceDelivery(orderId: string): Promise<{ ok: boolean; status: string; payoutReleased: boolean }> {
+  return fetchPublic(`/api/v1/marketplace/orders/${orderId}/confirm-delivery`, { method: "POST" });
+}
+
+export async function requestMarketplaceReturn(orderId: string, reason?: string): Promise<{ returnId: string; status: string; resolution?: string; refunded: boolean; message: string }> {
+  return fetchPublic(`/api/v1/marketplace/returns`, {
+    method: "POST",
+    body: JSON.stringify({ order_id: orderId, reason }),
+  });
+}
+
+// seller-side (authed)
+export async function getMyMarketplaceItems(token: string): Promise<MarketplaceItem[]> {
+  const data = await fetchWithAuth("/api/v1/marketplace/mine", token);
+  return data.items || [];
+}
+
+export async function createMarketplaceItem(token: string, body: {
+  title: string; description?: string; category?: string; condition: string;
+  price: number; inventory_type?: string; quantity?: number;
+}): Promise<MarketplaceItem> {
+  const data = await fetchWithAuth("/api/v1/marketplace/items", token, {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+  return data.item || data;
+}
+
+export async function uploadMarketplacePhoto(token: string, itemId: string, file: File): Promise<{ photos: string[] }> {
+  const form = new FormData();
+  form.append("file", file);
+  const response = await apiFetch(`${API_URL}/api/v1/marketplace/items/${itemId}/photos`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: form,
+  });
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({ detail: "upload failed" }));
+    throw new Error(err.detail || "upload failed");
+  }
+  return response.json();
+}
+
+export async function priceCheckMarketplaceItem(token: string, itemId: string): Promise<MarketplaceItem["comps"]> {
+  const data = await fetchWithAuth(`/api/v1/marketplace/items/${itemId}/price-check`, token, { method: "POST" });
+  return data.item?.comps || data.comps || {};
+}
+
+export async function updateMarketplaceItem(token: string, itemId: string, patch: { price?: number; title?: string; description?: string }): Promise<MarketplaceItem> {
+  const data = await fetchWithAuth(`/api/v1/marketplace/items/${itemId}`, token, {
+    method: "PATCH",
+    body: JSON.stringify(patch),
+  });
+  return data.item || data;
+}
+
+export async function publishMarketplaceItem(token: string, itemId: string): Promise<{ ok: boolean }> {
+  return fetchWithAuth(`/api/v1/marketplace/items/${itemId}/publish`, token, { method: "POST" });
+}
+
+export async function delistMarketplaceItem(token: string, itemId: string): Promise<{ ok: boolean }> {
+  return fetchWithAuth(`/api/v1/marketplace/items/${itemId}/delist`, token, { method: "POST" });
+}
+
+export async function getSellerOrders(token: string): Promise<MarketplaceOrder[]> {
+  const data = await fetchWithAuth("/api/v1/marketplace/seller/orders", token);
+  return data.orders || [];
+}
+
+export async function dispatchSellerOrder(token: string, orderId: string, carrier: string, trackingNumber: string): Promise<{ ok: boolean }> {
+  return fetchWithAuth(`/api/v1/marketplace/seller/orders/${orderId}/dispatch`, token, {
+    method: "POST",
+    body: JSON.stringify({ carrier, tracking_number: trackingNumber }),
+  });
+}
+
+export async function getPayoutStatus(token: string): Promise<{ onboarded: boolean; payoutsEnabled: boolean; throttled: boolean; provenOrders: number }> {
+  return fetchWithAuth("/api/v1/marketplace/seller/payouts/status", token);
+}
+
+export async function onboardPayouts(token: string): Promise<{ onboardingUrl: string }> {
+  return fetchWithAuth("/api/v1/marketplace/seller/payouts/onboard", token, { method: "POST" });
+}
+
+export async function boostMarketplaceItem(token: string, itemId: string): Promise<{ checkoutUrl: string }> {
+  return fetchWithAuth(`/api/v1/marketplace/seller/items/${itemId}/boost`, token, { method: "POST" });
+}

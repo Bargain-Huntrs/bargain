@@ -313,6 +313,45 @@ export default function HomePageContent() {
           </div>
         </section>
 
+        {/* ── The Marketplace — the new business model (vision 2026-12-30) ── */}
+        <section className="border-b border-zinc-200 bg-zinc-950 px-6 py-14 dark:border-zinc-800">
+          <div className="mx-auto max-w-5xl">
+            <div className="text-center">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-emerald-400">New — the BargainHuntrs Marketplace</p>
+              <h2 className="mt-3 text-3xl font-bold tracking-tight text-zinc-50 sm:text-4xl leading-tight">
+                Real finds from real hunters.<br />Every price proven, publicly.
+              </h2>
+              <p className="mt-4 text-base text-zinc-400 max-w-2xl mx-auto leading-relaxed">
+                A feed-first marketplace where sellers never build a store and buyers never sift.
+                Every listing is priced against real sold comps — and we show you the data,
+                because nobody else dares. 30-day returns on everything. Humans answer.
+              </p>
+            </div>
+            <div className="mt-10 grid gap-4 sm:grid-cols-3">
+              <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5">
+                <p className="font-semibold text-zinc-100">The oracle is public</p>
+                <p className="mt-1.5 text-sm text-zinc-400 leading-relaxed">Every listing shows what that item actually sells for — median and range from real sold comps. Pricing you can verify, not trust.</p>
+              </div>
+              <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5">
+                <p className="font-semibold text-zinc-100">One-of-one means one</p>
+                <p className="mt-1.5 text-sm text-zinc-400 leading-relaxed">Scarcity is real here. When it&apos;s gone it&apos;s gone — because a real hunter found exactly one of it.</p>
+              </div>
+              <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5">
+                <p className="font-semibold text-zinc-100">30-day returns, always</p>
+                <p className="mt-1.5 text-sm text-zinc-400 leading-relaxed">Any reason, every seller, no exceptions — refunds in hours, not weeks. That&apos;s the trust contract.</p>
+              </div>
+            </div>
+            <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4">
+              <Link href="/marketplace" className="rounded-xl bg-emerald-500 px-7 py-3.5 text-base font-bold text-black transition-colors hover:bg-emerald-400">
+                Browse the feed
+              </Link>
+              <Link href="/sell" className="rounded-xl border border-zinc-700 px-7 py-3.5 text-base font-semibold text-zinc-200 transition-colors hover:border-emerald-500/60 hover:text-emerald-300">
+                Got finds? You keep 90% →
+              </Link>
+            </div>
+          </div>
+        </section>
+
         {/* ── Pick your hunt — vertical cards ──────────────────────────── */}
         <section className="border-b border-zinc-200 px-6 py-10 dark:border-zinc-800">
           <div className="mx-auto max-w-5xl">

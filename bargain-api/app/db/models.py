@@ -662,6 +662,126 @@ class MarketplaceItem(Base):
     seller = relationship("User", foreign_keys=[seller_id])
 
 
+class SellerPayoutAccount(Base):
+    """Stripe Connect state for a marketplace partner — the money rail.
+
+    Partners onboard via Stripe Express (stripe_connect.py handles link
+    generation). Payouts release after delivery confirmation per vision §7:
+    new-partner throttle, delivery-confirmation window, never instant."""
+    __tablename__ = "seller_payout_accounts"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False, unique=True, index=True)
+    stripe_account_id = Column(String(64), index=True)  # acct_... once created
+    onboarding_complete = Column(Boolean, default=False)
+    payouts_enabled = Column(Boolean, default=False)
+    # trust machinery — vision §7. throttle lifts after proven orders.
+    proven_orders = Column(Integer, default=0)
+    throttled = Column(Boolean, default=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    user = relationship("User", foreign_keys=[user_id])
+
+
+class MarketplaceOrder(Base):
+    """The marketplace order — buyer pays platform (merchant-of-record layer),
+    partner ships, payout releases after delivery confirmation.
+
+    State machine: created -> paid -> dispatched -> delivered -> payout_released
+    Branches: cancelled (pre-dispatch), refunded, returned.
+    SLA watchdog reads dispatch_deadline — 2 business days per vision §4
+    (TikTok-grade SLA as our own standard even off-TikTok)."""
+    __tablename__ = "marketplace_orders"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    item_id = Column(UUID(as_uuid=True), ForeignKey("marketplace_items.id"), nullable=False, index=True)
+    seller_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False, index=True)
+    buyer_user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=True, index=True)  # nullable — guest checkout
+
+    # buyer identity for fulfillment — PII used for shipping only, never marketing (legal review #7)
+    buyer_email = Column(String(320), nullable=False)
+    shipping_address = Column(JSON, nullable=False)  # name/line1/line2/city/state/zip — Stripe-collected
+
+    quantity = Column(Integer, default=1, nullable=False)
+
+    # economics snapshot — frozen at order time so later rate changes
+    # never rewrite live deals (same doctrine as commission_rate on items)
+    item_price = Column(Numeric(10, 2), nullable=False)
+    shipping_price = Column(Numeric(10, 2), nullable=False, default=0)
+    total_price = Column(Numeric(10, 2), nullable=False)
+    commission_rate = Column(Numeric(4, 3), nullable=False)
+    commission_amount = Column(Numeric(10, 2), nullable=False)
+    seller_payout_amount = Column(Numeric(10, 2), nullable=False)  # item+shipping minus commission
+
+    # stripe
+    stripe_checkout_session_id = Column(String(120), index=True)
+    stripe_payment_intent_id = Column(String(120), index=True)
+    stripe_transfer_id = Column(String(120))  # payout transfer to connect account
+
+    # state machine + SLA
+    status = Column(String(24), default="created", index=True)
+    # created, paid, dispatched, delivered, payout_released, cancelled, refund_pending, refunded, returned
+    paid_at = Column(DateTime)
+    dispatch_deadline = Column(DateTime, index=True)  # paid + 2 business days — SLA watchdog reads this
+    dispatched_at = Column(DateTime)
+    delivered_at = Column(DateTime)
+    payout_released_at = Column(DateTime)
+
+    # fulfillment
+    carrier = Column(String(60))
+    tracking_number = Column(String(120))
+    fulfillment_tier = Column(String(20), default="standard")  # standard, prime_same_day (vision §11 — Atlanta zones)
+
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    item = relationship("MarketplaceItem", foreign_keys=[item_id])
+
+
+class MarketplaceReturn(Base):
+    """The returns engine — vision §5. 30-day any-reason, every seller,
+    no exceptions. Returnless refund under the keep-it threshold (shipping
+    costs more than the item is worth — Amazon/Walmart economics). Over
+    threshold: human-review queue per portfolio rule (nothing auto-fails
+    silently to a customer). Refund in hours, not weeks — the service crown."""
+    __tablename__ = "marketplace_returns"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    order_id = Column(UUID(as_uuid=True), ForeignKey("marketplace_orders.id"), nullable=False, index=True)
+    reason = Column(String(500))
+    resolution = Column(String(24))  # returnless_refund, return_label, denied
+    status = Column(String(24), default="requested", index=True)
+    # requested, approved_returnless, label_sent, item_in_transit, received, refunded, denied
+    returnless = Column(Boolean, default=False)
+    refund_amount = Column(Numeric(10, 2))
+    stripe_refund_id = Column(String(120))
+    # abuse scoring — serial returners flagged (vision §4 row 7). evidence-based
+    buyer_abuse_flag = Column(Boolean, default=False)
+    reviewed_by = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=True)
+    reviewed_at = Column(DateTime)
+    requested_at = Column(DateTime, default=datetime.utcnow, index=True)
+    resolved_at = Column(DateTime)
+
+    order = relationship("MarketplaceOrder", foreign_keys=[order_id])
+
+
+class MarketplaceBoostPayment(Base):
+    """Flat-fee boost — vision §8 v1 simple: fixed price, fixed window,
+    Sponsored-labeled in the feed. No auction machinery."""
+    __tablename__ = "marketplace_boost_payments"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    item_id = Column(UUID(as_uuid=True), ForeignKey("marketplace_items.id"), nullable=False, index=True)
+    seller_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False, index=True)
+    amount = Column(Numeric(10, 2), nullable=False)
+    stripe_checkout_session_id = Column(String(120), index=True)
+    status = Column(String(20), default="created")  # created, paid, failed
+    boost_hours = Column(Integer, default=72)  # flat window — 3 days for v1
+    created_at = Column(DateTime, default=datetime.utcnow)
+    paid_at = Column(DateTime)
+
+
 class ReferralClaim(Base):
     """Record of a user sign-up that came through another user's referral code."""
     __tablename__ = "referral_claims"

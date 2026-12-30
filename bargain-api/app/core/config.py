@@ -49,6 +49,23 @@ class Settings(BaseSettings):
     STRIPE_PRICE_HUNTER: str = ""
     STRIPE_PRICE_PRO: str = ""
     STRIPE_PRICE_AGENCY: str = ""
+
+    # Marketplace economics (vision 2026-12-30)
+    # One flat commission rate — simplicity is the marketing. Frozen per-order
+    # at purchase time so rate changes never rewrite live deals.
+    MARKETPLACE_COMMISSION_RATE: float = 0.10
+    # Flat honest shipping v1 — pass-through to the seller who ships (no hidden markup)
+    MARKETPLACE_FLAT_SHIPPING: float = 4.99
+    # Returns engine: below this item price, refunds are returnless ("keep it") —
+    # return shipping costs more than the item is worth (Amazon/Walmart economics)
+    MARKETPLACE_RETURNLESS_THRESHOLD: float = 25.0
+    # Returns window in days — the trust weapon, mandatory for every seller
+    MARKETPLACE_RETURN_WINDOW_DAYS: int = 30
+    # Buyer-confirm-or-timeout: days after dispatch before delivery is assumed
+    MARKETPLACE_DELIVERY_TIMEOUT_DAYS: int = 7
+    # Flat-fee boost pricing — vision v1 simple
+    MARKETPLACE_BOOST_PRICE: float = 5.0
+    MARKETPLACE_BOOST_HOURS: int = 72
     FRONTEND_URL: str = "https://bargainhuntrs.com"
 
     # WebAuthn (passkeys)

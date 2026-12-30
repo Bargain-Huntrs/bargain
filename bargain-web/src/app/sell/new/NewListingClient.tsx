@@ -1,0 +1,242 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import Header from "@/components/Header";
+import Footer from "@/components/Footer";
+import { authService } from "@/lib/authService";
+import {
+  createMarketplaceItem, uploadMarketplacePhoto, priceCheckMarketplaceItem,
+  publishMarketplaceItem, updateMarketplaceItem, marketplacePhotoUrl,
+} from "@/lib/api";
+
+type Step = "details" | "photos" | "price" | "publish";
+
+const CONDITIONS = [
+  ["new", "New"], ["like_new", "Like new"], ["good", "Good"], ["fair", "Fair"], ["for_parts", "For parts"],
+];
+
+export default function NewListingClient() {
+  const router = useRouter();
+  const [token, setToken] = useState<string | null>(null);
+  const [step, setStep] = useState<Step>("details");
+  const [itemId, setItemId] = useState<string | null>(null);
+
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [condition, setCondition] = useState("good");
+  const [category, setCategory] = useState("");
+  const [price, setPrice] = useState("");
+  const [photos, setPhotos] = useState<string[]>([]);
+  const [comps, setComps] = useState<{ median?: number | null; p25?: number | null; p75?: number | null; count?: number | null } | null>(null);
+
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const t = authService.getToken?.() || localStorage.getItem("bargain_auth_token");
+    if (!t) {
+      window.location.href = "/login?next=/sell/new";
+      return;
+    }
+    setToken(t);
+  }, []);
+
+  async function createDraft() {
+    if (!token) return;
+    if (title.trim().length < 4) { setError("Give it a real title — buyers scan these in the feed."); return; }
+    setBusy(true); setError(null);
+    try {
+      const item = await createMarketplaceItem(token, {
+        title: title.trim(), description: description.trim() || undefined,
+        category: category.trim() || undefined, condition,
+        price: parseFloat(price) || 1, inventory_type: "one_of_one", quantity: 1,
+      });
+      setItemId(item.id);
+      setStep("photos");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "failed");
+    } finally { setBusy(false); }
+  }
+
+  async function uploadPhoto(file: File) {
+    if (!token || !itemId) return;
+    setBusy(true); setError(null);
+    try {
+      const res = await uploadMarketplacePhoto(token, itemId, file);
+      setPhotos(res.photos || []);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "upload failed");
+    } finally { setBusy(false); }
+  }
+
+  async function runPriceCheck() {
+    if (!token || !itemId) return;
+    setBusy(true); setError(null);
+    try {
+      const c = await priceCheckMarketplaceItem(token, itemId);
+      setComps(c);
+      if (c?.median && (!price || price === "0")) setPrice(c.median.toFixed(2));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "price check failed");
+    } finally { setBusy(false); }
+  }
+
+  async function publish() {
+    if (!token || !itemId) return;
+    setBusy(true); setError(null);
+    try {
+      await publishMarketplaceItem(token, itemId);
+      router.push("/sell/listings?published=1");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "publish failed");
+      setBusy(false);
+    }
+  }
+
+  const inputCls = "w-full rounded-xl bg-[#141414] border border-[#2a2a2a] px-4 py-3 text-sm focus:outline-none focus:border-emerald-500";
+
+  return (
+    <div className="min-h-screen bg-[#0a0a0a] text-[#ededed]">
+      <Header />
+      <main className="max-w-xl mx-auto px-4 py-10">
+        {/* progress — the 60-second promise made visible */}
+        <div className="flex gap-1.5 mb-8">
+          {(["details", "photos", "price", "publish"] as Step[]).map((s, i) => (
+            <div key={s} className={`h-1 flex-1 rounded-full ${(["details","photos","price","publish"] as Step[]).indexOf(step) >= i ? "bg-emerald-500" : "bg-[#232323]"}`} />
+          ))}
+        </div>
+
+        {error && (
+          <div className="mb-4 rounded-xl border border-red-900/50 bg-red-950/30 px-4 py-3 text-sm text-red-300">{error}</div>
+        )}
+
+        {step === "details" && (
+          <div>
+            <h1 className="text-2xl font-bold">What did you find?</h1>
+            <p className="text-sm text-[#9c9c9c] mt-1 mb-6">60 seconds. The machine handles the rest.</p>
+            <div className="space-y-4">
+              <input className={inputCls} placeholder="title — what is it, plainly" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} />
+              <textarea className={`${inputCls} min-h-24`} placeholder="details a buyer would ask about — flaws included, honesty sells" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={2000} />
+              <div className="grid grid-cols-2 gap-3">
+                <select className={inputCls} value={condition} onChange={(e) => setCondition(e.target.value)}>
+                  {CONDITIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                </select>
+                <input className={inputCls} placeholder="category (optional)" value={category} onChange={(e) => setCategory(e.target.value)} maxLength={60} />
+              </div>
+              <button onClick={createDraft} disabled={busy}
+                className="w-full rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold py-3.5 disabled:opacity-50">
+                {busy ? "…" : "next — photos"}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {step === "photos" && (
+          <div>
+            <h1 className="text-2xl font-bold">4 photos, real ones</h1>
+            <p className="text-sm text-[#9c9c9c] mt-1 mb-6">No stock photos on one-of-one finds — that&apos;s the trust contract. Show flaws honestly; it sells faster.</p>
+            <div className="grid grid-cols-2 gap-3">
+              {photos.map((p, i) => (
+                <div key={i} className="aspect-square rounded-xl overflow-hidden border border-[#2a2a2a]">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={marketplacePhotoUrl(p)} alt="" className="w-full h-full object-cover" />
+                </div>
+              ))}
+              {photos.length < 4 && (
+                <button onClick={() => fileRef.current?.click()} disabled={busy}
+                  className="aspect-square rounded-xl border-2 border-dashed border-[#333] hover:border-emerald-500/50 flex flex-col items-center justify-center text-[#777] hover:text-emerald-400 transition-colors disabled:opacity-50">
+                  <span className="text-3xl">+</span>
+                  <span className="text-xs mt-1">{busy ? "uploading…" : `photo ${photos.length + 1} of 4`}</span>
+                </button>
+              )}
+            </div>
+            <input ref={fileRef} type="file" accept="image/*" className="hidden"
+              onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadPhoto(f); e.target.value = ""; }} />
+            <button onClick={() => { setStep("price"); runPriceCheck(); }} disabled={photos.length === 0 || busy}
+              className="mt-6 w-full rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold py-3.5 disabled:opacity-50">
+              next — the oracle prices it
+            </button>
+          </div>
+        )}
+
+        {step === "price" && (
+          <div>
+            <h1 className="text-2xl font-bold">The oracle speaks</h1>
+            <p className="text-sm text-[#9c9c9c] mt-1 mb-6">Real sold comps — the same data resellers use to buy. Now it prices for you.</p>
+            {busy && !comps && <div className="h-24 rounded-xl bg-[#141414] animate-pulse" />}
+            {comps && (
+              <div className="rounded-xl border border-[#2a2a2a] bg-[#111] p-5">
+                {comps.median != null ? (
+                  <>
+                    <div className="flex items-baseline gap-4">
+                      <span className="text-3xl font-bold text-emerald-400">${comps.median.toFixed(2)}</span>
+                      <span className="text-sm text-[#9c9c9c]">median sold price</span>
+                    </div>
+                    {comps.p25 != null && comps.p75 != null && (
+                      <p className="text-sm text-[#9c9c9c] mt-1">typical range ${comps.p25.toFixed(2)} – ${comps.p75.toFixed(2)} across {comps.count ?? 0} sold listings</p>
+                    )}
+                    <p className="text-xs text-[#777] mt-2">This data shows publicly on your listing — buyers trust prices they can verify.</p>
+                  </>
+                ) : (
+                  <p className="text-sm text-[#9c9c9c]">Not enough sold data on this one — price it with your hunter instinct.</p>
+                )}
+              </div>
+            )}
+            <div className="mt-5">
+              <label className="text-xs uppercase tracking-wider text-[#777]">your price</label>
+              <div className="flex items-center gap-2 mt-1">
+                <span className="text-2xl text-[#777]">$</span>
+                <input type="number" step="0.01" min="1" className={`${inputCls} text-2xl font-bold`} value={price} onChange={(e) => setPrice(e.target.value)} />
+              </div>
+              {price && parseFloat(price) > 0 && (
+                <p className="text-xs text-[#888] mt-2">you keep ${(parseFloat(price) * 0.9).toFixed(2)} after the flat 10% — plus the shipping pass-through</p>
+              )}
+            </div>
+            <button onClick={async () => {
+              if (!token || !itemId) return;
+              setBusy(true);
+              try {
+                await updateMarketplaceItem(token, itemId, { price: parseFloat(price) });
+                setStep("publish");
+              } catch (e) {
+                setError(e instanceof Error ? e.message : "could not save price");
+              } finally { setBusy(false); }
+            }} disabled={!price || parseFloat(price) <= 0 || busy}
+              className="mt-6 w-full rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold py-3.5 disabled:opacity-50">
+              review & publish
+            </button>
+          </div>
+        )}
+
+        {step === "publish" && (
+          <div>
+            <h1 className="text-2xl font-bold">Last look</h1>
+            <div className="mt-5 rounded-2xl border border-[#232323] bg-[#111] overflow-hidden">
+              {photos[0] && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={marketplacePhotoUrl(photos[0])} alt="" className="w-full aspect-video object-cover" />
+              )}
+              <div className="p-5">
+                <p className="font-bold text-lg">{title}</p>
+                <p className="text-sm text-[#9c9c9c] mt-1">{description}</p>
+                <p className="text-2xl font-bold mt-3">${parseFloat(price || "0").toFixed(2)}</p>
+                {comps?.median != null && <p className="text-xs text-[#888] mt-1">comps median ${comps.median.toFixed(2)} — shown publicly, on purpose</p>}
+              </div>
+            </div>
+            <div className="mt-4 rounded-xl border border-[#2a2a2a] bg-[#101010] px-4 py-3 text-xs text-[#9c9c9c] leading-relaxed">
+              Publishing means: you ship within 2 business days of sale, you honor the 30-day any-reason
+              return policy, and the platform takes a flat 10%. That&apos;s the whole deal — no rent, no listing fees, ever.
+            </div>
+            <button onClick={publish} disabled={busy}
+              className="mt-5 w-full rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold py-4 text-lg disabled:opacity-50">
+              {busy ? "publishing…" : "publish to the feed"}
+            </button>
+          </div>
+        )}
+      </main>
+      <Footer />
+    </div>
+  );
+}

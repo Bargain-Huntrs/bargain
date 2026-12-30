@@ -305,6 +305,22 @@ def ensure_marketplace_schema(db) -> None:
         db.rollback()
 
 
+def ensure_marketplace_orders_schema(db) -> None:
+    """Marketplace money-path tables — orders, returns, payout accounts,
+    boost payments. Same idempotent lazy-DDL pattern as the marketplace spine."""
+    try:
+        from app.db.models import (
+            SellerPayoutAccount, MarketplaceOrder, MarketplaceReturn, MarketplaceBoostPayment,
+        )
+        SellerPayoutAccount.__table__.create(bind=db.get_bind(), checkfirst=True)
+        MarketplaceOrder.__table__.create(bind=db.get_bind(), checkfirst=True)
+        MarketplaceReturn.__table__.create(bind=db.get_bind(), checkfirst=True)
+        MarketplaceBoostPayment.__table__.create(bind=db.get_bind(), checkfirst=True)
+        db.commit()
+    except Exception:
+        db.rollback()
+
+
 def ensure_extension_schema(db) -> None:
     """Reseller-extension tables + auth_sessions metadata columns — idempotent
     lazy DDL, same pattern as ensure_price_drop_schema (production's alembic

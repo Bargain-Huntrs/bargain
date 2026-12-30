@@ -1,0 +1,437 @@
+"""Marketplace orders — the money path (vision 2026-12-30).
+
+buyer checkout (guest or account) -> Stripe payment -> partner dispatch
+(2-business-day SLA) -> delivery confirm-or-timeout -> payout release.
+
+The returns engine lives here too: 30-day any-reason, returnless under the
+keep-it threshold, human-review queue above it. Refund in hours, not weeks.
+
+Boost payments are here as well — flat fee, fixed window, no auctions.
+"""
+import logging
+import uuid as uuidlib
+from datetime import datetime, timedelta
+from typing import Optional
+
+import stripe
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from pydantic import BaseModel, Field, field_validator
+from sqlalchemy.orm import Session
+from uuid import UUID
+
+from app.core.config import settings
+from app.db.session import get_db
+from app.db.models import (
+    User, MarketplaceItem, MarketplaceOrder, MarketplaceReturn,
+    MarketplaceBoostPayment, SellerPayoutAccount,
+)
+from app.routers.auth import get_current_user
+from app.services import stripe_connect
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter(prefix="/api/v1/marketplace", tags=["marketplace-orders"])
+
+STRIPE_KEY = settings.STRIPE_SECRET_KEY or settings.STRIPE_API_KEY
+stripe.api_key = STRIPE_KEY
+
+# web base for Stripe redirects — env-driven so staging/prod differ cleanly
+WEB_BASE = settings.FRONTEND_URL.rstrip("/")
+
+
+def _order_payload(order: MarketplaceOrder, viewer_role: str) -> dict:
+    """viewer_role: buyer | seller | admin — PII scoping per legal review #7."""
+    out = {
+        "id": str(order.id),
+        "itemId": str(order.item_id),
+        "quantity": order.quantity,
+        "itemPrice": float(order.item_price),
+        "shippingPrice": float(order.shipping_price),
+        "totalPrice": float(order.total_price),
+        "status": order.status,
+        "carrier": order.carrier,
+        "trackingNumber": order.tracking_number,
+        "fulfillmentTier": order.fulfillment_tier,
+        "paidAt": order.paid_at.isoformat() if order.paid_at else None,
+        "dispatchDeadline": order.dispatch_deadline.isoformat() if order.dispatch_deadline else None,
+        "dispatchedAt": order.dispatched_at.isoformat() if order.dispatched_at else None,
+        "deliveredAt": order.delivered_at.isoformat() if order.delivered_at else None,
+        "createdAt": order.created_at.isoformat() if order.created_at else None,
+    }
+    if viewer_role in ("seller", "admin"):
+        out["buyerEmail"] = order.buyer_email
+        out["shippingAddress"] = order.shipping_address
+        out["sellerPayoutAmount"] = float(order.seller_payout_amount)
+    if viewer_role == "admin":
+        out["commissionAmount"] = float(order.commission_amount)
+        out["stripeTransferId"] = order.stripe_transfer_id
+    return out
+
+
+def _two_business_days(dt: datetime) -> datetime:
+    """Dispatch SLA — 2 business days from payment (vision-grade standard)."""
+    added, cur = 0, dt
+    while added < 2:
+        cur += timedelta(days=1)
+        if cur.weekday() < 5:
+            added += 1
+    return cur
+
+
+class CheckoutRequest(BaseModel):
+    item_id: str
+    quantity: int = Field(1, ge=1, le=99)
+    buyer_email: str = Field(..., max_length=320)
+    success_url: Optional[str] = None
+    cancel_url: Optional[str] = None
+
+    @field_validator("buyer_email")
+    @classmethod
+    def _email_ok(cls, v: str) -> str:
+        if "@" not in v or len(v) < 5:
+            raise ValueError("valid email required")
+        return v.strip().lower()
+
+
+# ─── buyer side ────────────────────────────────────────────────────────────
+
+@router.post("/checkout", status_code=status.HTTP_201_CREATED)
+def create_checkout(body: CheckoutRequest, db: Session = Depends(get_db)):
+    """Create the order + Stripe checkout session. Guest-friendly — the email
+    is the buyer identity for fulfillment; account linkage happens when the
+    email matches a user (never blocks the purchase)."""
+    if not STRIPE_KEY:
+        raise HTTPException(status_code=503, detail="payments not configured")
+
+    item = db.query(MarketplaceItem).filter(MarketplaceItem.id == UUID(body.item_id)).first()
+    if item is None or item.status != "live":
+        raise HTTPException(status_code=404, detail="item not available")
+    if item.quantity < body.quantity:
+        raise HTTPException(status_code=409, detail="not enough stock")
+
+    commission_rate = float(item.commission_rate or settings.MARKETPLACE_COMMISSION_RATE)
+    shipping = float(settings.MARKETPLACE_FLAT_SHIPPING)
+    item_price = float(item.price) * body.quantity
+    total = round(item_price + shipping, 2)
+    commission = round(item_price * commission_rate, 2)
+    payout = round(total - commission, 2)
+
+    buyer = db.query(User).filter(User.email == body.buyer_email).first()
+
+    order = MarketplaceOrder(
+        item_id=item.id,
+        seller_id=item.seller_id,
+        buyer_user_id=buyer.id if buyer else None,
+        buyer_email=body.buyer_email,
+        shipping_address={},  # filled by Stripe webhook — collected at checkout
+        quantity=body.quantity,
+        item_price=item_price,
+        shipping_price=shipping,
+        total_price=total,
+        commission_rate=commission_rate,
+        commission_amount=commission,
+        seller_payout_amount=payout,
+    )
+    db.add(order)
+    db.commit()
+    db.refresh(order)
+
+    session = stripe.checkout.Session.create(
+        mode="payment",
+        customer_email=body.buyer_email,
+        line_items=[{
+            "price_data": {
+                "currency": "usd",
+                "unit_amount": int(round(total * 100)),
+                "product_data": {
+                    "name": item.title[:120],
+                    "description": f"Sold by a Bargain Huntrs partner · 30-day returns",
+                },
+            },
+            "quantity": 1,
+        }],
+        shipping_address_collection={"allowed_countries": ["US"]},
+        success_url=body.success_url or f"{WEB_BASE}/marketplace/order/{order.id}?success=1",
+        cancel_url=body.cancel_url or f"{WEB_BASE}/marketplace/item/{item.id}?cancelled=1",
+        metadata={"order_id": str(order.id), "kind": "marketplace_order"},
+    )
+    order.stripe_checkout_session_id = session.id
+    db.commit()
+    return {"orderId": str(order.id), "checkoutUrl": session.url}
+
+
+@router.post("/webhook")
+async def marketplace_webhook(request: Request, db: Session = Depends(get_db)):
+    """Stripe webhook — payment confirmation flips orders to paid and starts
+    the SLA clock. Shares the endpoint-secret with subscriptions; kind-scoped
+    by metadata so both webhook handlers ignore foreign events."""
+    payload = await request.body()
+    sig = request.headers.get("Stripe-Signature", "")
+    try:
+        event = stripe.Webhook.construct_event(payload, sig, settings.STRIPE_WEBHOOK_SECRET)
+    except Exception:
+        raise HTTPException(status_code=400, detail="invalid signature")
+
+    obj = event["data"]["object"]
+    kind = (obj.get("metadata") or {}).get("kind")
+
+    if event["type"] == "checkout.session.completed" and kind == "marketplace_order":
+        order = db.query(MarketplaceOrder).filter(MarketplaceOrder.id == UUID(obj["metadata"]["order_id"])).first()
+        if order and order.status == "created":
+            now = datetime.utcnow()
+            order.status = "paid"
+            order.paid_at = now
+            order.dispatch_deadline = _two_business_days(now)
+            order.stripe_payment_intent_id = obj.get("payment_intent")
+            addr = ((obj.get("shipping_details") or {}).get("address") or {})
+            order.shipping_address = {
+                "name": (obj.get("shipping_details") or {}).get("name"),
+                "line1": addr.get("line1"), "line2": addr.get("line2"),
+                "city": addr.get("city"), "state": addr.get("state"),
+                "postal_code": addr.get("postal_code"),
+            }
+            # decrement stock — scarcity is real, overselling is shop death
+            item = db.query(MarketplaceItem).filter(MarketplaceItem.id == order.item_id).first()
+            if item:
+                item.quantity = max(0, item.quantity - order.quantity)
+                if item.quantity == 0:
+                    item.status = "sold"
+                    item.sold_at = now
+            db.commit()
+            logger.info("order paid order=%s deadline=%s", order.id, order.dispatch_deadline)
+
+    elif event["type"] == "checkout.session.completed" and kind == "marketplace_boost":
+        boost = db.query(MarketplaceBoostPayment).filter(
+            MarketplaceBoostPayment.stripe_checkout_session_id == obj["id"]).first()
+        if boost and boost.status == "created":
+            item = db.query(MarketplaceItem).filter(MarketplaceItem.id == boost.item_id).first()
+            boost.status = "paid"
+            boost.paid_at = datetime.utcnow()
+            if item:
+                base = item.boosted_until if item.boosted_until and item.boosted_until > datetime.utcnow() else datetime.utcnow()
+                item.boosted_until = base + timedelta(hours=boost.boost_hours)
+            db.commit()
+            logger.info("boost paid item=%s hours=%s", boost.item_id, boost.boost_hours)
+
+    return {"received": True}
+
+
+@router.get("/orders/{order_id}")
+def get_order(order_id: str, db: Session = Depends(get_db)):
+    """Buyer-facing order lookup — status + tracking only, no PII echo.
+    Anyone with the order id (emailed at purchase) can track; ids are uuids."""
+    order = db.query(MarketplaceOrder).filter(MarketplaceOrder.id == UUID(order_id)).first()
+    if order is None:
+        raise HTTPException(status_code=404, detail="order not found")
+    item = db.query(MarketplaceItem).filter(MarketplaceItem.id == order.item_id).first()
+    out = _order_payload(order, "buyer")
+    out["itemTitle"] = item.title if item else None
+    out["itemPhotos"] = (item.photos or [])[:1] if item else []
+    return out
+
+
+# ─── seller side ───────────────────────────────────────────────────────────
+
+@router.get("/seller/orders")
+def seller_orders(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    rows = (db.query(MarketplaceOrder)
+            .filter(MarketplaceOrder.seller_id == current_user.id)
+            .order_by(MarketplaceOrder.created_at.desc()).limit(100).all())
+    return {"orders": [_order_payload(o, "seller") for o in rows]}
+
+
+class DispatchRequest(BaseModel):
+    carrier: str = Field(..., min_length=2, max_length=60)
+    tracking_number: str = Field(..., min_length=4, max_length=120)
+
+
+@router.post("/seller/orders/{order_id}/dispatch")
+def dispatch_order(order_id: str, body: DispatchRequest,
+                   current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    order = db.query(MarketplaceOrder).filter(MarketplaceOrder.id == UUID(order_id)).first()
+    if order is None or order.seller_id != current_user.id:
+        raise HTTPException(status_code=404, detail="order not found")
+    if order.status != "paid":
+        raise HTTPException(status_code=409, detail=f"order is {order.status}, not awaiting dispatch")
+    order.status = "dispatched"
+    order.dispatched_at = datetime.utcnow()
+    order.carrier = body.carrier.strip()
+    order.tracking_number = body.tracking_number.strip()
+    db.commit()
+    return {"ok": True, "status": order.status}
+
+
+@router.post("/orders/{order_id}/confirm-delivery")
+def confirm_delivery(order_id: str, db: Session = Depends(get_db)):
+    """Buyer confirms delivery → delivery timestamp → payout release attempt.
+    Timeout path runs in confirm-or-timeout sweep (sla watchdog)."""
+    order = db.query(MarketplaceOrder).filter(MarketplaceOrder.id == UUID(order_id)).first()
+    if order is None:
+        raise HTTPException(status_code=404, detail="order not found")
+    if order.status != "dispatched":
+        raise HTTPException(status_code=409, detail=f"order is {order.status}")
+    order.status = "delivered"
+    order.delivered_at = datetime.utcnow()
+    db.commit()
+    transfer = None
+    if stripe_connect.stripe_configured():
+        try:
+            transfer = stripe_connect.release_payout(order, db)
+        except Exception as exc:
+            logger.error("payout release failed order=%s: %s", order.id, exc)
+    return {"ok": True, "status": order.status, "payoutReleased": bool(transfer)}
+
+
+# ─── seller payout onboarding ──────────────────────────────────────────────
+
+@router.post("/seller/payouts/onboard")
+def onboard_payouts(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Start (or resume) Stripe Express onboarding. Returns the hosted URL."""
+    if not stripe_connect.stripe_configured():
+        raise HTTPException(status_code=503, detail="payments not configured")
+    acct = stripe_connect.get_or_create_payout_account(current_user, db)
+    stripe_connect.create_connect_account(current_user, acct, db)
+    url = stripe_connect.create_onboarding_link(
+        acct,
+        refresh_url=f"{WEB_BASE}/sell/payouts?refresh=1",
+        return_url=f"{WEB_BASE}/sell/payouts?complete=1",
+    )
+    return {"onboardingUrl": url}
+
+
+@router.get("/seller/payouts/status")
+def payout_status(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    acct = db.query(SellerPayoutAccount).filter(SellerPayoutAccount.user_id == current_user.id).first()
+    if acct is None:
+        return {"onboarded": False, "payoutsEnabled": False, "throttled": True, "provenOrders": 0}
+    acct = stripe_connect.refresh_account_state(acct, db)
+    return {
+        "onboarded": acct.onboarding_complete,
+        "payoutsEnabled": acct.payouts_enabled,
+        "throttled": acct.throttled,
+        "provenOrders": acct.proven_orders,
+    }
+
+
+# ─── boost ─────────────────────────────────────────────────────────────────
+
+@router.post("/seller/items/{item_id}/boost", status_code=status.HTTP_201_CREATED)
+def create_boost(item_id: str, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if not STRIPE_KEY:
+        raise HTTPException(status_code=503, detail="payments not configured")
+    item = db.query(MarketplaceItem).filter(MarketplaceItem.id == UUID(item_id)).first()
+    if item is None or item.seller_id != current_user.id:
+        raise HTTPException(status_code=404, detail="item not found")
+    if item.status != "live":
+        raise HTTPException(status_code=409, detail="only live items can be boosted")
+
+    price = float(settings.MARKETPLACE_BOOST_PRICE)
+    boost = MarketplaceBoostPayment(
+        item_id=item.id, seller_id=current_user.id, amount=price,
+        boost_hours=int(settings.MARKETPLACE_BOOST_HOURS),
+    )
+    db.add(boost)
+    db.commit()
+    db.refresh(boost)
+
+    session = stripe.checkout.Session.create(
+        mode="payment",
+        customer_email=current_user.email,
+        line_items=[{
+            "price_data": {
+                "currency": "usd",
+                "unit_amount": int(round(price * 100)),
+                "product_data": {"name": f"Boost: {item.title[:100]}", "description": f"{boost.boost_hours}h featured placement — Sponsored-labeled in feed"},
+            },
+            "quantity": 1,
+        }],
+        success_url=f"{WEB_BASE}/sell/listings?boosted=1",
+        cancel_url=f"{WEB_BASE}/sell/listings",
+        metadata={"kind": "marketplace_boost", "boost_id": str(boost.id)},
+    )
+    boost.stripe_checkout_session_id = session.id
+    db.commit()
+    return {"checkoutUrl": session.url}
+
+
+# ─── returns engine ────────────────────────────────────────────────────────
+
+class ReturnRequest(BaseModel):
+    order_id: str
+    reason: Optional[str] = Field(None, max_length=500)
+
+
+@router.post("/returns", status_code=status.HTTP_201_CREATED)
+def request_return(body: ReturnRequest, db: Session = Depends(get_db)):
+    """30-day any-reason, no exceptions — the trust weapon. Returnless refund
+    auto-executes under the keep-it threshold (refund in hours, not weeks);
+    over threshold goes to the human-review queue per portfolio rule."""
+    order = db.query(MarketplaceOrder).filter(MarketplaceOrder.id == UUID(body.order_id)).first()
+    if order is None:
+        raise HTTPException(status_code=404, detail="order not found")
+    if order.status not in ("dispatched", "delivered", "payout_released"):
+        raise HTTPException(status_code=409, detail=f"order is {order.status} — not returnable")
+
+    anchor = order.delivered_at or order.dispatched_at
+    if anchor and datetime.utcnow() - anchor > timedelta(days=int(settings.MARKETPLACE_RETURN_WINDOW_DAYS)):
+        raise HTTPException(status_code=410, detail="return window has passed")
+
+    existing = db.query(MarketplaceReturn).filter(
+        MarketplaceReturn.order_id == order.id,
+        MarketplaceReturn.status.notin_(["denied"]),
+    ).first()
+    if existing:
+        raise HTTPException(status_code=409, detail="return already in progress")
+
+    threshold = float(settings.MARKETPLACE_RETURNLESS_THRESHOLD)
+    refund_amount = float(order.total_price)
+    ret = MarketplaceReturn(order_id=order.id, reason=(body.reason or "").strip() or None,
+                            refund_amount=refund_amount)
+
+    if float(order.item_price) <= threshold:
+        # returnless — the economics are settled (vision §5). execute now.
+        ret.returnless = True
+        ret.resolution = "returnless_refund"
+        if STRIPE_KEY and order.stripe_payment_intent_id:
+            try:
+                ret.stripe_refund_id = stripe_connect.refund_order(order, db)
+                ret.status = "refunded"
+                ret.resolved_at = datetime.utcnow()
+                order.status = "refunded"
+            except Exception as exc:
+                logger.error("returnless refund failed order=%s: %s — queuing for review", order.id, exc)
+                ret.status = "requested"  # human queue picks it up — never silent-fail
+        else:
+            ret.status = "requested"
+    else:
+        # over threshold — human-review queue decides return_label vs returnless.
+        ret.status = "requested"
+
+    db.add(ret)
+    db.commit()
+    db.refresh(ret)
+    return {
+        "returnId": str(ret.id),
+        "status": ret.status,
+        "resolution": ret.resolution,
+        "refunded": ret.status == "refunded",
+        "message": ("Refund issued — no need to ship anything back."
+                    if ret.status == "refunded"
+                    else "Return received — a human reviews it within hours."),
+    }
+
+
+@router.get("/returns/{return_id}")
+def get_return(return_id: str, db: Session = Depends(get_db)):
+    ret = db.query(MarketplaceReturn).filter(MarketplaceReturn.id == UUID(return_id)).first()
+    if ret is None:
+        raise HTTPException(status_code=404, detail="return not found")
+    return {
+        "id": str(ret.id),
+        "orderId": str(ret.order_id),
+        "status": ret.status,
+        "resolution": ret.resolution,
+        "returnless": ret.returnless,
+        "requestedAt": ret.requested_at.isoformat() if ret.requested_at else None,
+        "resolvedAt": ret.resolved_at.isoformat() if ret.resolved_at else None,
+    }

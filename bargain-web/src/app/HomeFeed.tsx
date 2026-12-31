@@ -6,7 +6,7 @@
  * you are inside the feed. The manifesto is card zero; products are the rest.
  * Owner directive 2026-12-30: full send, no hybrid compromise. */
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import Link from "next/link";
 import {
   browseMarketplace, getPublicDeals, marketplacePhotoUrl,
@@ -37,6 +37,18 @@ const FEED_ZOOM: Record<number, string> = {
 
 function FeedMedia({ src, alt, zoomSecs }: { src: string; alt: string; zoomSecs: number }) {
   const [failed, setFailed] = useState(false);
+  const imgRef = useRef<HTMLImageElement>(null);
+
+  useEffect(() => {
+    // dead-image detection, commit-safe: legacy amazon urls serve a 1x1
+    // tracking gif that LOADS successfully — onerror never fires, and cached
+    // images can complete before onload attaches. measure after mount.
+    const img = imgRef.current;
+    if (img && img.complete && img.naturalWidth > 0 && (img.naturalWidth < 50 || img.naturalHeight < 50)) {
+      setFailed(true);
+    }
+  }, []);
+
   if (failed) return <div className="absolute inset-0 bg-gradient-to-br from-emerald-950 via-zinc-900 to-black" />;
   const big = bigImageUrl(src);
   return (
@@ -46,14 +58,8 @@ function FeedMedia({ src, alt, zoomSecs }: { src: string; alt: string; zoomSecs:
       <img src={big} alt="" aria-hidden referrerPolicy="no-referrer"
         className="absolute inset-0 h-full w-full object-cover scale-110 blur-2xl opacity-40" />
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={big} alt={alt} referrerPolicy="no-referrer" onError={() => setFailed(true)}
-        ref={(img) => {
-          if (img && img.complete && img.naturalWidth > 0 && (img.naturalWidth < 50 || img.naturalHeight < 50)) setFailed(true);
-        }}
+      <img ref={imgRef} src={big} alt={alt} referrerPolicy="no-referrer" onError={() => setFailed(true)}
         onLoad={(e) => {
-          // dead-image detection: legacy amazon urls serve a 1x1 tracking gif
-          // that LOADS successfully — onerror never fires. a real product
-          // photo is never this small.
           const img = e.currentTarget;
           if (img.naturalWidth < 50 || img.naturalHeight < 50) setFailed(true);
         }}

@@ -185,6 +185,11 @@ def create_checkout(body: CheckoutRequest, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(order)
 
+    import os as _os
+    tax_kwargs = {}
+    if _os.environ.get("STRIPE_TAX_ENABLED", "").lower() in ("1", "true", "yes"):
+        tax_kwargs["automatic_tax"] = {"enabled": True}
+
     session = stripe.checkout.Session.create(
         mode="payment",
         customer_email=body.buyer_email,
@@ -203,6 +208,7 @@ def create_checkout(body: CheckoutRequest, db: Session = Depends(get_db)):
         success_url=body.success_url or f"{WEB_BASE}/marketplace/order/{order.id}?success=1",
         cancel_url=body.cancel_url or f"{WEB_BASE}/marketplace/item/{item.id}?cancelled=1",
         metadata={"order_id": str(order.id), "kind": "marketplace_order"},
+        **tax_kwargs,
     )
     order.stripe_checkout_session_id = session.id
     db.commit()

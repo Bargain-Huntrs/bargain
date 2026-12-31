@@ -230,7 +230,7 @@ export default function ItemPageClient({ id }: { id: string }) {
                 >
                   {buying ? "Opening secure checkout…" : "Buy it now"}
                 </button>
-                <p className="text-[11px] text-[#666] mt-2 text-center">Secure checkout by Stripe · sold by a BargainHuntrs partner</p>
+                <p className="text-[11px] text-[#666] mt-2 text-center">Secure checkout by Stripe · sold by a BargainHuntrs partner · <a href="/terms" className="underline underline-offset-2">terms of sale</a></p>
               </div>
             ) : (
               <div className="mt-6 rounded-xl border border-[#2a2a2a] bg-[#111] px-4 py-4 text-center text-[#9c9c9c]">

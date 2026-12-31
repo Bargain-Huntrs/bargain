@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/terms" },
 };
 
-const LAST_UPDATED = "December 18, 2026";
+const LAST_UPDATED = "December 31, 2026";
 
 export default function TermsPage() {
   return (
@@ -253,7 +253,23 @@ export default function TermsPage() {
             </section>
 
             <section>
-              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">16. Contact</h2>
+              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">16. Marketplace Terms of Sale</h2>
+              <p className="mb-3">
+                Purchases from selling partners on the BargainHuntrs marketplace carry these commitments:
+              </p>
+              <ul className="list-disc pl-5 space-y-2">
+                <li><strong>The price shown is the price paid.</strong> No hidden fees at checkout, ever. Shipping is a flat published rate shown before payment.</li>
+                <li><strong>30-day returns.</strong> Contact support or use the one-tap return on your order page. Items under $25 may be refunded without return shipping. Refunds process in hours, not weeks.</li>
+                <li><strong>Condition honesty.</strong> Secondhand items say so in the first sentence of every description. Photos are of the actual item, not stock imagery, wherever the item is one-of-one.</li>
+                <li><strong>Pricing transparency.</strong> Where available, listings show how the price compares to real recent sold prices for the same item elsewhere.</li>
+                <li><strong>Sponsored placement is always labeled.</strong> Sellers may pay a flat fee for visibility; it never hides, and it never outranks a genuinely better deal beyond its stated weight.</li>
+                <li><strong>Disputes.</strong> Buyers may dispute within the return window. A human reviews disputes — no automated-only resolution.</li>
+                <li>Sellers on the marketplace are independent partners. The platform provides the marketplace, payment processing, and buyer service, and stands behind the commitments above. The partner-side terms live in the <Link href="/sell/agreement" className="font-medium text-zinc-900 dark:text-zinc-50 underline underline-offset-4">Partner Seller Agreement</Link>.</li>
+              </ul>
+            </section>
+
+            <section>
+              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">17. Contact</h2>
               <p>
                 Questions about these Terms?{" "}
                 <a

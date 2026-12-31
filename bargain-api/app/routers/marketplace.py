@@ -19,7 +19,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, status
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import func
+from sqlalchemy import func, text as sqltext
 from sqlalchemy.orm import Session
 from uuid import UUID
 
@@ -463,6 +463,11 @@ async def publish_item(
         raise HTTPException(status_code=422, detail="One-of-one finds need at least one real photo — no stock-photo-only listings")
     if item.comps_checked_at is None:
         raise HTTPException(status_code=422, detail="Run the price check first — listings are comps-validated, always")
+    _ensure_agreement_columns(db)
+    partner = db.query(MarketplacePartner).filter(MarketplacePartner.user_id == current_user.id).first()
+    accepted = getattr(partner, "agreement_version", None) if partner else None
+    if accepted != CURRENT_AGREEMENT_VERSION:
+        raise HTTPException(status_code=428, detail="Accept the Partner Seller Agreement first — one click, at /sell/agreement")
     item.status = "live"
     db.commit()
     return {"ok": True, "item": _item_payload(item, viewer_is_seller=True)}
@@ -581,6 +586,34 @@ async def si_draft(
 
 # ─── partner application + admin vetting ───────────────────────────────────
 
+def _ensure_agreement_columns(db: Session) -> None:
+    db.execute(sqltext("ALTER TABLE marketplace_partners ADD COLUMN IF NOT EXISTS agreement_version VARCHAR(20)"))
+    db.execute(sqltext("ALTER TABLE marketplace_partners ADD COLUMN IF NOT EXISTS agreement_accepted_at TIMESTAMP"))
+    db.commit()
+
+
+# bump this when the agreement text materially changes — re-acceptance is
+# enforced at publish time by version comparison, never silently retroactive
+CURRENT_AGREEMENT_VERSION = "v1-2026-12-31"
+
+
+@router.post("/partner/accept-agreement")
+async def accept_agreement(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Recorded consent to the Partner Seller Agreement — version + timestamp
+    on the partner row. Continued listing constitutes acceptance per the
+    agreement, but the explicit clickthrough is the clean paper trail."""
+    _ensure_agreement_columns(db)
+    partner = get_or_create_partner(current_user, db)
+    db.execute(sqltext(
+        "UPDATE marketplace_partners SET agreement_version = :v, agreement_accepted_at = NOW() WHERE id = :pid"
+    ), {"v": CURRENT_AGREEMENT_VERSION, "pid": str(partner.id)})
+    db.commit()
+    return {"ok": True, "version": CURRENT_AGREEMENT_VERSION}
+
+
 @router.post("/partner/apply", status_code=status.HTTP_201_CREATED)
 async def partner_apply(
     current_user: User = Depends(get_current_user),
@@ -602,6 +635,7 @@ async def partner_status(
     row = db.query(MarketplacePartner).filter(MarketplacePartner.user_id == current_user.id).first()
     if row is None:
         return {"status": "not_applied"}
+    _ensure_agreement_columns(db)
     live = db.query(MarketplaceItem).filter(
         MarketplaceItem.seller_id == current_user.id,
         MarketplaceItem.status == "live",
@@ -610,6 +644,9 @@ async def partner_status(
     return {
         "status": row.status,
         "tier": row.tier,
+        "agreementVersion": (lambda r: r[0] if r else None)(db.execute(
+            sqltext("SELECT agreement_version FROM marketplace_partners WHERE id = :pid"),
+            {"pid": str(row.id)}).first()),
         "provenOrders": row.proven_orders,
         "graduationAt": GRADUATION_THRESHOLD,
         "liveListings": live,

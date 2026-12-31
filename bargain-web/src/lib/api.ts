@@ -2494,9 +2494,13 @@ export interface PickupAddress {
 }
 
 export async function getPartnerStatus(token: string): Promise<{
-  status: string; tier?: string; pickupAddress?: PickupAddress | null;
+  status: string; tier?: string; pickupAddress?: PickupAddress | null; agreementVersion?: string | null;
 }> {
   return fetchWithAuth("/api/v1/marketplace/partner/status", token);
+}
+
+export async function acceptSellerAgreement(token: string): Promise<{ ok: boolean; version: string }> {
+  return fetchWithAuth("/api/v1/marketplace/partner/accept-agreement", token, { method: "POST" });
 }
 
 export async function setPickupAddress(token: string, addr: Partial<PickupAddress>): Promise<{ ok: boolean; pickupAddress: PickupAddress | null }> {

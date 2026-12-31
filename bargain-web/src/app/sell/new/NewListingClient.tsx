@@ -172,7 +172,12 @@ export default function NewListingClient() {
       await publishMarketplaceItem(token, itemId);
       router.push("/sell/listings?published=1");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "publish failed");
+      const msg = e instanceof Error ? e.message : "publish failed";
+      if (/agreement/i.test(msg)) {
+        setError("__AGREEMENT__");
+      } else {
+        setError(msg);
+      }
       setBusy(false);
     }
   }
@@ -190,8 +195,15 @@ export default function NewListingClient() {
           ))}
         </div>
 
-        {error && (
+        {error && error !== "__AGREEMENT__" && (
           <div className="mb-4 rounded-xl border border-red-900/50 bg-red-950/30 px-4 py-3 text-sm text-red-300">{error}</div>
+        )}
+        {error === "__AGREEMENT__" && (
+          <div className="mb-4 rounded-xl border border-amber-900/50 bg-amber-950/30 px-4 py-3 text-sm text-amber-200">
+            One thing first — read and accept the{" "}
+            <a href="/sell/agreement" className="font-bold underline underline-offset-2">Partner Seller Agreement</a>.
+            One click, then come straight back and publish.
+          </div>
         )}
 
         {step === "details" && (

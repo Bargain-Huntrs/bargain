@@ -2247,6 +2247,97 @@ export async function searchMarketplace(q: string): Promise<SearchResults> {
   return fetchPublic(`/api/v1/marketplace/search?q=${encodeURIComponent(q)}`);
 }
 
+export interface InboundShipment {
+  id: string; carrier?: string; trackingNumber?: string; status: string;
+  expectedLines: { item_id: string; quantity: number; title?: string }[];
+  receivedLines?: { item_id: string; quantity: number; bin_location?: string }[] | null;
+  createdAt?: string | null; receivedAt?: string | null;
+}
+export interface WarehouseStock {
+  id: string; itemId: string; title: string; quantity: number; binLocation?: string; updatedAt?: string | null;
+}
+export async function whCreateInbound(token: string, body: { lines: { item_id: string; quantity: number }[]; carrier?: string; tracking_number?: string; notes?: string }): Promise<{ shipmentId: string }> {
+  return fetchWithAuth("/api/v1/warehouse/inbound", token, { method: "POST", body: JSON.stringify(body) });
+}
+export async function whListInbound(token: string): Promise<InboundShipment[]> {
+  const data = await fetchWithAuth("/api/v1/warehouse/inbound", token);
+  return data.shipments || [];
+}
+export async function whInventory(token: string): Promise<WarehouseStock[]> {
+  const data = await fetchWithAuth("/api/v1/warehouse/inventory", token);
+  return data.inventory || [];
+}
+
+export interface OpsInbound {
+  id: string; sellerEmail: string; carrier?: string; trackingNumber?: string; status: string;
+  expectedLines: { item_id: string; quantity: number; title?: string }[];
+  createdAt?: string | null;
+}
+export interface OpsFulfillment {
+  id: string; orderId: string; title: string; status: string; createdAt?: string | null;
+}
+export async function whOpsInbound(token: string): Promise<OpsInbound[]> {
+  const data = await fetchWithAuth("/api/v1/warehouse/ops/inbound", token);
+  return data.queue || [];
+}
+export async function whOpsReceive(token: string, shipmentId: string, lines: { item_id: string; quantity: number; bin_location?: string }[]): Promise<{ received: boolean }> {
+  return fetchWithAuth(`/api/v1/warehouse/ops/inbound/${shipmentId}/receive`, token, { method: "POST", body: JSON.stringify({ lines }) });
+}
+export async function whOpsFulfillments(token: string): Promise<OpsFulfillment[]> {
+  const data = await fetchWithAuth("/api/v1/warehouse/ops/fulfillments", token);
+  return data.queue || [];
+}
+export async function whOpsAdvance(token: string, fulfillmentId: string, body: { status: string; carrier?: string; tracking_number?: string; exception_note?: string }): Promise<{ ok: boolean }> {
+  return fetchWithAuth(`/api/v1/warehouse/ops/fulfillments/${fulfillmentId}/advance`, token, { method: "POST", body: JSON.stringify(body) });
+}
+
+export interface CrmCampaign {
+  id: string; name: string; subject: string; status: string;
+  recipientCount: number; sentCount: number; failedCount: number;
+  createdAt?: string | null; sentAt?: string | null;
+  bodyText?: string; audience?: Record<string, unknown>;
+  sends?: { email: string; status: string; error?: string; sentAt?: string | null }[];
+}
+
+export async function crmListCampaigns(token: string): Promise<CrmCampaign[]> {
+  const data = await fetchWithAuth("/api/v1/crm/campaigns", token);
+  return data.campaigns || [];
+}
+export async function crmCreateCampaign(token: string, body: { name: string; subject: string; body_text: string; audience: Record<string, unknown> }): Promise<{ campaignId: string }> {
+  return fetchWithAuth("/api/v1/crm/campaigns", token, { method: "POST", body: JSON.stringify(body) });
+}
+export async function crmCampaignDetail(token: string, id: string): Promise<CrmCampaign> {
+  return fetchWithAuth(`/api/v1/crm/campaigns/${id}`, token);
+}
+export async function crmAudienceCount(token: string, filter: Record<string, unknown>): Promise<number> {
+  const data = await fetchWithAuth("/api/v1/crm/campaigns/audience-count", token, { method: "POST", body: JSON.stringify({ filter }) });
+  return data.count || 0;
+}
+export async function crmSendCampaign(token: string, id: string): Promise<{ sent: number; failed: number; recipients: number }> {
+  return fetchWithAuth(`/api/v1/crm/campaigns/${id}/send`, token, { method: "POST" });
+}
+
+export interface SellerStanding {
+  standing: string;
+  metricsGrade: string;
+  metrics: {
+    orders: number;
+    dispatched: number;
+    shipOnTimeRate: number | null;
+    cancelRate: number | null;
+    inadRate: number | null;
+    ratingAvg: number | null;
+    ratingCount: number;
+    disputes: number;
+  };
+  thresholds: Record<string, number>;
+  feedPenalty: number;
+}
+
+export async function getSellerStanding(token: string): Promise<SellerStanding> {
+  return fetchWithAuth("/api/v1/marketplace/seller/standing", token);
+}
+
 export async function getMyOrders(token: string): Promise<MarketplaceOrder[]> {
   const data = await fetchWithAuth("/api/v1/marketplace/orders/mine/list", token);
   return data.orders || [];

@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.routers import media
-from app.routers import auth, messages, standing, watchlist, waitlist, arbitrage, subscriptions, coupons, notifications, affiliate, community, gamification, seller, referrals, resale, newsletter, pinterest, properties, contact, listings, dashboard, ai, crm, feedback, dropship, dropship_ai, price_alerts, extension, marketplace, marketplace_orders
+from app.routers import auth, messages, standing, warehouse, watchlist, waitlist, arbitrage, subscriptions, coupons, notifications, affiliate, community, gamification, seller, referrals, resale, newsletter, pinterest, properties, contact, listings, dashboard, ai, crm, feedback, dropship, dropship_ai, price_alerts, extension, marketplace, marketplace_orders
 from app.routers.alerts import router as alerts_router, scheduler_router
 
 # WebAuthn (passkeys) is optional — requires python-webauthn package
@@ -89,6 +89,7 @@ app.include_router(marketplace.router)
 app.include_router(marketplace_orders.router)
 app.include_router(messages.router)
 app.include_router(standing.router)
+app.include_router(warehouse.router)
 app.include_router(feedback.router)
 app.include_router(dropship.router)
 app.include_router(dropship_ai.router)

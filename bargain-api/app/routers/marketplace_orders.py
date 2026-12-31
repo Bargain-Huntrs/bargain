@@ -244,6 +244,30 @@ async def marketplace_webhook(request: Request, db: Session = Depends(get_db)):
                 "city": addr.get("city"), "state": addr.get("state"),
                 "postal_code": addr.get("postal_code"),
             }
+            # warehouse routing — if the stock physically sits in the warehouse,
+            # fulfillment centralizes: inventory decrements, a fulfillment row
+            # queues, and the seller never touches a shipping label.
+            try:
+                from sqlalchemy import text as _sqltext
+                inv = db.execute(_sqltext(
+                    "SELECT id, quantity FROM warehouse_inventory "
+                    "WHERE item_id = :iid AND quantity >= :qty "
+                    "ORDER BY quantity DESC LIMIT 1 FOR UPDATE"
+                ), {"iid": str(order.item_id), "qty": order.quantity}).mappings().first()
+                if inv:
+                    db.execute(_sqltext(
+                        "UPDATE warehouse_inventory SET quantity = quantity - :qty, updated_at = now() WHERE id = :inv"
+                    ), {"qty": order.quantity, "inv": str(inv["id"])})
+                    db.execute(_sqltext(
+                        "INSERT INTO warehouse_fulfillments (order_id, inventory_id, status) "
+                        "VALUES (:oid, :inv, 'queued')"
+                    ), {"oid": str(order.id), "inv": str(inv["id"])})
+                    logger.info("order %s routed to warehouse fulfillment", order.id)
+            except Exception as exc:
+                # routing failure must never block payment confirmation — the
+                # seller-ship leg is the fallback and the ops queue shows the gap
+                logger.warning("warehouse routing probe failed order=%s: %s", order.id, exc)
+
             # stock was reserved at checkout creation — payment finalizes scarcity
             item = db.query(MarketplaceItem).filter(MarketplaceItem.id == order.item_id).first()
             if item:

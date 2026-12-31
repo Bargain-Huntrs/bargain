@@ -8,9 +8,11 @@ import { authService } from "@/lib/authService";
 import {
   getMyMarketplaceItems, getSellerOrders, getPayoutStatus, onboardPayouts,
   dispatchSellerOrder, boostMarketplaceItem, delistMarketplaceItem, marketplacePhotoUrl,
-  getPartnerStatus, setPickupAddress,
+  getPartnerStatus, setPickupAddress, getSellerStanding,
+  type SellerStanding,
   type MarketplaceItem, type MarketplaceOrder, type PickupAddress,
 } from "@/lib/api";
+import WarehouseTab from "./WarehouseTab";
 
 const ORDER_STATUS: Record<string, string> = {
   created: "awaiting payment", paid: "SHIP IT NOW", dispatched: "in transit",
@@ -22,18 +24,20 @@ export default function SellerDashboardClient() {
   const [items, setItems] = useState<MarketplaceItem[]>([]);
   const [orders, setOrders] = useState<MarketplaceOrder[]>([]);
   const [payout, setPayout] = useState<{ onboarded: boolean; payoutsEnabled: boolean; throttled: boolean; provenOrders: number } | null>(null);
-  const [tab, setTab] = useState<"orders" | "listings">("orders");
+  const [tab, setTab] = useState<"orders" | "listings" | "warehouse">("orders");
   const [dispatchForms, setDispatchForms] = useState<Record<string, { carrier: string; tracking: string }>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [pickup, setPickup] = useState<PickupAddress | null>(null);
   const [pickupForm, setPickupForm] = useState({ street: "", city: "", state: "", zip: "", instructions: "" });
   const [pickupOpen, setPickupOpen] = useState(false);
+  const [standing, setStanding] = useState<SellerStanding | null>(null);
 
   function load(t: string) {
     getMyMarketplaceItems(t).then(setItems).catch(() => {});
     getSellerOrders(t).then(setOrders).catch(() => {});
     getPayoutStatus(t).then(setPayout).catch(() => {});
+    getSellerStanding(t).then(setStanding).catch(() => {});
     getPartnerStatus(t).then((ps) => {
       if (ps.pickupAddress) {
         setPickup(ps.pickupAddress);
@@ -135,6 +139,67 @@ export default function SellerDashboardClient() {
     <div className="min-h-screen bg-[#0a0a0a] text-[#ededed]">
       <Header />
       <main className="max-w-5xl mx-auto px-4 py-10">
+        {standing && (
+          <div className="mb-6 rounded-2xl border border-[#232323] bg-[#111] p-5">
+            <div className="flex items-center justify-between flex-wrap gap-3">
+              <div>
+                <p className="text-[11px] uppercase tracking-wider text-[#777]">your standing</p>
+                <p className={`text-xl font-black mt-0.5 ${
+                  standing.standing === "good" ? "text-emerald-400" :
+                  standing.standing === "warning" ? "text-amber-400" :
+                  standing.standing === "throttled" ? "text-orange-400" : "text-red-400"
+                }`}>
+                  {standing.standing === "good" ? "● good standing" :
+                   standing.standing === "warning" ? "● warning" :
+                   standing.standing === "throttled" ? "● throttled" :
+                   standing.standing === "suspended" ? "● suspended" : "● " + standing.standing}
+                </p>
+              </div>
+              {standing.feedPenalty > 0 && (
+                <p className="text-xs text-orange-300/90 max-w-56">
+                  the feed is showing your listings {Math.round(standing.feedPenalty * 100)}% less until metrics recover
+                </p>
+              )}
+              {standing.metrics.orders < (standing.thresholds?.min_orders_for_grading ?? 5) && (
+                <p className="text-xs text-[#888] max-w-56">new-seller benefit of the doubt — grades start counting at {standing.thresholds?.min_orders_for_grading ?? 5} orders</p>
+              )}
+            </div>
+            <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="rounded-xl bg-[#0d0d0d] border border-[#1f1f1f] p-3">
+                <p className="text-[10px] uppercase tracking-wider text-[#666]">ship on time</p>
+                <p className={`text-lg font-bold mt-0.5 ${standing.metrics.shipOnTimeRate == null ? "text-[#888]" : standing.metrics.shipOnTimeRate >= (standing.thresholds?.ship_on_time_min ?? 0.95) ? "text-emerald-400" : "text-red-400"}`}>
+                  {standing.metrics.shipOnTimeRate == null ? "—" : Math.round(standing.metrics.shipOnTimeRate * 100) + "%"}
+                </p>
+                <p className="text-[10px] text-[#555]">floor {Math.round((standing.thresholds?.ship_on_time_min ?? 0.95) * 100)}%</p>
+              </div>
+              <div className="rounded-xl bg-[#0d0d0d] border border-[#1f1f1f] p-3">
+                <p className="text-[10px] uppercase tracking-wider text-[#666]">buyer rating</p>
+                <p className={`text-lg font-bold mt-0.5 ${standing.metrics.ratingAvg == null ? "text-[#888]" : standing.metrics.ratingAvg >= (standing.thresholds?.rating_min ?? 4) ? "text-emerald-400" : "text-amber-400"}`}>
+                  {standing.metrics.ratingAvg == null ? "—" : standing.metrics.ratingAvg.toFixed(1) + "★"}
+                </p>
+                <p className="text-[10px] text-[#555]">{standing.metrics.ratingCount} rating{standing.metrics.ratingCount === 1 ? "" : "s"}</p>
+              </div>
+              <div className="rounded-xl bg-[#0d0d0d] border border-[#1f1f1f] p-3">
+                <p className="text-[10px] uppercase tracking-wider text-[#666]">not-as-described</p>
+                <p className={`text-lg font-bold mt-0.5 ${standing.metrics.inadRate == null ? "text-[#888]" : standing.metrics.inadRate <= (standing.thresholds?.inad_max ?? 0.02) ? "text-emerald-400" : "text-red-400"}`}>
+                  {standing.metrics.inadRate == null ? "—" : Math.round(standing.metrics.inadRate * 100) + "%"}
+                </p>
+                <p className="text-[10px] text-[#555]">cap {Math.round((standing.thresholds?.inad_max ?? 0.02) * 100)}% — the trust killer, weighed double</p>
+              </div>
+              <div className="rounded-xl bg-[#0d0d0d] border border-[#1f1f1f] p-3">
+                <p className="text-[10px] uppercase tracking-wider text-[#666]">cancellations</p>
+                <p className={`text-lg font-bold mt-0.5 ${standing.metrics.cancelRate == null ? "text-[#888]" : standing.metrics.cancelRate <= 0.05 ? "text-emerald-400" : "text-amber-400"}`}>
+                  {standing.metrics.cancelRate == null ? "—" : Math.round(standing.metrics.cancelRate * 100) + "%"}
+                </p>
+                <p className="text-[10px] text-[#555]">{standing.metrics.orders} lifetime orders</p>
+              </div>
+            </div>
+            <p className="mt-3 text-[11px] text-[#666]">
+              the rules: ship by the deadline on every order, describe flaws honestly (photos protect you), don&apos;t cancel on buyers.
+              warning → throttled → suspended is the ladder; fix the metric and the grade recovers on its own.
+            </p>
+          </div>
+        )}
         <div className="flex items-center justify-between flex-wrap gap-3">
           <h1 className="text-2xl font-bold">Seller dashboard</h1>
           <Link href="/sell/new" className="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold px-5 py-2.5 text-sm">
@@ -233,13 +298,17 @@ export default function SellerDashboardClient() {
 
         {/* tabs */}
         <div className="mt-6 flex gap-2">
-          {(["orders", "listings"] as const).map((t) => (
+          {(["orders", "listings", "warehouse"] as const).map((t) => (
             <button key={t} onClick={() => setTab(t)}
               className={`rounded-lg px-4 py-2 text-sm font-medium ${tab === t ? "bg-emerald-500 text-black" : "bg-[#161616] text-[#9c9c9c] border border-[#232323]"}`}>
               {t === "orders" ? `Orders${awaitingDispatch.length ? ` (${awaitingDispatch.length} to ship)` : ""}` : "Listings"}
             </button>
           ))}
         </div>
+
+        {tab === "warehouse" && token && (
+          <WarehouseTab token={token} items={items} />
+        )}
 
         {tab === "orders" && (
           <div className="mt-4 space-y-3">

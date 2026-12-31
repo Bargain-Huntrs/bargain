@@ -26,8 +26,9 @@ import {
   type CrmTask,
   type CrmPipeline,
 } from "@/lib/api";
+import CampaignsTab from "./CampaignsTab";
 
-type Tab = "overview" | "members" | "moderation" | "tasks";
+type Tab = "overview" | "members" | "moderation" | "tasks" | "campaigns";
 
 export default function AdminCrmPage() {
   const router = useRouter();
@@ -267,6 +268,7 @@ export default function AdminCrmPage() {
     { key: "members", label: "Members" },
     { key: "moderation", label: "Moderation" },
     { key: "tasks", label: "Tasks" },
+    { key: "campaigns", label: "Campaigns" },
   ];
 
   return (
@@ -624,6 +626,10 @@ export default function AdminCrmPage() {
         )}
 
         {/* ── Tasks ── */}
+        {activeTab === "campaigns" && (
+          <CampaignsTab idToken={idToken} />
+        )}
+
         {activeTab === "tasks" && (
           <div className="mt-6">
             <form onSubmit={handleAddTask} className="mb-6 flex flex-wrap gap-3">

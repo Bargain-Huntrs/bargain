@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, text
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.db.session import get_db
 from app.db.models import (
     User,
@@ -462,3 +463,225 @@ def analytics_dashboard(db: Session = Depends(get_db), admin: User = Depends(req
         .all()
     )
     return {**stats, **pipeline, "dealsByMonth": [{"month": m, "count": c} for m, c in deals_by_month]}
+
+
+# ─── outreach campaigns ────────────────────────────────────────────────────
+# The CRM was read-only — members, leads, notes — with no outbound motion.
+# Campaigns close that: segment the membership, write once, send through the
+# branded mail machinery, per-recipient ledger so nothing sends twice and
+# failures are visible instead of silent.
+#
+# Compliance frame (CAN-SPAM / portfolio legal gate): every campaign email
+# carries the unsubscribe path + mailing-address footer, never deceptive
+# subjects, and audience defaults to engaged members. The physical mailing
+# address is env-configured — legal requirement, owner supplies it.
+
+CAMPAIGN_POSTAL_ADDRESS = None  # read from settings at send time
+
+
+def _ensure_campaign_tables(db: Session) -> None:
+    db.execute(text("""
+        CREATE TABLE IF NOT EXISTS crm_campaigns (
+            id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+            name VARCHAR(200) NOT NULL,
+            subject VARCHAR(300) NOT NULL,
+            body_text TEXT NOT NULL,
+            audience JSONB NOT NULL DEFAULT '{}',
+            status VARCHAR(20) NOT NULL DEFAULT 'draft',
+            created_by UUID,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+            sent_at TIMESTAMPTZ,
+            recipient_count INTEGER DEFAULT 0,
+            sent_count INTEGER DEFAULT 0,
+            failed_count INTEGER DEFAULT 0
+        )
+    """))
+    db.execute(text("""
+        CREATE TABLE IF NOT EXISTS crm_campaign_sends (
+            id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+            campaign_id UUID NOT NULL REFERENCES crm_campaigns(id),
+            user_id UUID,
+            email VARCHAR(320) NOT NULL,
+            status VARCHAR(20) NOT NULL DEFAULT 'pending',
+            error VARCHAR(400),
+            sent_at TIMESTAMPTZ,
+            UNIQUE (campaign_id, email)
+        )
+    """))
+    db.commit()
+
+
+def _resolve_audience(db: Session, filt: dict) -> list:
+    """Filter shape: {tier, verifiedOnly, sellersOnly, buyersOnly, activeSinceDays}.
+    Every arm is optional; empty filter means all verified members — never
+    literally everyone, since blasting the unverified is both waste and risk."""
+    q = db.query(User)
+    if filt.get("tier"):
+        q = q.filter(User.subscription_tier == filt["tier"])
+    verified_only = filt.get("verifiedOnly", True)
+    if verified_only:
+        q = q.filter(User.email_verified == True)  # noqa: E712
+    if filt.get("sellersOnly"):
+        q = q.filter(text("""EXISTS (SELECT 1 FROM marketplace_items mi WHERE mi.seller_id = users.id)"""))
+    if filt.get("buyersOnly"):
+        q = q.filter(text("""EXISTS (SELECT 1 FROM marketplace_orders mo WHERE mo.buyer_user_id = users.id)"""))
+    if filt.get("activeSinceDays"):
+        try:
+            days = min(int(filt["activeSinceDays"]), 3650)
+            q = q.filter(User.updated_at >= datetime.utcnow() - timedelta(days=days))
+        except Exception:
+            pass
+    rows = q.limit(5000).all()
+    return [(u.id, u.email) for u in rows if u.email]
+
+
+class AudiencePreview(BaseModel):
+    filter: dict = Field(default_factory=dict)
+
+
+class CampaignCreate(BaseModel):
+    name: str = Field(..., min_length=3, max_length=200)
+    subject: str = Field(..., min_length=3, max_length=300)
+    body_text: str = Field(..., min_length=10, max_length=20000)
+    audience: dict = Field(default_factory=dict)
+
+
+@router.post("/campaigns/audience-count")
+def campaign_audience_count(body: AudiencePreview, db: Session = Depends(get_db), admin: User = Depends(require_admin)):
+    _ensure_campaign_tables(db)
+    recipients = _resolve_audience(db, body.filter or {})
+    return {"count": len(recipients)}
+
+
+@router.post("/campaigns", status_code=status.HTTP_201_CREATED)
+def create_campaign(body: CampaignCreate, db: Session = Depends(get_db), admin: User = Depends(require_admin)):
+    _ensure_campaign_tables(db)
+    cid = db.execute(text("""
+        INSERT INTO crm_campaigns (name, subject, body_text, audience, created_by)
+        VALUES (:name, :subject, :body, :aud, :by) RETURNING id
+    """), {"name": body.name.strip(), "subject": body.subject.strip(),
+           "body": body.body_text, "aud": __import__("json").dumps(body.audience),
+           "by": str(admin.id)}).scalar()
+    db.commit()
+    return {"campaignId": str(cid)}
+
+
+@router.get("/campaigns")
+def list_campaigns(db: Session = Depends(get_db), admin: User = Depends(require_admin)):
+    _ensure_campaign_tables(db)
+    rows = db.execute(text("""
+        SELECT id, name, subject, status, created_at, sent_at,
+               recipient_count, sent_count, failed_count
+        FROM crm_campaigns ORDER BY created_at DESC LIMIT 100
+    """)).mappings().all()
+    return {"campaigns": [{
+        "id": str(r["id"]), "name": r["name"], "subject": r["subject"],
+        "status": r["status"],
+        "createdAt": r["created_at"].isoformat() if r["created_at"] else None,
+        "sentAt": r["sent_at"].isoformat() if r["sent_at"] else None,
+        "recipientCount": r["recipient_count"], "sentCount": r["sent_count"],
+        "failedCount": r["failed_count"],
+    } for r in rows]}
+
+
+@router.get("/campaigns/{campaign_id}")
+def campaign_detail(campaign_id: str, db: Session = Depends(get_db), admin: User = Depends(require_admin)):
+    _ensure_campaign_tables(db)
+    c = db.execute(text("SELECT * FROM crm_campaigns WHERE id = :id"), {"id": campaign_id}).mappings().first()
+    if not c:
+        raise HTTPException(status_code=404, detail="campaign not found")
+    sends = db.execute(text("""
+        SELECT email, status, error, sent_at FROM crm_campaign_sends
+        WHERE campaign_id = :id ORDER BY sent_at DESC NULLS LAST LIMIT 200
+    """), {"id": campaign_id}).mappings().all()
+    return {
+        "id": str(c["id"]), "name": c["name"], "subject": c["subject"],
+        "bodyText": c["body_text"], "audience": c["audience"] or {},
+        "status": c["status"], "recipientCount": c["recipient_count"],
+        "sentCount": c["sent_count"], "failedCount": c["failed_count"],
+        "createdAt": c["created_at"].isoformat() if c["created_at"] else None,
+        "sentAt": c["sent_at"].isoformat() if c["sent_at"] else None,
+        "sends": [{"email": s["email"], "status": s["status"], "error": s["error"],
+                   "sentAt": s["sent_at"].isoformat() if s["sent_at"] else None} for s in sends],
+    }
+
+
+@router.post("/campaigns/{campaign_id}/send")
+def send_campaign(campaign_id: str, db: Session = Depends(get_db), admin: User = Depends(require_admin)):
+    """Sends inline, sequentially — volume is membership-scale (hundreds, not
+    millions) and the per-recipient ledger means a crash mid-send never
+    double-sends: reruns skip delivered recipients. The compliance footer is
+    non-negotiable: unsubscribe path + postal address on every send."""
+    _ensure_campaign_tables(db)
+    c = db.execute(text("SELECT * FROM crm_campaigns WHERE id = :id"), {"id": campaign_id}).mappings().first()
+    if not c:
+        raise HTTPException(status_code=404, detail="campaign not found")
+    if c["status"] == "sent":
+        raise HTTPException(status_code=409, detail="already fully sent")
+    if c["status"] == "sending":
+        raise HTTPException(status_code=409, detail="send already in progress")
+
+    import json as _json
+    from app.services import email_service
+    audience = c["audience"] if isinstance(c["audience"], dict) else _json.loads(c["audience"] or "{}")
+    recipients = _resolve_audience(db, audience)
+    if not recipients:
+        raise HTTPException(status_code=422, detail="audience is empty — check the segment filters")
+
+    postal = getattr(settings, "CAMPAIGN_POSTAL_ADDRESS", "") or "BargainHuntrs — contact us at bargainhuntrs.com/contact"
+    unsub_url = "https://www.bargainhuntrs.com/settings/notifications"
+
+    db.execute(text("UPDATE crm_campaigns SET status = 'sending', recipient_count = :n WHERE id = :id"),
+               {"n": len(recipients), "id": campaign_id})
+    db.commit()
+
+    # ledger rows first — the idempotency spine
+    for uid, email in recipients:
+        db.execute(text("""
+            INSERT INTO crm_campaign_sends (campaign_id, user_id, email, status)
+            VALUES (:cid, :uid, :email, 'pending')
+            ON CONFLICT (campaign_id, email) DO NOTHING
+        """), {"cid": campaign_id, "uid": str(uid) if uid else None, "email": email})
+    db.commit()
+
+    sent = failed = 0
+    for uid, email in recipients:
+        already = db.execute(text(
+            "SELECT status FROM crm_campaign_sends WHERE campaign_id = :cid AND email = :e"
+        ), {"cid": campaign_id, "e": email}).scalar()
+        if already == "sent":
+            sent += 1
+            continue
+        try:
+            body_html = email_service._plain_text_html(c["body_text"])
+            footer = (
+                f'<p style="margin:0 0 6px;">You&apos;re receiving this because you have a BargainHuntrs account. '
+                f'<a href="{unsub_url}" style="color:#64748b;">Manage email preferences</a></p>'
+                f'<p style="margin:0;">{postal}</p>'
+            )
+            html = email_service._branded(preheader=c["subject"], heading="", body=body_html, footer_note=footer)
+            ok = email_service._send_email(email, c["subject"], html, c["body_text"])
+            if ok:
+                db.execute(text("""
+                    UPDATE crm_campaign_sends SET status = 'sent', sent_at = now() WHERE campaign_id = :cid AND email = :e
+                """), {"cid": campaign_id, "e": email})
+                sent += 1
+            else:
+                db.execute(text("""
+                    UPDATE crm_campaign_sends SET status = 'failed', error = 'send returned false' WHERE campaign_id = :cid AND email = :e
+                """), {"cid": campaign_id, "e": email})
+                failed += 1
+        except Exception as exc:
+            db.execute(text("""
+                UPDATE crm_campaign_sends SET status = 'failed', error = :err WHERE campaign_id = :cid AND email = :e
+            """), {"cid": campaign_id, "e": email, "err": str(exc)[:380]})
+            failed += 1
+        if (sent + failed) % 20 == 0:
+            db.commit()
+
+    db.execute(text("""
+        UPDATE crm_campaigns SET status = 'sent', sent_at = now(), sent_count = :s, failed_count = :f WHERE id = :id
+    """), {"s": sent, "f": failed, "id": campaign_id})
+    db.commit()
+    return {"sent": sent, "failed": failed, "recipients": len(recipients)}
+

@@ -94,7 +94,7 @@ export default function Header() {
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/logos/wordmark-light@4x.png"
+            src="/logos/wordmark-light%404x.png"
             alt="BargainHuntrs"
             width={287}
             height={71}
@@ -102,7 +102,7 @@ export default function Header() {
           />
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/logos/wordmark-dark@4x.png"
+            src="/logos/wordmark-dark%404x.png"
             alt="BargainHuntrs"
             width={287}
             height={71}

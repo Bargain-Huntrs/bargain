@@ -15,7 +15,7 @@ export default function Footer() {
             <Link href="/" className="flex items-center gap-2 group w-fit">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src="/logos/wordmark-light@4x.png"
+                src="/logos/wordmark-light%404x.png"
                 alt="BargainHuntrs"
                 width={287}
                 height={71}
@@ -23,7 +23,7 @@ export default function Footer() {
               />
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src="/logos/wordmark-dark@4x.png"
+                src="/logos/wordmark-dark%404x.png"
                 alt="BargainHuntrs"
                 width={287}
                 height={71}

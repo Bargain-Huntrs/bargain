@@ -205,7 +205,7 @@ function ManifestoCard() {
 
       {/* the fox — front and center on card zero */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/logos/wordmark-dark@4x.png" alt="BargainHuntrs" width={287} height={71}
+      <img src="/logos/wordmark-dark%404x.png" alt="BargainHuntrs" width={287} height={71}
         className="h-14 w-auto drop-shadow-[0_0_24px_rgba(16,185,129,0.45)]" />
       <h1 className="mt-6 text-5xl font-black leading-[1.05] tracking-tighter text-white sm:text-6xl">
         The future<br />of shopping<br />
@@ -445,7 +445,7 @@ export default function HomeFeed() {
       <header className="z-30 flex shrink-0 items-center justify-between border-b border-zinc-800/60 bg-black/90 px-5 py-2.5 backdrop-blur">
         <Link href="/" className="flex items-center">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logos/wordmark-dark@4x.png" alt="BargainHuntrs" width={287} height={71}
+          <img src="/logos/wordmark-dark%404x.png" alt="BargainHuntrs" width={287} height={71}
             className="h-9 w-auto drop-shadow-[0_0_12px_rgba(16,185,129,0.45)]" />
         </Link>
         <nav className="flex items-center gap-4 text-xs font-bold uppercase tracking-wider">

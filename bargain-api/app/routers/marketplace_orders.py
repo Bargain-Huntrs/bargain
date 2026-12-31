@@ -611,6 +611,14 @@ def request_return(body: ReturnRequest, db: Session = Depends(get_db)):
     # ruling and stays undecided until the human review assigns it.
     if reason_code in SELLER_FAULT_REASONS:
         ret.return_shipping_paid_by = "seller"
+        # the dispute feeds the seller's standing metrics — not-as-described is
+        # the trust killer, and the ladder can't judge what it can't see
+        if order.seller_id:
+            try:
+                from app.routers.marketplace import record_dispute
+                record_dispute(order.seller_id, db)
+            except Exception as exc:
+                logger.error("dispute record failed order=%s: %s", order.id, exc)
 
     if float(order.item_price) <= threshold:
         # returnless — the economics are settled (vision §5). execute now.

@@ -501,3 +501,10 @@ Platform order + content type: 1) Facebook — image w/ text overlay · 2) Insta
 - INFRA FIX beyond this project: edge-cache shim v3 — deploy-nonce cache keys, stale-deploy HTML class of bug permanently dead (was biting every deploy up to an hour)
 - Verified live with headless Brave screenshots: manifesto + Anker SOLIX first card exactly per vision
 - LESSON: tailwind never compiles dynamic template classes — static lookup tables. setState in ref callbacks is commit-phase anti-pattern under react 19. shell `&&` chains before `&` background the whole chain (lost a build to this)
+
+## Prime same-day integration — spec + client landed (2026-12-31, agent: moat-build)
+
+- **Spec**: `docs/PRIME_SAMEDAY_INTEGRATION.md` — validated against the live Prime API surface (estimate/book/fleets all exist). Key legal shape: fleet is carrier of record; Bargain buys the delivery service; declaredValueUsd mandatory. Money-flow options A/B/C documented — option B (platform-absorbed, founding cohort) recommended v1; OWNER DECISION.
+- **Client service**: `bargain-api/app/services/prime_delivery.py` — estimate + create_delivery with silent fallback doctrine (same-day is an upgrade, never a dependency). Disabled until `PRIME_SAMEDAY_ENABLED=true` + `PRIME_API_URL` env set on the oracle box.
+- **BLOCKING DEPENDENCY discovered**: `MarketplacePartner` has NO pickup address fields — same-day can't activate without knowing where the courier collects. Next build: seller pickup-address capture (onboarding/profile + edit), then webhook wiring of the coverage check at payment-confirm.
+- Coverage zips v1: Atlanta 303xx prefixes, env-tunable.

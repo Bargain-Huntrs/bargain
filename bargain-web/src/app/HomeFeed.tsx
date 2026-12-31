@@ -252,7 +252,15 @@ export default function HomeFeed() {
     Promise.allSettled([browseMarketplace(), getPublicDeals(40, 0)]).then(([items, deals]) => {
       const feed: FeedEntry[] = [{ kind: "manifesto" }];
       const its = items.status === "fulfilled" ? items.value : [];
-      const dls = deals.status === "fulfilled" ? deals.value : [];
+      // quality gate: the feed is only as good as its weakest card. scraper
+      // artifacts ("At least"), dead media, and fragment titles never render —
+      // a shorter excellent feed beats a long broken one.
+      const dls = (deals.status === "fulfilled" ? deals.value : []).filter((d) =>
+        (d.title || "").trim().length >= 20 &&
+        !!d.image_url &&
+        !d.image_url.includes("images-na.ssl-images") &&
+        d.buy_price > 0
+      );
       // marketplace first — the vision is the headline; deals interleave as texture
       const max = Math.max(its.length, dls.length);
       for (let i = 0; i < max; i++) {

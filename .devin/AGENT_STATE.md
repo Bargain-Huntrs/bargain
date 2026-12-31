@@ -508,3 +508,12 @@ Platform order + content type: 1) Facebook — image w/ text overlay · 2) Insta
 - **Client service**: `bargain-api/app/services/prime_delivery.py` — estimate + create_delivery with silent fallback doctrine (same-day is an upgrade, never a dependency). Disabled until `PRIME_SAMEDAY_ENABLED=true` + `PRIME_API_URL` env set on the oracle box.
 - **BLOCKING DEPENDENCY discovered**: `MarketplacePartner` has NO pickup address fields — same-day can't activate without knowing where the courier collects. Next build: seller pickup-address capture (onboarding/profile + edit), then webhook wiring of the coverage check at payment-confirm.
 - Coverage zips v1: Atlanta 303xx prefixes, env-tunable.
+
+
+## Moat build round 2 — pickup addresses + activation wiring (2026-12-31 late, commits 9b26699/33e652e/236e1a3)
+
+- **Seller pickup addresses LIVE IN PROD**: `marketplace_partners` pickup_street/city/state/zip/instructions columns verified in the prod DB; `PUT /marketplace/partner/pickup-address` endpoint deployed (401-auth-gated probe confirmed); seller dashboard has the opt-in courier-pickup card (in build).
+- **Same-day activation wired in the payment webhook** (`marketplace_orders.py`): paid → buyer-zip coverage check → seller pickup-zip coverage check → prime estimate → delivery-create → fulfillment_tier=same_day + prime_delivery_id. Doctrine enforced in code: EVERY failure path falls back silently to standard carrier tier; PRIME_SAMEDAY_ENABLED env defaults OFF — prod is inert until owner ratifies money-flow decision (spec option B recommended) + first fleet validation.
+- **Courier-aware dispatch UI**: same_day orders show "COURIER PICKUP — pack it, no label needed" instead of the carrier/tracking form.
+- **DRIVE WRITE-LOSS LESSON (severe)**: Os_Sites dropped mid-session and SILENTLY REVERTED verified file writes (timestamps rolled back). Defeated by atomic write→verify-in-process→git-add→commit→push in single shell chains — git objects + remote are the only durable persistence. Never trust a write-verify gap on this drive.
+- Remaining per spec: item-page ZIP checker (option A pre-charge coverage), owner money-flow decision, first-fleet validation run, intercompany rate-card entries.

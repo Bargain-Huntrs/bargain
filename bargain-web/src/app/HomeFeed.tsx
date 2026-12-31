@@ -314,7 +314,7 @@ function MarketplaceCard({ item }: { item: MarketplaceItem }) {
         onComment={() => comments.setOpen(true)}
         commentCount={comments.count ?? undefined}
         buyHref={url}
-        buyLabel="buy"
+        buyLabel={item.saleFormat === "auction" ? "bid" : "buy"}
       />
       {comments.open && (
         <CommentsSheet targetType="item" targetId={item.id}
@@ -333,12 +333,31 @@ function MarketplaceCard({ item }: { item: MarketplaceItem }) {
             oracle: sells for ${item.comps.p25?.toFixed(0)}–${item.comps.p75?.toFixed(0)} · median ${item.comps.median.toFixed(0)} · {item.comps.count ?? 0} real comps
           </p>
         )}
-        <div className="mt-3 flex items-end gap-3">
-          <span className="text-5xl font-black tracking-tighter text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.8)]">
-            ${item.price.toFixed(2)}
-          </span>
-          <span className="pb-1.5 text-xs uppercase tracking-widest text-emerald-300 font-bold">30-day returns</span>
-        </div>
+        {item.saleFormat === "auction" && item.auction ? (
+          <div className="mt-3">
+            <div className="flex items-end gap-3">
+              <span className="text-5xl font-black tracking-tighter text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.8)]">
+                ${(item.auction.currentBid ?? item.auction.startBid ?? item.price).toFixed(2)}
+              </span>
+              <span className="pb-1.5 text-xs uppercase tracking-widest text-amber-300 font-bold flex items-center gap-1.5">
+                <span className="inline-block w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
+                live auction{item.auction.bidCount ? ` · ${item.auction.bidCount} bid${item.auction.bidCount === 1 ? "" : "s"}` : " · opening"}
+              </span>
+            </div>
+            {item.comps?.median != null && (item.auction.currentBid ?? item.auction.startBid ?? 0) < item.comps.median && (
+              <p className="mt-1.5 text-xs text-emerald-300 font-semibold">
+                still {(100 - ((item.auction.currentBid ?? item.auction.startBid ?? 0) / item.comps.median) * 100).toFixed(0)}% under market — the oracle is watching
+              </p>
+            )}
+          </div>
+        ) : (
+          <div className="mt-3 flex items-end gap-3">
+            <span className="text-5xl font-black tracking-tighter text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.8)]">
+              ${item.price.toFixed(2)}
+            </span>
+            <span className="pb-1.5 text-xs uppercase tracking-widest text-emerald-300 font-bold">30-day returns</span>
+          </div>
+        )}
         <p className="mt-1 text-[11px] uppercase tracking-widest text-white/40">sold by a huntr · shipped in 2 days</p>
       </div>
     </div>

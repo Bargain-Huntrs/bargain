@@ -112,6 +112,8 @@ def create_checkout(body: CheckoutRequest, db: Session = Depends(get_db)):
     item = db.query(MarketplaceItem).filter(MarketplaceItem.id == UUID(body.item_id)).first()
     if item is None or item.status != "live":
         raise HTTPException(status_code=404, detail="item not available")
+    if (item.sale_format or "buy_now") == "auction":
+        raise HTTPException(status_code=422, detail="auction items can't be bought outright — place a bid instead")
 
     # variant selection — validated against the listing's declared variants;
     # a variant with its own price overrides the listing price. per-variant

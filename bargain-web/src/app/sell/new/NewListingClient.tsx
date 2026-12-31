@@ -35,6 +35,9 @@ export default function NewListingClient() {
   const [photos, setPhotos] = useState<string[]>([]);
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
   const [voiceoverUrl, setVoiceoverUrl] = useState<string | null>(null);
+  const [saleFormat, setSaleFormat] = useState<"buy_now" | "auction">("buy_now");
+  const [startBid, setStartBid] = useState("");
+  const [durationHours, setDurationHours] = useState("72");
   const [comps, setComps] = useState<{ median?: number | null; p25?: number | null; p75?: number | null; count?: number | null } | null>(null);
 
   const [siPolished, setSiPolished] = useState(false);
@@ -362,6 +365,56 @@ export default function NewListingClient() {
                 )}
               </div>
             )}
+            {/* the format choice — the anti-TikTok differentiator, offered at the
+                moment the comps are in front of the seller. auctions live in the
+                feed for days, not seconds, and every bid carries the oracle. */}
+            <div className="mt-5 grid grid-cols-2 gap-3">
+              {([
+                ["buy_now", "Buy it now", "fixed price — first buyer takes it"],
+                ["auction", "Auction", "bids climb for days — the hunt format"],
+              ] as const).map(([fmt, name, sub]) => (
+                <button key={fmt} type="button" onClick={() => setSaleFormat(fmt)}
+                  className={`rounded-xl border p-3.5 text-left transition-colors ${saleFormat === fmt ? "border-emerald-500 bg-emerald-950/30" : "border-[#2a2a2a] bg-[#111] hover:border-[#4a4a4a]"}`}>
+                  <p className={`text-sm font-bold ${saleFormat === fmt ? "text-emerald-300" : ""}`}>{name}</p>
+                  <p className="text-[11px] text-[#777] mt-1">{sub}</p>
+                </button>
+              ))}
+            </div>
+
+            {saleFormat === "auction" && (
+              <div className="mt-4 rounded-xl border border-emerald-500/30 bg-[#0f1413] p-4">
+                <p className="text-xs text-emerald-300/90 font-semibold">how it plays: the auction runs in the feed with the comps on screen. bids in the final minutes extend the clock — sniping doesn&apos;t work here. winner gets a checkout link, you get paid like any sale.</p>
+                <div className="mt-3 grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-xs uppercase tracking-wider text-[#777]">starting bid</label>
+                    <div className="flex items-center gap-2 mt-1">
+                      <span className="text-lg text-[#777]">$</span>
+                      <input type="number" step="0.01" min="1" className={inputCls} value={startBid}
+                        onChange={(e) => setStartBid(e.target.value)}
+                        placeholder={comps?.median ? (comps.median * 0.5).toFixed(2) : "1.00"} />
+                    </div>
+                    {comps?.median != null && (
+                      <button type="button" onClick={() => setStartBid((comps.median! * 0.5).toFixed(2))}
+                        className="text-[11px] text-[#8a8a8a] hover:text-emerald-300 mt-1">
+                        oracle&apos;s opener: ${(comps.median * 0.5).toFixed(2)} (half of median — starts the room)
+                      </button>
+                    )}
+                  </div>
+                  <div>
+                    <label className="text-xs uppercase tracking-wider text-[#777]">duration</label>
+                    <div className="flex gap-2 mt-1">
+                      {[["24", "1d"], ["72", "3d"], ["168", "7d"]].map(([hrs, label]) => (
+                        <button key={hrs} type="button" onClick={() => setDurationHours(hrs)}
+                          className={`flex-1 rounded-lg border px-2 py-2 text-xs font-bold transition-colors ${durationHours === hrs ? "border-emerald-500 bg-emerald-950/40 text-emerald-300" : "border-[#2a2a2a] text-[#999] hover:border-[#4a4a4a]"}`}>
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
             <div className="mt-5">
               <label className="text-xs uppercase tracking-wider text-[#777]">your price</label>
               <div className="flex items-center gap-2 mt-1">
@@ -376,7 +429,17 @@ export default function NewListingClient() {
               if (!token || !itemId) return;
               setBusy(true);
               try {
-                await updateMarketplaceItem(token, itemId, { price: parseFloat(price) });
+                const patch: Parameters<typeof updateMarketplaceItem>[2] = {
+                  price: saleFormat === "auction" ? (parseFloat(startBid) || parseFloat(price)) : parseFloat(price),
+                  sale_format: saleFormat,
+                };
+                if (saleFormat === "auction") {
+                  const sb = parseFloat(startBid);
+                  if (!sb || sb <= 0) { setError("auctions need a starting bid — try the oracle's opener"); setBusy(false); return; }
+                  patch.auction_start_bid = sb;
+                  patch.auction_duration_hours = parseInt(durationHours) || 72;
+                }
+                await updateMarketplaceItem(token, itemId, patch);
                 setStep("publish");
               } catch (e) {
                 setError(e instanceof Error ? e.message : "could not save price");

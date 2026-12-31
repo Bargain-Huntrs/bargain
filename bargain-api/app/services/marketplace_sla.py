@@ -222,4 +222,137 @@ def sweep_marketplace_sla(db: Session) -> dict:
     except Exception as exc:
         logger.error("nudge pass error: %s", exc)
 
+    # ── pass 5: auction close — the winner becomes an order ────────────────
+    # a live auction past its end_at closes here. highest bid wins; the order
+    # is created UNPAID with a 48h payment window and both sides emailed.
+    # zero bids = quiet return to draft — never a silent dead-end for sellers.
+    try:
+        from app.db.models import MarketplaceBid
+        expired = db.query(MarketplaceItem).filter(
+            MarketplaceItem.sale_format == "auction",
+            MarketplaceItem.status == "live",
+            MarketplaceItem.auction_end_at.isnot(None),
+            MarketplaceItem.auction_end_at < now,
+        ).limit(50).all()
+        for item in expired:
+            try:
+                winning = (db.query(MarketplaceBid)
+                           .filter(MarketplaceBid.item_id == item.id)
+                           .order_by(MarketplaceBid.amount.desc(), MarketplaceBid.created_at.asc())
+                           .first())
+                if winning is None:
+                    item.status = "draft"
+                    item.status_note = "auction ended with no bids — relist whenever you're ready"
+                    db.commit()
+                    if item.seller_id:
+                        seller = db.query(User).filter(User.id == item.seller_id).first()
+                        if seller and seller.email:
+                            try:
+                                email_service.send_auction_no_bids_seller(seller.email, item.title)
+                            except Exception as exc:
+                                logger.error("auction no-bids email failed item=%s: %s", item.id, exc)
+                    stats["auctions_closed_unsold"] = stats.get("auctions_closed_unsold", 0) + 1
+                    continue
+
+                winner = db.query(User).filter(User.id == winning.bidder_id).first()
+                if winner is None or not winner.email:
+                    item.status = "draft"
+                    item.status_note = "auction winner account missing — relist"
+                    db.commit()
+                    continue
+
+                winning.state = "won"
+                for b in db.query(MarketplaceBid).filter(
+                        MarketplaceBid.item_id == item.id, MarketplaceBid.id != winning.id).all():
+                    b.state = "lost"
+                    db.add(b)
+                db.add(winning)
+
+                commission_rate = float(item.commission_rate or 0.10)
+                from app.core.config import settings as _s
+                shipping = float(getattr(_s, "MARKETPLACE_FLAT_SHIPPING", 0) or 0)
+                item_price = float(winning.amount)
+                total = round(item_price + shipping, 2)
+                commission = round(item_price * commission_rate, 2)
+                payout = round(total - commission, 2)
+
+                order = MarketplaceOrder(
+                    item_id=item.id,
+                    seller_id=item.seller_id,
+                    buyer_user_id=winner.id,
+                    buyer_email=winner.email,
+                    shipping_address={},
+                    quantity=1,
+                    item_price=item_price,
+                    shipping_price=shipping,
+                    total_price=total,
+                    commission_rate=commission_rate,
+                    commission_amount=commission,
+                    seller_payout_amount=payout,
+                    origin="auction",
+                    payment_deadline=now + timedelta(hours=48),
+                )
+                db.add(order)
+                item.status = "sold"
+                item.sold_at = now
+                db.add(item)
+                db.commit()
+                db.refresh(order)
+                try:
+                    email_service.send_auction_won_buyer(
+                        winner.email, item.title, item_price, str(order.id))
+                except Exception as exc:
+                    logger.error("auction win buyer email failed order=%s: %s", order.id, exc)
+                if item.seller_id:
+                    seller = db.query(User).filter(User.id == item.seller_id).first()
+                    if seller and seller.email:
+                        try:
+                            email_service.send_auction_sold_seller(seller.email, item.title, item_price)
+                        except Exception as exc:
+                            logger.error("auction sold seller email failed order=%s: %s", order.id, exc)
+                stats["auctions_closed_sold"] = stats.get("auctions_closed_sold", 0) + 1
+                logger.info("auction closed item=%s winner=%s amount=%s order=%s",
+                            item.id, winner.id, item_price, order.id)
+            except Exception as exc:
+                stats["errors"] += 1
+                logger.error("auction close failed item=%s: %s", item.id, exc)
+                db.rollback()
+    except Exception as exc:
+        logger.error("auction close pass error: %s", exc)
+
+    # ── pass 6: unpaid auction wins — 48h means 48h ────────────────────────
+    # winner never paid: cancel the order, item back to draft for relist.
+    # the payment window is the anti-flake enforcement that makes bids real.
+    try:
+        stale_wins = db.query(MarketplaceOrder).filter(
+            MarketplaceOrder.origin == "auction",
+            MarketplaceOrder.status == "created",
+            MarketplaceOrder.payment_deadline.isnot(None),
+            MarketplaceOrder.payment_deadline < now,
+        ).limit(50).all()
+        for order in stale_wins:
+            try:
+                order.status = "cancelled"
+                db.commit()
+                item = db.query(MarketplaceItem).filter(MarketplaceItem.id == order.item_id).first()
+                if item:
+                    item.status = "draft"
+                    item.status_note = "auction winner never paid — relist whenever you're ready"
+                    db.commit()
+                    if item.seller_id:
+                        seller = db.query(User).filter(User.id == item.seller_id).first()
+                        if seller and seller.email:
+                            try:
+                                email_service.send_auction_flake_seller(seller.email, item.title)
+                            except Exception as exc:
+                                logger.error("auction flake seller email failed order=%s: %s", order.id, exc)
+                stats["auction_flakes"] = stats.get("auction_flakes", 0) + 1
+                logger.info("auction win expired unpaid order=%s", order.id)
+            except Exception as exc:
+                stats["errors"] += 1
+                logger.error("auction flake sweep failed order=%s: %s", order.id, exc)
+                db.rollback()
+    except Exception as exc:
+        logger.error("auction flake pass error: %s", exc)
+
     return stats

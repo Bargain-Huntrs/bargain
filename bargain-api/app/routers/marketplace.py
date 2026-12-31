@@ -44,6 +44,36 @@ MAX_PHOTOS = 4  # the 4-photo standard — vision §3
 MAX_PHOTO_BYTES = 8 * 1024 * 1024
 
 
+def _auction_payload_bits(item) -> dict:
+    """Auction fields for the public item payload — top bid resolved via the
+    item's own session when present (same doctrine as seller_name above)."""
+    if (item.sale_format or "buy_now") != "auction":
+        return None
+    top_amount, bid_count = None, 0
+    try:
+        from sqlalchemy.orm import object_session
+        sess = object_session(item)
+        if sess is not None:
+            from app.db.models import MarketplaceBid
+            top = (sess.query(MarketplaceBid)
+                   .filter(MarketplaceBid.item_id == item.id)
+                   .order_by(MarketplaceBid.amount.desc(), MarketplaceBid.created_at.asc())
+                   .first())
+            bid_count = sess.query(MarketplaceBid).filter(MarketplaceBid.item_id == item.id).count()
+            top_amount = float(top.amount) if top else None
+    except Exception:
+        pass
+    now = datetime.utcnow()
+    return {
+        "startBid": float(item.auction_start_bid) if item.auction_start_bid else None,
+        "currentBid": top_amount,
+        "bidCount": bid_count,
+        "endAt": item.auction_end_at.isoformat() if item.auction_end_at else None,
+        "ended": bool(item.auction_end_at and item.auction_end_at <= now),
+        "durationHours": item.auction_duration_hours,
+    }
+
+
 def _item_payload(item: MarketplaceItem, viewer_is_seller: bool = False) -> dict:
     seller_name = None
     try:
@@ -81,6 +111,10 @@ def _item_payload(item: MarketplaceItem, viewer_is_seller: bool = False) -> dict
             "count": item.comps_count,
             "checkedAt": item.comps_checked_at.isoformat() if item.comps_checked_at else None,
         },
+        # auction state — the anti-TikTok format: persistent auctions where
+        # the comps above sit right next to the bid. transparency, always.
+        "saleFormat": item.sale_format or "buy_now",
+        "auction": _auction_payload_bits(item),
         "status": item.status,
         "soldAt": item.sold_at.isoformat() if item.sold_at else None,
         "createdAt": item.created_at.isoformat() if item.created_at else None,
@@ -196,6 +230,9 @@ class ItemCreate(BaseModel):
     inventory_type: str = "one_of_one"
     quantity: int = Field(1, ge=1, le=10_000)
     variants: Optional[list] = None
+    sale_format: str = "buy_now"  # buy_now | auction
+    auction_start_bid: Optional[float] = Field(None, gt=0, le=1_000_000)
+    auction_duration_hours: Optional[int] = Field(None, ge=1, le=24 * 14)
 
     @field_validator("condition")
     @classmethod
@@ -220,6 +257,9 @@ class ItemUpdate(BaseModel):
     price: Optional[float] = Field(None, gt=0, le=1_000_000)
     quantity: Optional[int] = Field(None, ge=0, le=10_000)
     variants: Optional[list] = None
+    sale_format: Optional[str] = None
+    auction_start_bid: Optional[float] = Field(None, gt=0, le=1_000_000)
+    auction_duration_hours: Optional[int] = Field(None, ge=1, le=24 * 14)
 
 
 def _get_own_item(item_id: str, user: User, db: Session) -> MarketplaceItem:
@@ -245,6 +285,13 @@ async def create_item(
     rate_limit_or_429("marketplace-create", f"u:{current_user.id}")
     partner = require_approved_partner(current_user, db)
     check_listing_cap(partner, db)
+    if body.sale_format not in ("buy_now", "auction"):
+        raise HTTPException(status_code=422, detail="sale_format must be buy_now or auction")
+    if body.sale_format == "auction":
+        if not body.auction_start_bid:
+            raise HTTPException(status_code=422, detail="auctions need a starting bid")
+        if not body.auction_duration_hours:
+            raise HTTPException(status_code=422, detail="auctions need a duration in hours")
     item = MarketplaceItem(
         seller_id=current_user.id,
         inventory_type=body.inventory_type,
@@ -252,9 +299,12 @@ async def create_item(
         description=(body.description or "").strip() or None,
         category=body.category,
         condition=body.condition,
-        price=body.price,
+        price=body.price if body.sale_format == "buy_now" else (body.auction_start_bid or body.price),
         quantity=body.quantity if body.inventory_type == "commodity" else 1,
         variants=_validate_variants(body.variants, body.inventory_type),
+        sale_format=body.sale_format,
+        auction_start_bid=body.auction_start_bid if body.sale_format == "auction" else None,
+        auction_duration_hours=body.auction_duration_hours if body.sale_format == "auction" else None,
         status="draft",
     )
     db.add(item)
@@ -469,6 +519,9 @@ async def publish_item(
     if accepted != CURRENT_AGREEMENT_VERSION:
         raise HTTPException(status_code=428, detail="Accept the Partner Seller Agreement first — one click, at /sell/agreement")
     item.status = "live"
+    if item.sale_format == "auction" and item.auction_end_at is None:
+        from datetime import timedelta as _td
+        item.auction_end_at = datetime.utcnow() + _td(hours=int(item.auction_duration_hours or 72))
     db.commit()
     return {"ok": True, "item": _item_payload(item, viewer_is_seller=True)}
 
@@ -500,6 +553,20 @@ async def update_item(
         raise HTTPException(status_code=422, detail="Invalid condition")
     if "variants" in data:
         data["variants"] = _validate_variants(data["variants"], item.inventory_type)
+    if "sale_format" in data:
+        if data["sale_format"] not in ("buy_now", "auction"):
+            raise HTTPException(status_code=422, detail="sale_format must be buy_now or auction")
+        # format is locked once the market has spoken — a live bid is a
+        # promise to a buyer, and promises don't get repriced mid-flight.
+        from app.db.models import MarketplaceBid
+        has_bids = db.query(MarketplaceBid).filter(MarketplaceBid.item_id == item.id).first() is not None
+        if has_bids and data["sale_format"] != item.sale_format:
+            raise HTTPException(status_code=409, detail="Can't change the format once bids exist")
+    if data.get("sale_format") == "auction" or (item.sale_format == "auction" and ("auction_start_bid" in data or "auction_duration_hours" in data)):
+        from app.db.models import MarketplaceBid
+        has_bids = db.query(MarketplaceBid).filter(MarketplaceBid.item_id == item.id).first() is not None
+        if has_bids:
+            raise HTTPException(status_code=409, detail="Can't retune an auction once bids exist")
     for k, v in data.items():
         setattr(item, k, v)
     if item.inventory_type == "one_of_one":

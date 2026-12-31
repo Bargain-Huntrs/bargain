@@ -734,3 +734,69 @@ problem hoping it resolves itself.
 
 The BargainHuntrs Team"""
     return _send_email(email, f"Did it arrive? — {item_title[:50]}", _text_to_html(text), text)
+
+
+def send_auction_won_buyer(email: str, item_title: str, amount: float, order_id: str) -> bool:
+    pay_url = f"https://bargainhuntrs.com/marketplace/order/{order_id}"
+    text = f"""Hi,
+
+You won the auction for {item_title} at ${amount:.2f} — congratulations on the find.
+
+You have 48 hours to pay. After that the win expires and the item goes back
+to the seller — the window is what makes bidding real for everyone.
+
+Pay here: {pay_url}
+
+The BargainHuntrs Team"""
+    return _send_email(email, f"You won the auction — {item_title}", _text_to_html(text), text)
+
+
+def send_auction_sold_seller(email: str, item_title: str, amount: float) -> bool:
+    text = f"""Hi,
+
+Your auction for {item_title} closed — winning bid ${amount:.2f}.
+
+The winner has 48 hours to pay. The moment payment lands you'll see the order
+in your dashboard with the ship-by clock starting then — nothing to do until then.
+
+The BargainHuntrs Team"""
+    return _send_email(email, f"Auction closed at ${amount:.2f} — {item_title}", _text_to_html(text), text)
+
+
+def send_auction_no_bids_seller(email: str, item_title: str) -> bool:
+    text = f"""Hi,
+
+Your auction for {item_title} ended with no bids — the item is back in your
+drafts, ready to relist whenever you are.
+
+Worth knowing: auctions with a lower starting bid pull more early bids, and
+early bids pull later ones — the anti-snipe extension means nobody waits for
+the last second here, so momentum is the whole game.
+
+The BargainHuntrs Team"""
+    return _send_email(email, f"Auction ended with no bids — {item_title}", _text_to_html(text), text)
+
+
+def send_auction_flake_seller(email: str, item_title: str) -> bool:
+    text = f"""Hi,
+
+The winner of your {item_title} auction never paid — the 48-hour window closed,
+the order is cancelled, and the item is back in your drafts ready to relist.
+
+Flaking costs the buyer too: their win is void and the bid record stands.
+Nothing needed from you but the relist.
+
+The BargainHuntrs Team"""
+    return _send_email(email, f"Auction win expired — {item_title} is back in drafts", _text_to_html(text), text)
+
+
+def send_outbid_notice(email: str, item_title: str, item_id: str, new_high: float) -> bool:
+    text = f"""Hi,
+
+You've been outbid on {item_title} — the high bid is now ${new_high:.2f}.
+
+If you want it back, the auction is here:
+https://bargainhuntrs.com/marketplace/item/{item_id}
+
+The BargainHuntrs Team"""
+    return _send_email(email, f"Outbid — {item_title} now at ${new_high:.2f}", _text_to_html(text), text)

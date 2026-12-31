@@ -371,6 +371,31 @@ def ensure_marketplace_orders_schema(db) -> None:
         db.rollback()
 
 
+def ensure_auction_schema(db) -> None:
+    """Auction machinery — marketplace_bids table + auction columns on items
+    and the order-origin column. Same idempotent lazy-DDL pattern."""
+    try:
+        from app.db.models import MarketplaceBid
+        MarketplaceBid.__table__.create(bind=db.get_bind(), checkfirst=True)
+        db.commit()
+        from sqlalchemy import text as sql_text
+        dialect = db.bind.dialect.name if db.bind is not None else ""
+        if dialect == "postgresql":
+            for stmt in [
+                "ALTER TABLE marketplace_items ADD COLUMN IF NOT EXISTS sale_format VARCHAR(12) NOT NULL DEFAULT 'buy_now'",
+                "ALTER TABLE marketplace_items ADD COLUMN IF NOT EXISTS auction_start_bid NUMERIC(10,2)",
+                "ALTER TABLE marketplace_items ADD COLUMN IF NOT EXISTS auction_duration_hours INTEGER",
+                "ALTER TABLE marketplace_items ADD COLUMN IF NOT EXISTS auction_end_at TIMESTAMP",
+                "ALTER TABLE marketplace_items ADD COLUMN IF NOT EXISTS auction_extended_count INTEGER DEFAULT 0",
+                "ALTER TABLE marketplace_orders ADD COLUMN IF NOT EXISTS origin VARCHAR(16) DEFAULT 'buy_now'",
+                "ALTER TABLE marketplace_orders ADD COLUMN IF NOT EXISTS payment_deadline TIMESTAMP",
+            ]:
+                db.execute(sql_text(stmt))
+            db.commit()
+    except Exception:
+        db.rollback()
+
+
 def ensure_extension_schema(db) -> None:
     """Reseller-extension tables + auth_sessions metadata columns — idempotent
     lazy DDL, same pattern as ensure_price_drop_schema (production's alembic

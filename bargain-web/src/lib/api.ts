@@ -2166,6 +2166,15 @@ export interface MarketplaceItem {
     count?: number | null;
     checkedAt?: string | null;
   };
+  saleFormat?: string;
+  auction?: {
+    startBid?: number | null;
+    currentBid?: number | null;
+    bidCount?: number;
+    endAt?: string | null;
+    ended?: boolean;
+    durationHours?: number | null;
+  } | null;
   status: string;
   soldAt?: string | null;
   createdAt?: string | null;
@@ -2275,6 +2284,35 @@ export interface AdminReturn {
   requestedAt: string | null; buyerEmail: string | null; orderStatus: string | null;
   totalPrice: number | null; itemTitle: string | null; itemPhotos: string[];
 }
+export interface AuctionState {
+  saleFormat: string;
+  startBid: number | null;
+  currentBid: number | null;
+  bidCount: number;
+  endAt: string | null;
+  ended: boolean;
+  minNextBid: number | null;
+  leaderIsYou?: boolean;
+  recentBids?: { amount: number; at: string; bidder: string; state: string }[];
+  yourBid?: number;
+  extended?: boolean;
+}
+
+export async function getAuction(itemId: string): Promise<AuctionState> {
+  return fetchPublic(`/api/v1/marketplace/items/${itemId}/auction`);
+}
+
+export async function placeBid(itemId: string, amount: number, token: string): Promise<AuctionState> {
+  return fetchWithAuth(`/api/v1/marketplace/items/${itemId}/bids`, token, {
+    method: "POST",
+    body: JSON.stringify({ amount }),
+  });
+}
+
+export async function payForOrder(orderId: string): Promise<{ orderId: string; checkoutUrl: string }> {
+  return fetchPublic(`/api/v1/marketplace/orders/${orderId}/pay`, { method: "POST" });
+}
+
 export async function getSellerReturns(token: string): Promise<AdminReturn[]> {
   const data = await fetchWithAuth("/api/v1/marketplace/seller/returns", token);
   return data.returns || [];
@@ -2454,6 +2492,7 @@ export async function createMarketplaceItem(token: string, body: {
   title: string; description?: string; category?: string; condition: string;
   price: number; inventory_type?: string; quantity?: number;
   variants?: { label: string; attrs?: Record<string, string>; price?: number; quantity?: number; sku?: string }[];
+  sale_format?: string; auction_start_bid?: number; auction_duration_hours?: number;
 }): Promise<MarketplaceItem> {
   const data = await fetchWithAuth("/api/v1/marketplace/items", token, {
     method: "POST",
@@ -2482,7 +2521,7 @@ export async function priceCheckMarketplaceItem(token: string, itemId: string): 
   return data.item?.comps || data.comps || {};
 }
 
-export async function updateMarketplaceItem(token: string, itemId: string, patch: { price?: number; title?: string; description?: string }): Promise<MarketplaceItem> {
+export async function updateMarketplaceItem(token: string, itemId: string, patch: { price?: number; title?: string; description?: string; sale_format?: string; auction_start_bid?: number; auction_duration_hours?: number }): Promise<MarketplaceItem> {
   const data = await fetchWithAuth(`/api/v1/marketplace/items/${itemId}`, token, {
     method: "PATCH",
     body: JSON.stringify(patch),

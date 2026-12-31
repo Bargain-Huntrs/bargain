@@ -661,11 +661,41 @@ class MarketplaceItem(Base):
     commission_rate = Column(Numeric(4, 3))  # e.g. 0.10 — owner sets the number
     boosted_until = Column(DateTime)  # flat-fee boost promotion, v1 simple
 
+    # auction machinery — the anti-TikTok LIVE format: persistent feed-native
+    # auctions where every bid carries the comp overlay. TikTok auctions die
+    # with the stream; ours ARE the marketplace. sale_format: buy_now (default)
+    # or auction. one-of-one finds are natural auction inventory — scarcity
+    # with transparent comps is the anti-hype positioning.
+    sale_format = Column(String(12), default="buy_now", nullable=False)  # buy_now, auction
+    auction_start_bid = Column(Numeric(10, 2))
+    auction_duration_hours = Column(Integer)  # seller-set at listing; end computed at publish
+    auction_end_at = Column(DateTime, index=True)
+    auction_extended_count = Column(Integer, default=0)  # anti-snipe extensions applied
+
     sold_at = Column(DateTime)
     created_at = Column(DateTime, default=datetime.utcnow, index=True)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
     seller = relationship("User", foreign_keys=[seller_id])
+
+
+class MarketplaceBid(Base):
+    """One bid on an auction-format marketplace item. Bids are public by
+    design — transparency is the brand (the anti-TikTok: no hype-vacuum
+    bidding). The winning bid at close creates the order unpaid; the winner
+    has 48h to pay before the sweep cancels and returns the item to draft."""
+    __tablename__ = "marketplace_bids"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    item_id = Column(UUID(as_uuid=True), ForeignKey("marketplace_items.id"), nullable=False, index=True)
+    bidder_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False, index=True)
+    amount = Column(Numeric(10, 2), nullable=False)
+    # active -> outbid | won | lost | cancelled — denormalized for cheap queries
+    state = Column(String(12), default="active", nullable=False, index=True)
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)
+
+    item = relationship("MarketplaceItem", foreign_keys=[item_id])
+    bidder = relationship("User", foreign_keys=[bidder_id])
 
 
 class SellerPayoutAccount(Base):
@@ -738,6 +768,8 @@ class MarketplaceOrder(Base):
     # fulfillment
     carrier = Column(String(60))
     tracking_number = Column(String(120))
+    origin = Column(String(16), default="buy_now")  # buy_now, auction — drives the 48h unpaid sweep for auction wins
+    payment_deadline = Column(DateTime)  # auction wins: winner's 48h pay window — sweep cancels past it
     fulfillment_tier = Column(String(20), default="standard")  # standard, prime_same_day (vision §11 — Atlanta zones)
     prime_delivery_id = Column(String(80))  # Prime delivery-request id when courier-dispatched
 

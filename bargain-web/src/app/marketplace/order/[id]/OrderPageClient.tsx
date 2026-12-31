@@ -5,7 +5,7 @@ import Link from "next/link";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import {
-  getMarketplaceOrder, confirmMarketplaceDelivery, requestMarketplaceReturn, uploadReturnEvidence, rateSeller,
+  getMarketplaceOrder, confirmMarketplaceDelivery, requestMarketplaceReturn, uploadReturnEvidence, rateSeller, payForOrder,
   type MarketplaceOrder,
 } from "@/lib/api";
 import { authService } from "@/lib/authService";
@@ -49,6 +49,18 @@ export default function OrderPageClient({ id }: { id: string }) {
     getMarketplaceOrder(id).then(setOrder).catch((e) => setError(e.message));
   }
   useEffect(load, [id]);
+
+  const [paying, setPaying] = useState(false);
+  async function payNow() {
+    setPaying(true);
+    try {
+      const { checkoutUrl } = await payForOrder(id);
+      window.location.href = checkoutUrl;
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : "payment failed");
+      setPaying(false);
+    }
+  }
 
   async function confirmDelivery() {
     setWorking(true);
@@ -126,6 +138,15 @@ export default function OrderPageClient({ id }: { id: string }) {
 
               <div className="mt-5 rounded-xl bg-[#0d0d0d] border border-[#222] px-4 py-3">
                 <p className="text-sm font-semibold text-emerald-400">{STATUS_LABEL[order.status] || order.status}</p>
+                {order.status === "created" && (
+                  <div className="mt-3">
+                    <p className="text-xs text-amber-300/90 mb-2">you won the auction — payment completes the hunt. the window is 48 hours, then the find goes back in the water.</p>
+                    <button onClick={payNow} disabled={paying}
+                      className="w-full rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold py-3 text-sm transition-colors disabled:opacity-50">
+                      {paying ? "opening secure checkout…" : `pay $${order.totalPrice.toFixed(2)} now`}
+                    </button>
+                  </div>
+                )}
                 {order.trackingNumber && (
                   <p className="text-xs text-[#9c9c9c] mt-1">{order.carrier} · {order.trackingNumber}</p>
                 )}

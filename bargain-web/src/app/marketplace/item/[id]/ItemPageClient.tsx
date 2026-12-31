@@ -10,6 +10,7 @@ import {
   type MarketplaceItem,
 } from "@/lib/api";
 import { authService } from "@/lib/authService";
+import AuctionPanel from "@/components/marketplace/AuctionPanel";
 
 export default function ItemPageClient({ id }: { id: string }) {
   const [item, setItem] = useState<MarketplaceItem | null>(null);
@@ -123,10 +124,16 @@ export default function ItemPageClient({ id }: { id: string }) {
             <h1 className="text-2xl md:text-3xl font-bold leading-tight">{item.title}</h1>
             <p className="text-sm text-[#8a8a8a] mt-1 capitalize">{item.condition.replace(/_/g, " ")}{item.category ? ` · ${item.category}` : ""}</p>
 
-            <div className="mt-5 flex items-baseline gap-3">
-              <span className="text-4xl font-bold">${item.price.toFixed(2)}</span>
-              <span className="text-sm text-[#8a8a8a]">+ shipping at checkout</span>
-            </div>
+            {item.saleFormat === "auction" ? (
+              <div className="mt-5">
+                <AuctionPanel itemId={item.id} comps={item.comps} />
+              </div>
+            ) : (
+              <div className="mt-5 flex items-baseline gap-3">
+                <span className="text-4xl font-bold">${item.price.toFixed(2)}</span>
+                <span className="text-sm text-[#8a8a8a]">+ shipping at checkout</span>
+              </div>
+            )}
 
             {/* the comps oracle — PUBLIC, radical transparency as the trust weapon */}
             {hasComps && (
@@ -196,7 +203,7 @@ export default function ItemPageClient({ id }: { id: string }) {
               </div>
             )}
 
-            {!sold ? (
+            {item.saleFormat !== "auction" && (!sold ? (
               <div className="mt-6">
                 <input
                   type="email"
@@ -236,7 +243,7 @@ export default function ItemPageClient({ id }: { id: string }) {
               <div className="mt-6 rounded-xl border border-[#2a2a2a] bg-[#111] px-4 py-4 text-center text-[#9c9c9c]">
                 Sold — one-of-one means exactly that.
               </div>
-            )}
+            ))}
           </div>
         </div>
       </main>

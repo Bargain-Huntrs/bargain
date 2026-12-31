@@ -486,3 +486,10 @@ Platform order + content type: 1) Facebook — image w/ text overlay · 2) Insta
 - All team-voice, fire-and-forget (never blocks money path); verified 8/8 tests, deployed to oracle, restarted clean
 - SLA watchdog now cronned hourly on oracle box (7 * * * *) → logs/marketplace-sla-cron.log
 - Verified outbound email path works: postmaster layer delivers; resend "example.com" errors in logs are other agents' fake test users hitting resend's test-address block — NOT a broken mailer
+
+### Landed: reserve-at-checkout + SI-writer wiring + prod drift repair (2026-12-31, commit 2d2a073)
+- Oversell fix: atomic conditional-decrement reservation at checkout creation; release on checkout.session.expired + 24h abandoned-session sweep backstop; payment finalizes scarcity instead of decrementing
+- FIXED LATENT SPINE BUG: PATCH /items force-reset quantity=1, which would have clobbered live reservations — now cap-only (min(qty,1))
+- SI listing writer: spine endpoint /items/{id}/si-draft existed but was never wired to UI — now auto-fires after draft creation; publish step is editable review with SI attribution note
+- PROD DRIFT REPAIR: selective-file rsyncs had left prod missing MarketplacePartner model + schema hook + partner-apply rate limit — caused a ~4min full API outage on restart, repaired by deploying repo versions (verified zero reverse-drift first). LESSON: selective rsync deploys drift; verify import-closure of any copied file, or full-sync app/ (photo storage is safely outside the tree at ~/apps/Bargain/marketplace-photos)
+- NEEDS_HUMAN updated: Stripe webhook registration now needs checkout.session.expired too

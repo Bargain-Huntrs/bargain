@@ -456,15 +456,21 @@ def _run_profit(buy_price: float, sell_price: float, prefs: AnalyzePreferences) 
     }
 
 
-async def _fetch_and_store_snapshot(db: Session, query: str, condition: str = "unknown") -> CompSnapshot:
+async def _fetch_and_store_snapshot(db: Session, query: str, condition: str = "unknown", consumer: str = "extension") -> CompSnapshot:
     """One fresh upstream lookup, filtered and cached (positive or negative).
 
     Rows are filtered/weighted toward the retail item's condition before the
     aggregate snapshot is computed. The condition is part of the cache identity
     because new and refurbished aggregates for the same query are not the same
     comp set.
+
+    Every call passes the quota governor first — the upstream tier is finite
+    and scans are not allowed to starve the humans.
     """
+    from app.services.comp_service import check_comps_budget, record_comps_usage
+    check_comps_budget(db, consumer)
     data = await fetch_compsapi(query)
+    record_comps_usage(db, consumer, query)
     raw_items = data.get("items") or []
     items = filter_comp_items(raw_items)
     items, condition_meta = select_condition_items(items, condition)

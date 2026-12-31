@@ -171,6 +171,13 @@ class Settings(BaseSettings):
     COMPSAPI_BASE_URL: str = "https://api.compsapi.com"
     COMPS_CACHE_TTL_HOURS: int = 24
     COMPS_NEGATIVE_TTL_HOURS: int = 4
+    # quota governor — the free tier died mid-December because scans bypassed
+    # the shared cache and burned upstream directly. Monthly caps (UTC month);
+    # tune after checking the vendor dashboard — defaults are deliberately
+    # conservative. Interactive consumers (extension/marketplace, a human is
+    # waiting) share everything the scan class doesn't use.
+    COMPS_MONTHLY_TOTAL_CAP: int = 500
+    COMPS_MONTHLY_SCAN_CAP: int = 150
     EXTENSION_ANALYZE_RATE_PER_MIN: int = 10
 
 

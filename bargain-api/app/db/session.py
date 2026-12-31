@@ -348,12 +348,13 @@ def ensure_extension_schema(db) -> None:
     path; alembic revision 047 documents it for migrated environments)."""
     try:
         from app.db.models import (
-            ExtensionProduct, CompSnapshot, ProductCompLink,
+            ExtensionProduct, CompSnapshot, CompsUsage, ProductCompLink,
             ExtensionAnalysis, ExtensionUsageCounter, ExtensionPairingToken,
         )
         # creation order matters — links reference products/snapshots
         ExtensionProduct.__table__.create(bind=db.get_bind(), checkfirst=True)
         CompSnapshot.__table__.create(bind=db.get_bind(), checkfirst=True)
+        CompsUsage.__table__.create(bind=db.get_bind(), checkfirst=True)
         ProductCompLink.__table__.create(bind=db.get_bind(), checkfirst=True)
         ExtensionAnalysis.__table__.create(bind=db.get_bind(), checkfirst=True)
         ExtensionUsageCounter.__table__.create(bind=db.get_bind(), checkfirst=True)

@@ -416,6 +416,55 @@ class CompProviderError(Exception):
         self.retryable = retryable
 
 
+def comps_month_key(now: Optional[datetime] = None) -> str:
+    return (now or datetime.utcnow()).strftime("%Y-%m")
+
+
+def comps_budget_status(db) -> dict:
+    """Observability for operators + the scan harness: how much of this UTC
+    month's budget each consumer class has burned."""
+    from app.db.models import CompsUsage
+    month = comps_month_key()
+    rows = db.query(CompsUsage.consumer, CompsUsage.id).filter(CompsUsage.month == month).all()
+    counts: dict = {}
+    for consumer, _ in rows:
+        counts[consumer] = counts.get(consumer, 0) + 1
+    total = sum(counts.values())
+    return {
+        "month": month,
+        "total_used": total,
+        "total_cap": settings.COMPS_MONTHLY_TOTAL_CAP,
+        "scan_used": counts.get("scan", 0),
+        "scan_cap": settings.COMPS_MONTHLY_SCAN_CAP,
+        "by_consumer": counts,
+    }
+
+
+def check_comps_budget(db, consumer: str) -> None:
+    """The quota governor. Raises CompProviderError(retryable) when this
+    consumer class is over budget — callers already degrade honestly to
+    cache-only on provider failure, which is exactly the right posture when
+    the money runs out: serve what the shared brain already knows, buy
+    nothing new.
+
+    Priority design: scans are speculative (no human waiting) and get a hard
+    minority cap. Interactive classes — a Lens user on a retail page, a
+    seller pricing a listing — share the rest, because a blocked scan costs
+    nothing but a blocked human costs trust.
+    """
+    status = comps_budget_status(db)
+    if status["total_used"] >= settings.COMPS_MONTHLY_TOTAL_CAP:
+        raise CompProviderError(f"comps monthly budget exhausted ({status['total_used']}/{settings.COMPS_MONTHLY_TOTAL_CAP})", retryable=True)
+    if consumer == "scan" and status["scan_used"] >= settings.COMPS_MONTHLY_SCAN_CAP:
+        raise CompProviderError(f"scan-class budget exhausted ({status['scan_used']}/{settings.COMPS_MONTHLY_SCAN_CAP}) — interactive traffic keeps priority", retryable=True)
+
+
+def record_comps_usage(db, consumer: str, query_text: str) -> None:
+    from app.db.models import CompsUsage
+    db.add(CompsUsage(consumer=consumer, month=comps_month_key(), query_text=(query_text or "")[:600]))
+    db.flush()
+
+
 async def fetch_compsapi(query: str, days: int = 90) -> dict:
     """One upstream CompsAPI comp search. Raises CompProviderError on failure;
     callers decide degraded-vs-error and negative caching."""

@@ -1349,6 +1349,19 @@ class ExtensionProduct(Base):
     extractor_versions = Column(JSON)
 
 
+class CompsUsage(Base):
+    """One row per upstream comps provider call — the quota ledger. Snapshots
+    are upserts and lose call history; this table is append-only truth for
+    the monthly budget the governor enforces."""
+    __tablename__ = "comps_usage"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    consumer = Column(String(30), nullable=False, index=True)  # extension | marketplace | scan
+    month = Column(String(7), nullable=False, index=True)      # YYYY-MM UTC
+    query_text = Column(String(600), nullable=False, default="")
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+
 class CompSnapshot(Base):
     """User-independent aggregate sold-comp stats for one normalized query.
 

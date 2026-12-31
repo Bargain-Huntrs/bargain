@@ -283,7 +283,7 @@ async def price_check(
     if not fresh:
         from app.routers.extension import _fetch_and_store_snapshot
         try:
-            snapshot = await _fetch_and_store_snapshot(db, query, condition=cond)
+            snapshot = await _fetch_and_store_snapshot(db, query, condition=cond, consumer="marketplace")
         except Exception as e:
             logger.warning("marketplace price-check fetch failed: %s", e)
             raise HTTPException(status_code=502, detail="Comps provider unavailable — try again shortly")

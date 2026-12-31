@@ -337,6 +337,12 @@ def ensure_marketplace_schema(db) -> None:
                 "ALTER TABLE marketplace_items ADD COLUMN IF NOT EXISTS video_url VARCHAR(500)",
                 "ALTER TABLE marketplace_items ADD COLUMN IF NOT EXISTS voiceover_url VARCHAR(500)",
                 "ALTER TABLE product_requests ADD COLUMN IF NOT EXISTS quantity_wanted INTEGER NOT NULL DEFAULT 1",
+                "ALTER TABLE marketplace_items ADD COLUMN IF NOT EXISTS supplier VARCHAR(40)",
+                "ALTER TABLE marketplace_items ADD COLUMN IF NOT EXISTS supplier_pid VARCHAR(80)",
+                "ALTER TABLE marketplace_items ADD COLUMN IF NOT EXISTS supplier_vid VARCHAR(80)",
+                "ALTER TABLE marketplace_items ADD COLUMN IF NOT EXISTS supplier_cost NUMERIC(10,2)",
+                "ALTER TABLE marketplace_items ADD COLUMN IF NOT EXISTS supplier_freight NUMERIC(10,2)",
+                "ALTER TABLE marketplace_items ADD COLUMN IF NOT EXISTS fulfills_demands JSON",
             ]:
                 db.execute(text(stmt))
         db.commit()
@@ -350,11 +356,13 @@ def ensure_marketplace_orders_schema(db) -> None:
     try:
         from app.db.models import (
             SellerPayoutAccount, MarketplaceOrder, MarketplaceReturn, MarketplaceBoostPayment,
+            ProductRequestNotification,
         )
         SellerPayoutAccount.__table__.create(bind=db.get_bind(), checkfirst=True)
         MarketplaceOrder.__table__.create(bind=db.get_bind(), checkfirst=True)
         MarketplaceReturn.__table__.create(bind=db.get_bind(), checkfirst=True)
         MarketplaceBoostPayment.__table__.create(bind=db.get_bind(), checkfirst=True)
+        ProductRequestNotification.__table__.create(bind=db.get_bind(), checkfirst=True)
         db.commit()
         # evidence-chain columns — idempotent ADD COLUMN pattern (postgres only)
         from sqlalchemy import text as sql_text

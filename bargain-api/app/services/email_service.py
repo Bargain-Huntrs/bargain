@@ -485,6 +485,33 @@ def send_bolo_match_email(email: str, matches: list[dict], first_name: Optional[
 # (legal review #7) — these are all transactional by construction.
 
 
+def send_demand_fulfilled_email(email: str, item_title: str, item_id: str,
+                                price: float, quantity_wanted: int = 1,
+                                first_name: Optional[str] = None) -> bool:
+    """The demand loop closing: a user asked for this product through the Lens
+    (or the request panel), the selection pipeline validated it, and it just
+    listed. Plain facts — no urgency copy (owner rule)."""
+    name = (first_name or "").strip() or "there"
+    qty_line = ""
+    if quantity_wanted and quantity_wanted > 1:
+        qty_line = f"\nYou asked for {quantity_wanted} units — multi-quantity checkout is supported on this one."
+    text = f"""Hi {name},
+
+You asked for this one — and it's here.
+
+{item_title}
+Price: ${price:.2f} — comps-validated against real sold listings, as always.{qty_line}
+
+View it:
+https://www.bargainhuntrs.com/marketplace/item/{item_id}
+
+You're getting this because you tapped "request this product" on a retail
+page. One email per product, ever — no drip, no sequence.
+
+The BargainHuntrs Team"""
+    return _send_email(email, f"You asked for this — {item_title[:50]}", _text_to_html(text), text)
+
+
 def send_order_confirmation_buyer(email: str, order_id: str, item_title: str, total: float) -> bool:
     text = f"""Hi,
 

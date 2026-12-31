@@ -33,7 +33,7 @@ if STRIPE_KEY:
 
 WEB_BASE = os.environ.get("WEB_BASE_URL", "https://bargainhuntrs.com")
 
-ANTI_SNIPE_WINDOW = timedelta(minutes=2)
+ANTI_SNIPE_WINDOW = timedelta(minutes=5)
 PAYMENT_WINDOW_HOURS = 48
 
 
@@ -59,7 +59,9 @@ def _auction_state(item: MarketplaceItem, db: Session, viewer_id=None) -> dict:
         "bidCount": bid_count,
         "endAt": item.auction_end_at.isoformat() if item.auction_end_at else None,
         "ended": ended,
-        "minNextBid": round(current + _min_increment(current), 2) if not ended else None,
+        # opening minimum IS the start bid — matches place_bid's floor;
+        # after that every raise is current + increment.
+        "minNextBid": round(current + _min_increment(current), 2) if (not ended and top) else (round(current, 2) if not ended else None),
         "leaderIsYou": bool(viewer_id and top and str(top.bidder_id) == str(viewer_id)),
     }
     return state

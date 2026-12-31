@@ -672,11 +672,40 @@ class MarketplaceItem(Base):
     auction_end_at = Column(DateTime, index=True)
     auction_extended_count = Column(Integer, default=0)  # anti-snipe extensions applied
 
+    # supplier linkage — house-sourced commodity inventory (CJ dropshipping).
+    # Frozen at listing time: the margin truth survives even if the supplier's
+    # price moves later. v1 fulfillment is concierge-manual (an operator places
+    # the CJ order per sale) — premature automation is the portfolio disease.
+    supplier = Column(String(40))            # e.g. "cj_dropshipping"
+    supplier_pid = Column(String(80))        # CJ product id
+    supplier_vid = Column(String(80))        # CJ variant id — variant level or nothing
+    supplier_cost = Column(Numeric(10, 2))   # frozen cost per unit at listing time
+    supplier_freight = Column(Numeric(10, 2))  # frozen freight estimate at listing time
+    # normalized demand titles this item fulfills (from the selection pipeline's
+    # term linkage) — the demand-loop trigger: publishing notifies requesters.
+    fulfills_demands = Column(JSON, default=list)
+
     sold_at = Column(DateTime)
     created_at = Column(DateTime, default=datetime.utcnow, index=True)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
     seller = relationship("User", foreign_keys=[seller_id])
+
+
+class ProductRequestNotification(Base):
+    """Dedup log for demand-fulfillment emails — one per user per item, ever.
+    Insert-if-absent at publish time; the email sends only when the row is
+    genuinely new, so re-publish/delist cycles can't spam a requester."""
+    __tablename__ = "product_request_notifications"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False)
+    item_id = Column(UUID(as_uuid=True), ForeignKey("marketplace_items.id"), nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "item_id", name="uq_product_request_notification_user_item"),
+    )
 
 
 class MarketplaceBid(Base):
@@ -848,6 +877,8 @@ class MarketplacePartner(Base):
     # fix-before-strike paper trail — the difference from Amazon's algorithmic
     # kills is that every state change carries a human-readable reason
     status_note = Column(String(500))
+    agreement_version = Column(String(40))
+    agreement_accepted_at = Column(DateTime)
     correction_deadline = Column(DateTime)
 
     applied_at = Column(DateTime, default=datetime.utcnow)

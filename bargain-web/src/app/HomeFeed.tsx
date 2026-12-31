@@ -287,6 +287,51 @@ function CardMotion({ videoUrl, voiceoverUrl, posterSrc, alt }: {
   );
 }
 
+/* feed shuffle — ranked, not random, never identical. quality tiers keep the
+ * best deals floating up; a per-session seed shuffles within tiers so no two
+ * visits match. category diversity: same-category cards never run adjacent
+ * when the pool allows it — the sunglasses-wall fix. freshness nudges newer
+ * detections upward inside their tier. */
+function mulberry32(seed: number) {
+  return () => {
+    seed |= 0; seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function tieredShuffle<T>(
+  arr: T[],
+  score: (x: T) => number,
+  categoryOf: (x: T) => string,
+  seed: number,
+): T[] {
+  const rnd = mulberry32(seed);
+  const sorted = [...arr].sort((a, b) => score(b) - score(a));
+  const W = 5;
+  const windowed: T[] = [];
+  for (let i = 0; i < sorted.length; i += W) {
+    const win = sorted.slice(i, i + W);
+    for (let j = win.length - 1; j > 0; j--) {
+      const k = Math.floor(rnd() * (j + 1));
+      [win[j], win[k]] = [win[k], win[j]];
+    }
+    windowed.push(...win);
+  }
+  for (let i = 1; i < windowed.length; i++) {
+    const cat = categoryOf(windowed[i]);
+    if (!cat || cat !== categoryOf(windowed[i - 1])) continue;
+    for (let j = i + 1; j < Math.min(i + 8, windowed.length); j++) {
+      if (categoryOf(windowed[j]) !== cat) {
+        [windowed[i], windowed[j]] = [windowed[j], windowed[i]];
+        break;
+      }
+    }
+  }
+  return windowed;
+}
+
 function MarketplaceCard({ item }: { item: MarketplaceItem }) {
   const comments = useComments("item", item.id);
   const likes = useLikes("item", item.id);
@@ -639,11 +684,32 @@ export default function HomeFeed() {
       for (const it of its) { const c = (it.category || "").trim().toLowerCase(); if (c) catCounts.set(c, (catCounts.get(c) ?? 0) + 1); }
       for (const d of dls) { const c = (d.category || "").trim().toLowerCase(); if (c) catCounts.set(c, (catCounts.get(c) ?? 0) + 2); }
       setCategories([...catCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([c]) => c));
-      // marketplace first — the vision is the headline; deals interleave as texture
-      const max = Math.max(its.length, dls.length);
-      for (let i = 0; i < max; i++) {
-        if (its[i]) feed.push({ kind: "item", item: its[i] });
-        if (dls[i]) feed.push({ kind: "deal", deal: dls[i] });
+      // the session seed — every visit shuffles differently. deals are
+      // quality-tiered (discount depth + freshness decay) then shuffled
+      // within tiers; marketplace items interleave at varied intervals so
+      // the rhythm itself stops being predictable.
+      const seed = (Date.now() ^ (Math.random() * 0xffffffff)) | 0;
+      const dealScore = (d: ArbitrageDeal) => {
+        const ageH = d.detected_at ? (Date.now() - new Date(d.detected_at).getTime()) / 3600000 : 72;
+        const freshness = Math.max(0, 20 - ageH * 0.4); // decays to zero over ~2 days
+        return discountPercent(d) + freshness;
+      };
+      const shuffledDeals = tieredShuffle(dls, dealScore, (d) => (d.category || "").trim().toLowerCase(), seed);
+      const shuffledItems = tieredShuffle(its, () => 1, (x) => (x.category || "").trim().toLowerCase(), seed ^ 0x9e3779b9);
+      const srnd = mulberry32(seed ^ 0x51f15e);
+      let di = 0;
+      let ii = 0;
+      // marketplace first — the vision is the headline; deals fill the gaps
+      // at irregular intervals (2–4 cards) so the feed rhythm varies per session
+      while (ii < shuffledItems.length || di < shuffledDeals.length) {
+        if (ii < shuffledItems.length) feed.push({ kind: "item", item: shuffledItems[ii++] });
+        const gap = 2 + Math.floor(srnd() * 3);
+        for (let g = 0; g < gap && di < shuffledDeals.length; g++) {
+          feed.push({ kind: "deal", deal: shuffledDeals[di++] });
+        }
+        if (ii >= shuffledItems.length && di < shuffledDeals.length) {
+          while (di < shuffledDeals.length) feed.push({ kind: "deal", deal: shuffledDeals[di++] });
+        }
       }
       feed.push({ kind: "explore" });
       setEntries(feed);

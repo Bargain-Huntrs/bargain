@@ -233,6 +233,13 @@ class ItemCreate(BaseModel):
     sale_format: str = "buy_now"  # buy_now | auction
     auction_start_bid: Optional[float] = Field(None, gt=0, le=1_000_000)
     auction_duration_hours: Optional[int] = Field(None, ge=1, le=24 * 14)
+    # supplier linkage — house-sourced commodity inventory (selection pipeline).
+    supplier: Optional[str] = Field(None, max_length=40)
+    supplier_pid: Optional[str] = Field(None, max_length=80)
+    supplier_vid: Optional[str] = Field(None, max_length=80)
+    supplier_cost: Optional[float] = Field(None, ge=0)
+    supplier_freight: Optional[float] = Field(None, ge=0)
+    fulfills_demands: Optional[list] = None
 
     @field_validator("condition")
     @classmethod
@@ -305,6 +312,12 @@ async def create_item(
         sale_format=body.sale_format,
         auction_start_bid=body.auction_start_bid if body.sale_format == "auction" else None,
         auction_duration_hours=body.auction_duration_hours if body.sale_format == "auction" else None,
+        supplier=(body.supplier or "").strip() or None,
+        supplier_pid=(body.supplier_pid or "").strip() or None,
+        supplier_vid=(body.supplier_vid or "").strip() or None,
+        supplier_cost=body.supplier_cost,
+        supplier_freight=body.supplier_freight,
+        fulfills_demands=body.fulfills_demands or [],
         status="draft",
     )
     db.add(item)
@@ -523,7 +536,65 @@ async def publish_item(
         from datetime import timedelta as _td
         item.auction_end_at = datetime.utcnow() + _td(hours=int(item.auction_duration_hours or 72))
     db.commit()
-    return {"ok": True, "item": _item_payload(item, viewer_is_seller=True)}
+    notified = _notify_demand_requesters(db, item)
+    return {"ok": True, "demand_notified": notified, "item": _item_payload(item, viewer_is_seller=True)}
+
+
+def _notify_demand_requesters(db: Session, item) -> int:
+    """The demand loop closing: when a listing carrying ``fulfills_demands``
+    (normalized request titles from the selection pipeline) goes live, email
+    every user who requested one of those titles. Deduped per user+item by
+    the ProductRequestNotification insert — re-publish cycles can't spam.
+    Never raises: a notification bug must not block a publish."""
+    try:
+        from app.db.models import ProductRequest, ProductRequestNotification, User as _User
+        from app.services.email_service import send_demand_fulfilled_email
+        terms = [t for t in (item.fulfills_demands or []) if t]
+        if not terms:
+            return 0
+        rows = (
+            db.query(ProductRequest)
+            .filter(ProductRequest.normalized_title.in_(terms))
+            .all()
+        )
+        if not rows:
+            return 0
+        sent = 0
+        seen_users = set()
+        for r in rows:
+            if r.user_id in seen_users:
+                continue
+            seen_users.add(r.user_id)
+            # dedup: insert-if-absent; email only when the row is genuinely new
+            existing = (
+                db.query(ProductRequestNotification)
+                .filter(ProductRequestNotification.user_id == r.user_id,
+                        ProductRequestNotification.item_id == item.id)
+                .first()
+            )
+            if existing:
+                continue
+            db.add(ProductRequestNotification(user_id=r.user_id, item_id=item.id))
+            db.flush()
+            user = db.query(_User).filter(_User.id == r.user_id).first()
+            if user and getattr(user, "email", None):
+                try:
+                    send_demand_fulfilled_email(
+                        user.email, item.title, str(item.id), float(item.price or 0),
+                        quantity_wanted=int(getattr(r, "quantity_wanted", 1) or 1),
+                        first_name=getattr(user, "first_name", None),
+                    )
+                    sent += 1
+                except Exception:
+                    pass  # one bad send must not block the rest
+        db.commit()
+        return sent
+    except Exception:
+        try:
+            db.rollback()
+        except Exception:
+            pass
+        return 0
 
 
 @router.post("/items/{item_id}/delist")

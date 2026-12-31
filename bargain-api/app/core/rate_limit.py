@@ -99,6 +99,7 @@ _RATE_LIMITS: dict[str, tuple[int, int]] = {
     "marketplace-import": (30, 3600),
     "feed-comment": (30, 3600),
     "lens-query": (40, 3600),
+    "dm-send": (60, 3600),
 }
 
 

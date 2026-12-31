@@ -45,8 +45,23 @@ MAX_PHOTO_BYTES = 8 * 1024 * 1024
 
 
 def _item_payload(item: MarketplaceItem, viewer_is_seller: bool = False) -> dict:
+    seller_name = None
+    try:
+        # no relationship on the model — the object session resolves the seller
+        # row directly. feed volumes are small; revisit to a join if profiling
+        # ever says otherwise.
+        from sqlalchemy.orm import object_session
+        sess = object_session(item)
+        if sess is not None and item.seller_id:
+            seller = sess.get(User, item.seller_id)
+            if seller is not None:
+                seller_name = ((seller.display_name or "hunter").strip() or "hunter")[:120]
+    except Exception:
+        seller_name = None
     out = {
         "id": str(item.id),
+        "sellerId": str(item.seller_id) if item.seller_id else None,
+        "sellerName": seller_name,
         "inventoryType": item.inventory_type,
         "title": item.title,
         "description": item.description,

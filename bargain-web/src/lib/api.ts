@@ -2452,3 +2452,44 @@ export async function lensQuery(token: string, query: string, condition?: string
     body: JSON.stringify({ query, condition: condition || undefined }),
   });
 }
+
+/* direct messages — users message each other */
+export interface DmThreadSummary {
+  threadId: string;
+  otherUserId: string;
+  otherName: string;
+  itemId: string | null;
+  lastBody: string;
+  unread: number;
+  at: string | null;
+}
+
+export interface DmMessage {
+  id: string;
+  mine: boolean;
+  body: string;
+  at: string | null;
+  read: boolean;
+}
+
+export async function startDmThread(token: string, userId: string, body: string, itemId?: string): Promise<{ threadId: string }> {
+  return fetchWithAuth("/api/v1/messages/threads", token, {
+    method: "POST",
+    body: JSON.stringify({ user_id: userId, body, item_id: itemId || undefined }),
+  });
+}
+
+export async function listDmThreads(token: string): Promise<{ threads: DmThreadSummary[]; totalUnread: number }> {
+  return fetchWithAuth("/api/v1/messages/threads", token);
+}
+
+export async function readDmThread(token: string, threadId: string): Promise<{ threadId: string; otherUserId: string; itemId: string | null; messages: DmMessage[] }> {
+  return fetchWithAuth(`/api/v1/messages/threads/${threadId}`, token);
+}
+
+export async function sendDmMessage(token: string, threadId: string, body: string): Promise<{ ok: boolean }> {
+  return fetchWithAuth(`/api/v1/messages/threads/${threadId}`, token, {
+    method: "POST",
+    body: JSON.stringify({ body }),
+  });
+}

@@ -6,8 +6,10 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import {
   getMarketplaceItem, createMarketplaceCheckout, marketplacePhotoUrl,
+  startDmThread,
   type MarketplaceItem,
 } from "@/lib/api";
+import { authService } from "@/lib/authService";
 
 export default function ItemPageClient({ id }: { id: string }) {
   const [item, setItem] = useState<MarketplaceItem | null>(null);
@@ -154,6 +156,40 @@ export default function ItemPageClient({ id }: { id: string }) {
                 </div>
               ))}
             </div>
+
+
+            {/* talk to the hunter — deals start as conversations. Item type
+                may not carry sellerId on older payloads; the button simply
+                doesn't render then. */}
+            {(item as { sellerId?: string | null; sellerName?: string | null }).sellerId && (
+              <div className="mt-4 rounded-xl border border-[#232323] bg-[#101010] px-4 py-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-300 text-sm font-black">
+                      {((item as { sellerName?: string | null }).sellerName || "h").charAt(0).toUpperCase()}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold">{(item as { sellerName?: string | null }).sellerName || "the hunter"}</p>
+                      <p className="text-[10px] text-[#777]">partner seller · usually answers fast</p>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => {
+                      const t = authService.getToken?.() || localStorage.getItem("bargain_auth_token");
+                      if (!t) { window.location.href = "/login?next=/marketplace/item/" + item.id; return; }
+                      const first = window.prompt("ask about this find:");
+                      if (!first || !first.trim()) return;
+                      startDmThread(t, (item as { sellerId?: string }).sellerId!, first.trim(), item.id)
+                        .then((res) => { window.location.href = "/messages/" + res.threadId; })
+                        .catch(() => {});
+                    }}
+                    className="shrink-0 rounded-full border border-emerald-500/40 px-4 py-2 text-xs font-bold text-emerald-300 hover:bg-emerald-500/10 transition-colors"
+                  >
+                    message
+                  </button>
+                </div>
+              </div>
+            )}
 
             {!sold ? (
               <div className="mt-6">

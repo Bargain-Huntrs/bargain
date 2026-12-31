@@ -239,3 +239,42 @@ async def standing_override(
         ).update({"status": "delisted"}, synchronize_session=False)
     db.commit()
     return {"ok": True, "status": partner.status}
+
+
+@router.get("/sellers/{seller_id}/profile")
+async def seller_profile(seller_id: str, db: Session = Depends(get_db)):
+    """The public hunter profile — IG/TikTok grammar applied to commerce:
+    identity, reputation proof, and their live finds. Sellers never build a
+    storefront, but the person behind the finds is the trust surface — you
+    follow hunters, not stores."""
+    user = db.query(User).filter(User.id == seller_id).first()
+    if user is None or not user.is_active:
+        raise HTTPException(status_code=404, detail="Hunter not found")
+    metrics = compute_seller_metrics(db, seller_id)
+    from app.db.models import MarketplaceItem
+    items = db.query(MarketplaceItem).filter(
+        MarketplaceItem.seller_id == seller_id,
+        MarketplaceItem.status == "live",
+    ).order_by(MarketplaceItem.created_at.desc()).limit(40).all()
+    partner = db.query(MarketplacePartner).filter(MarketplacePartner.user_id == seller_id).first()
+    name = ((user.display_name or "hunter").strip() or "hunter")[:120]
+    return {
+        "sellerId": seller_id,
+        "name": name,
+        "memberSince": user.created_at.isoformat() if getattr(user, "created_at", None) else None,
+        "reputation": {
+            "ratingAvg": metrics["ratingAvg"],
+            "ratingCount": metrics["ratingCount"],
+            "orders": metrics["orders"],
+            "shipOnTimeRate": metrics["shipOnTimeRate"],
+        },
+        "tier": partner.tier if partner else None,
+        "finds": [{
+            "id": str(it.id),
+            "title": it.title,
+            "price": float(it.price) if it.price is not None else None,
+            "photos": it.photos or [],
+            "condition": it.condition,
+            "quantity": it.quantity,
+        } for it in items],
+    }

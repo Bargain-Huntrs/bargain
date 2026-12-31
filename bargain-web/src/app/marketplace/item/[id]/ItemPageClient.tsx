@@ -169,7 +169,7 @@ export default function ItemPageClient({ id }: { id: string }) {
                       {((item as { sellerName?: string | null }).sellerName || "h").charAt(0).toUpperCase()}
                     </div>
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-bold">{(item as { sellerName?: string | null }).sellerName || "the hunter"}</p>
+                      <Link href={`/hunters/${(item as { sellerId?: string }).sellerId}`} className="truncate text-sm font-bold hover:text-emerald-300 transition-colors">{(item as { sellerName?: string | null }).sellerName || "the hunter"}</Link>
                       <p className="text-[10px] text-[#777]">partner seller · usually answers fast</p>
                     </div>
                   </div>

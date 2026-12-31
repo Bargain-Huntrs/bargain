@@ -2499,3 +2499,29 @@ export async function batchFeedLikes(targetType: "item" | "deal", targetIds: str
   const data = await fetchPublic(`/api/v1/marketplace/feed-likes/batch?target_type=${targetType}&target_ids=${targetIds.map(encodeURIComponent).join(",")}`);
   return data.counts || {};
 }
+
+/* public hunter profiles */
+export interface HunterProfile {
+  sellerId: string;
+  name: string;
+  memberSince: string | null;
+  reputation: {
+    ratingAvg: number | null;
+    ratingCount: number;
+    orders: number;
+    shipOnTimeRate: number | null;
+  };
+  tier: string | null;
+  finds: {
+    id: string;
+    title: string;
+    price: number | null;
+    photos: string[];
+    condition: string | null;
+    quantity: number;
+  }[];
+}
+
+export async function getHunterProfile(sellerId: string): Promise<HunterProfile> {
+  return fetchPublic(`/api/v1/marketplace/sellers/${encodeURIComponent(sellerId)}/profile`);
+}

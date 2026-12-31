@@ -2499,6 +2499,24 @@ export async function getPartnerStatus(token: string): Promise<{
   return fetchWithAuth("/api/v1/marketplace/partner/status", token);
 }
 
+export interface AdminPartner {
+  userId: string; email: string | null; status: string; tier: string;
+  provenOrders: number; disputes: number; liveListings: number;
+  appliedAt: string | null; statusNote: string | null;
+}
+export async function getPartnerDirectory(token: string): Promise<AdminPartner[]> {
+  const data = await fetchWithAuth("/api/v1/marketplace/partner/admin/directory", token);
+  return data.partners || [];
+}
+export async function approvePartner(token: string, userId: string): Promise<{ ok: boolean }> {
+  return fetchWithAuth(`/api/v1/marketplace/partner/admin/${userId}/approve`, token, { method: "POST" });
+}
+export async function suspendPartner(token: string, userId: string, note: string): Promise<{ ok: boolean }> {
+  return fetchWithAuth(`/api/v1/marketplace/partner/admin/${userId}/suspend`, token, {
+    method: "POST", body: JSON.stringify({ note }),
+  });
+}
+
 export async function acceptSellerAgreement(token: string): Promise<{ ok: boolean; version: string }> {
   return fetchWithAuth("/api/v1/marketplace/partner/accept-agreement", token, { method: "POST" });
 }

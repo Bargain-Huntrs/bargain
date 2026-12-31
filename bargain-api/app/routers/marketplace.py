@@ -716,6 +716,30 @@ async def admin_pending_partners(
     ]}
 
 
+@router.get("/partner/admin/directory")
+async def admin_partner_directory(
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """The whole partner roster — oversight surface for the sellers console.
+    Standing grades ride along so enforcement decisions have their inputs."""
+    rows = db.query(MarketplacePartner).order_by(MarketplacePartner.applied_at.desc()).limit(500).all()
+    out = []
+    for r in rows:
+        live = db.query(MarketplaceItem).filter(
+            MarketplaceItem.seller_id == r.user_id, MarketplaceItem.status == "live").count()
+        out.append({
+            "userId": str(r.user_id),
+            "email": r.user.email if r.user else None,
+            "status": r.status, "tier": r.tier,
+            "provenOrders": r.proven_orders, "disputes": r.dispute_count,
+            "liveListings": live,
+            "appliedAt": r.applied_at.isoformat() if r.applied_at else None,
+            "statusNote": r.status_note,
+        })
+    return {"partners": out}
+
+
 class PartnerDecision(BaseModel):
     note: Optional[str] = Field(None, max_length=500)
 

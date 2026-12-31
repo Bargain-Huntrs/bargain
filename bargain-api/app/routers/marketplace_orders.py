@@ -48,6 +48,7 @@ def _order_payload(order: MarketplaceOrder, viewer_role: str) -> dict:
         "id": str(order.id),
         "itemId": str(order.item_id),
         "quantity": order.quantity,
+        "variantLabel": order.variant_label,
         "itemPrice": float(order.item_price),
         "shippingPrice": float(order.shipping_price),
         "totalPrice": float(order.total_price),
@@ -84,6 +85,7 @@ def _two_business_days(dt: datetime) -> datetime:
 class CheckoutRequest(BaseModel):
     item_id: str
     quantity: int = Field(1, ge=1, le=99)
+    variant_label: Optional[str] = Field(None, max_length=120)
     buyer_email: str = Field(..., max_length=320)
     success_url: Optional[str] = None
     cancel_url: Optional[str] = None
@@ -110,6 +112,25 @@ def create_checkout(body: CheckoutRequest, db: Session = Depends(get_db)):
     if item is None or item.status != "live":
         raise HTTPException(status_code=404, detail="item not available")
 
+    # variant selection — validated against the listing's declared variants;
+    # a variant with its own price overrides the listing price. per-variant
+    # stock bookkeeping rides on the overall quantity decrement for now.
+    variant_label = (body.variant_label or "").strip() or None
+    variant_price = None
+    variants = item.variants or []
+    if variants:
+        if variant_label is None:
+            raise HTTPException(status_code=422, detail="this item requires picking a variant")
+        match = next((v for v in variants if isinstance(v, dict) and v.get("label") == variant_label), None)
+        if match is None:
+            raise HTTPException(status_code=422, detail="unknown variant")
+        if int(match.get("quantity") or 0) < body.quantity:
+            raise HTTPException(status_code=409, detail="that variant is sold out")
+        if match.get("price") is not None:
+            variant_price = float(match["price"])
+    elif variant_label is not None:
+        raise HTTPException(status_code=422, detail="this item has no variants")
+
     # reserve-at-checkout: atomic conditional decrement — two simultaneous
     # buyers cannot both win the last unit. stock restores on expiry/cancel.
     from sqlalchemy import update
@@ -122,12 +143,23 @@ def create_checkout(body: CheckoutRequest, db: Session = Depends(get_db)):
     if res.rowcount == 0:
         db.rollback()
         raise HTTPException(status_code=409, detail="sold out — someone beat you to it")
+    db.refresh(item)
+    if variant_label and variants:
+        updated = []
+        for v in variants:
+            if isinstance(v, dict) and v.get("label") == variant_label:
+                v = dict(v)
+                v["quantity"] = max(0, int(v.get("quantity") or 0) - body.quantity)
+            updated.append(v)
+        item.variants = updated
+        from sqlalchemy.orm.attributes import flag_modified
+        flag_modified(item, "variants")
     db.commit()
     db.refresh(item)
 
     commission_rate = float(item.commission_rate or settings.MARKETPLACE_COMMISSION_RATE)
     shipping = float(settings.MARKETPLACE_FLAT_SHIPPING)
-    item_price = float(item.price) * body.quantity
+    item_price = (variant_price if variant_price is not None else float(item.price)) * body.quantity
     total = round(item_price + shipping, 2)
     commission = round(item_price * commission_rate, 2)
     payout = round(total - commission, 2)
@@ -136,6 +168,7 @@ def create_checkout(body: CheckoutRequest, db: Session = Depends(get_db)):
 
     order = MarketplaceOrder(
         item_id=item.id,
+        variant_label=variant_label,
         seller_id=item.seller_id,
         buyer_user_id=buyer.id if buyer else None,
         buyer_email=body.buyer_email,

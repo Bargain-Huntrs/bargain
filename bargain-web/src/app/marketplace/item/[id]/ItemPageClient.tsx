@@ -17,6 +17,7 @@ export default function ItemPageClient({ id }: { id: string }) {
   const [photoIdx, setPhotoIdx] = useState(0);
   const [email, setEmail] = useState("");
   const [buying, setBuying] = useState(false);
+  const [selectedVariant, setSelectedVariant] = useState<string | null>(null);
   const [buyError, setBuyError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -27,6 +28,10 @@ export default function ItemPageClient({ id }: { id: string }) {
   }, [id]);
 
   async function buy() {
+    if (item && (item.variants?.length ?? 0) > 0 && !selectedVariant) {
+      setBuyError("Pick a variant first — size, color, whichever applies.");
+      return;
+    }
     if (!email || !email.includes("@")) {
       setBuyError("Enter your email — that's where your order confirmation goes.");
       return;
@@ -34,7 +39,7 @@ export default function ItemPageClient({ id }: { id: string }) {
     setBuying(true);
     setBuyError(null);
     try {
-      const { checkoutUrl } = await createMarketplaceCheckout(id, email);
+      const { checkoutUrl } = await createMarketplaceCheckout(id, email, 1, selectedVariant || undefined);
       window.location.href = checkoutUrl;
     } catch (e) {
       setBuyError(e instanceof Error ? e.message : "checkout failed");
@@ -200,6 +205,23 @@ export default function ItemPageClient({ id }: { id: string }) {
                   placeholder="your email for order updates"
                   className="w-full rounded-xl bg-[#141414] border border-[#2a2a2a] px-4 py-3 text-sm focus:outline-none focus:border-emerald-500"
                 />
+                {(item.variants?.length ?? 0) > 0 && (
+                  <div className="mb-3">
+                    <p className="text-xs text-[#999] mb-1.5">pick one{selectedVariant ? "" : " — required"}:</p>
+                    <div className="flex flex-wrap gap-2">
+                      {(item.variants || []).map((v, vi) => {
+                        const out = (v.quantity ?? 0) <= 0;
+                        return (
+                          <button key={vi} type="button" disabled={out}
+                            onClick={() => setSelectedVariant(v.label)}
+                            className={`rounded-lg border px-3 py-1.5 text-xs transition ${selectedVariant === v.label ? "border-emerald-500 bg-emerald-950/40 text-emerald-300 font-bold" : out ? "border-[#222] text-[#555] line-through" : "border-[#2c2c2c] text-[#b9b9b9] hover:border-[#4a4a4a]"}`}>
+                            {v.label}{v.price != null && v.price !== item.price ? ` · $${Number(v.price).toFixed(2)}` : ""}{out ? " — gone" : ""}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
                 {buyError && <p className="text-xs text-red-400 mt-2">{buyError}</p>}
                 <button
                   onClick={buy}

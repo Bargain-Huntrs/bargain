@@ -230,18 +230,73 @@ function ActionRail({ onSave, onShare, onComment, commentCount, liked, likeCount
   );
 }
 
+/* motion-first card media — the TikTok pattern exactly: autoplay muted, loop,
+ * tap for sound. the voiceover track (seller's own voice) plays in sync under
+ * the video when both exist; for still-photo listings the voiceover plays over
+ * the photo the same way. browsers lock sound until first interaction — the
+ * unmute button IS the interaction. */
+function CardMotion({ videoUrl, voiceoverUrl, posterSrc, alt }: {
+  videoUrl: string | null; voiceoverUrl: string | null; posterSrc: string | null; alt: string;
+}) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const [soundOn, setSoundOn] = useState(false);
+  const hasSound = Boolean(videoUrl || voiceoverUrl);
+
+  useEffect(() => {
+    const v = videoRef.current;
+    if (v) { v.muted = true; v.play().catch(() => {}); }
+  }, [videoUrl]);
+
+  function toggleSound(e: React.MouseEvent) {
+    e.stopPropagation();
+    const v = videoRef.current;
+    const a = audioRef.current;
+    if (!soundOn) {
+      if (v) { v.muted = false; v.volume = 1; v.play().catch(() => {}); }
+      if (a) { a.volume = v ? 0.9 : 1; a.play().catch(() => {}); }
+      setSoundOn(true);
+    } else {
+      if (v) v.muted = true;
+      if (a) a.pause();
+      setSoundOn(false);
+    }
+  }
+
+  return (
+    <>
+      {videoUrl ? (
+        <video ref={videoRef} src={videoUrl} poster={posterSrc || undefined}
+          className="absolute inset-0 h-full w-full object-cover" loop playsInline muted autoPlay preload="metadata" />
+      ) : posterSrc ? (
+        <FeedMedia src={posterSrc} alt={alt} zoomSecs={14} />
+      ) : (
+        <div className="absolute inset-0 bg-gradient-to-br from-emerald-950 via-zinc-900 to-black" />
+      )}
+      {voiceoverUrl && <audio ref={audioRef} src={voiceoverUrl} loop preload="none" />}
+      {hasSound && (
+        <button onClick={toggleSound} aria-label={soundOn ? "mute" : "tap for sound"}
+          className="absolute top-20 right-4 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-black/60 border border-white/20 text-sm text-white backdrop-blur hover:border-emerald-400/60">
+          {soundOn ? "🔊" : "🔇"}
+        </button>
+      )}
+      {!soundOn && voiceoverUrl && !videoUrl && (
+        <span className="absolute top-[7.5rem] right-4 z-20 text-[9px] text-white/70 uppercase tracking-widest">voiceover</span>
+      )}
+    </>
+  );
+}
+
 function MarketplaceCard({ item }: { item: MarketplaceItem }) {
   const comments = useComments("item", item.id);
   const likes = useLikes("item", item.id);
   const photo = item.photos?.[0] ? marketplacePhotoUrl(item.photos[0]) : null;
+  const videoUrl = item.videoUrl ? marketplacePhotoUrl(item.videoUrl) : null;
+  const voiceoverUrl = item.voiceoverUrl ? marketplacePhotoUrl(item.voiceoverUrl) : null;
   const url = `/marketplace/item/${item.id}`;
   return (
     <div className="relative h-full w-full overflow-hidden bg-black">
-      {photo ? (
-        <FeedMedia src={photo} alt={item.title} zoomSecs={14} />
-      ) : (
-        <div className="absolute inset-0 bg-gradient-to-br from-emerald-950 via-zinc-900 to-black" />
-      )}
+      <CardMotion videoUrl={videoUrl} voiceoverUrl={voiceoverUrl} posterSrc={photo} alt={item.title} />
       {/* scrim — type floats on the product, never beside it */}
       <div className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-black via-black/55 to-transparent pointer-events-none" />
 
@@ -667,6 +722,14 @@ export default function HomeFeed() {
           {/* filter chips — sticky over the feed, IG-style. no dead ends:
               category chips only exist for things actually in the feed */}
           <div className="sticky top-0 z-30 flex gap-2 overflow-x-auto px-4 py-2.5 bg-gradient-to-b from-black via-black/85 to-transparent [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <form onSubmit={(e) => {
+              e.preventDefault();
+              const v = (new FormData(e.currentTarget).get("q") || "").toString().trim();
+              if (v.length >= 2) window.location.href = `/search?q=${encodeURIComponent(v)}`;
+            }} className="shrink-0">
+              <input name="q" placeholder="⌕ search"
+                className="w-28 focus:w-44 transition-all rounded-full px-4 py-1.5 text-xs font-bold bg-zinc-900/80 text-white border border-zinc-700/60 placeholder:text-zinc-400 focus:outline-none focus:border-emerald-400/60" />
+            </form>
             {([
               { key: "all", label: "for you", active: filter.kind === "all", apply: { kind: "all" } as FeedFilter },
               { key: "hot", label: "🔥 hot deals", active: filter.kind === "hot_deals", apply: { kind: "hot_deals" } as FeedFilter },

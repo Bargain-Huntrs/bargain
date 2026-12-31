@@ -632,6 +632,8 @@ class MarketplaceItem(Base):
     category = Column(String(100), index=True)
     condition = Column(String(40))  # new, like_new, good, fair, for_parts
     photos = Column(JSON, default=list)  # up to 4 — the 4-photo standard; no stock-only unique finds
+    video_url = Column(String(500))  # optional motion — the TikTok-native card
+    voiceover_url = Column(String(500))  # the seller's own voice describing the find
     # commodity variants — [{"label": "Blue / Large", "attrs": {"color": "blue", "size": "L"},
     # "price": 29.99, "quantity": 5, "sku": "optional"}]. owner directive 2026-12-31: listed
     # variants. one-of-one items never carry variants; commodity items can.
@@ -708,6 +710,7 @@ class MarketplaceOrder(Base):
     shipping_address = Column(JSON, nullable=False)  # name/line1/line2/city/state/zip — Stripe-collected
 
     quantity = Column(Integer, default=1, nullable=False)
+    variant_label = Column(String(120))  # buyer's selected variant — frozen on the order like the price
 
     # economics snapshot — frozen at order time so later rate changes
     # never rewrite live deals (same doctrine as commission_rate on items)

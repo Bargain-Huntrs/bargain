@@ -68,6 +68,8 @@ def _item_payload(item: MarketplaceItem, viewer_is_seller: bool = False) -> dict
         "category": item.category,
         "condition": item.condition,
         "photos": item.photos or [],
+        "videoUrl": item.video_url,
+        "voiceoverUrl": item.voiceover_url,
         "variants": item.variants or [],
         "quantity": item.quantity,
         "price": float(item.price) if item.price is not None else None,
@@ -296,6 +298,85 @@ async def upload_photo(
     return {"ok": True, "photos": photos, "count": len(photos)}
 
 
+MAX_VIDEO_BYTES = 60 * 1024 * 1024  # 60MB — a minute or two of phone video
+MAX_AUDIO_BYTES = 10 * 1024 * 1024
+
+
+@router.post("/items/{item_id}/video", status_code=status.HTTP_201_CREATED)
+async def upload_video(
+    item_id: str,
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Motion is the feed's native language — a listing with video IS the
+    TikTok-shape card. One video per item; re-upload replaces. Browser truth:
+    autoplay with sound is locked until first tap, so clients render muted
+    with a tap-for-sound affordance — that is the TikTok pattern itself."""
+    rate_limit_or_429("marketplace-video", f"u:{current_user.id}")
+    item = _get_own_item(item_id, current_user, db)
+    ctype = (file.content_type or "").lower()
+    ext = {"video/mp4": ".mp4", "video/quicktime": ".mov", "video/webm": ".webm"}.get(ctype)
+    if ext is None:
+        raise HTTPException(status_code=422, detail="Video must be MP4, MOV or WebM")
+    data = await file.read()
+    if len(data) > MAX_VIDEO_BYTES:
+        raise HTTPException(status_code=422, detail="Video too large (60MB max)")
+    if len(data) < 2048:
+        raise HTTPException(status_code=422, detail="Video too small — likely not a real file")
+    os.makedirs(UPLOAD_DIR, exist_ok=True)
+    # replace — one motion per card
+    if item.video_url:
+        old = item.video_url.rsplit("/", 1)[-1]
+        try:
+            os.remove(os.path.join(UPLOAD_DIR, old))
+        except OSError:
+            pass
+    fname = f"vid-{item.id}-{uuidlib.uuid4().hex[:8]}{ext}"
+    with open(os.path.join(UPLOAD_DIR, fname), "wb") as fh:
+        fh.write(data)
+    item.video_url = f"/api/v1/marketplace/photos/{fname}"
+    db.commit()
+    return {"ok": True, "videoUrl": item.video_url}
+
+
+@router.post("/items/{item_id}/voiceover", status_code=status.HTTP_201_CREATED)
+async def upload_voiceover(
+    item_id: str,
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """The seller's own voice over the card — 'this is the exact unit, listen
+    to the hinge' is trust no stock copy can fake. Plays under the motion."""
+    rate_limit_or_429("marketplace-voiceover", f"u:{current_user.id}")
+    item = _get_own_item(item_id, current_user, db)
+    ctype = (file.content_type or "").lower()
+    ext = {"audio/mpeg": ".mp3", "audio/mp4": ".m4a", "audio/x-m4a": ".m4a",
+           "audio/webm": ".webm", "audio/wav": ".wav", "audio/x-wav": ".wav",
+           "audio/ogg": ".ogg", "audio/aac": ".aac"}.get(ctype)
+    if ext is None:
+        raise HTTPException(status_code=422, detail="Voiceover must be MP3, M4A, WAV, WebM or OGG audio")
+    data = await file.read()
+    if len(data) > MAX_AUDIO_BYTES:
+        raise HTTPException(status_code=422, detail="Voiceover too large (10MB max)")
+    if len(data) < 1024:
+        raise HTTPException(status_code=422, detail="Audio too small — likely not a real recording")
+    os.makedirs(UPLOAD_DIR, exist_ok=True)
+    if item.voiceover_url:
+        old = item.voiceover_url.rsplit("/", 1)[-1]
+        try:
+            os.remove(os.path.join(UPLOAD_DIR, old))
+        except OSError:
+            pass
+    fname = f"vox-{item.id}-{uuidlib.uuid4().hex[:8]}{ext}"
+    with open(os.path.join(UPLOAD_DIR, fname), "wb") as fh:
+        fh.write(data)
+    item.voiceover_url = f"/api/v1/marketplace/photos/{fname}"
+    db.commit()
+    return {"ok": True, "voiceoverUrl": item.voiceover_url}
+
+
 @router.get("/photos/{fname}")
 async def serve_photo(fname: str):
     """Photos are public — they appear on public listings."""
@@ -304,7 +385,20 @@ async def serve_photo(fname: str):
     path = os.path.join(UPLOAD_DIR, fname)
     if not os.path.isfile(path):
         raise HTTPException(status_code=404, detail="Not found")
-    media = "image/jpeg" if fname.endswith(".jpg") else "image/png" if fname.endswith(".png") else "image/webp"
+    MEDIA_TYPES = {
+        ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp",
+        ".mp4": "video/mp4", ".mov": "video/quicktime", ".webm": "video/webm",
+        ".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".wav": "audio/wav", ".ogg": "audio/ogg", ".aac": "audio/aac",
+    }
+    ext = "." + fname.rsplit(".", 1)[-1].lower() if "." in fname else ""
+    # audio/webm shares the extension with video/webm — the vox- prefix disambiguates
+    if ext == ".webm" and fname.startswith("vox-"):
+        media = "audio/webm"
+    else:
+        media = MEDIA_TYPES.get(ext)
+    if media is None:
+        raise HTTPException(status_code=404, detail="Not found")
+    # video needs range support for scrubbing — FileResponse handles it natively
     return FileResponse(path, media_type=media, headers={"Cache-Control": "public, max-age=86400, immutable"})
 
 
@@ -711,6 +805,68 @@ def _feed_score(item: MarketplaceItem, now: datetime, likes: int = 0) -> float:
 
 
 # ─── public side: the feed ─────────────────────────────────────────────────
+
+@router.get("/search")
+async def search_marketplace(
+    q: str,
+    db: Session = Depends(get_db),
+    limit: int = 24,
+):
+    """Unified search across both inventories — hunter listings and the
+    affiliate deal engine — because a buyer hunting 'air fryer' doesn't care
+    which shelf it lives on. The feed has no search without this, and
+    highest-intent buyers are the ones typing."""
+    term = (q or "").strip()
+    if len(term) < 2:
+        raise HTTPException(status_code=422, detail="query too short")
+    if len(term) > 120:
+        term = term[:120]
+    like = f"%{term}%"
+
+    items = (db.query(MarketplaceItem)
+             .filter(MarketplaceItem.status.in_(LIVE_STATUSES),
+                     (MarketplaceItem.title.ilike(like)) | (MarketplaceItem.description.ilike(like)))
+             .order_by(MarketplaceItem.created_at.desc())
+             .limit(min(limit, 60)).all())
+
+    deals_out: list[dict] = []
+    try:
+        from app.db.models import ArbitrageDeal
+        from decimal import Decimal
+        drows = (db.query(ArbitrageDeal)
+                 .filter(ArbitrageDeal.is_profitable == True,
+                         ArbitrageDeal.status == "active",
+                         ArbitrageDeal.historical_avg != None,
+                         ArbitrageDeal.buy_price > 0,
+                         ArbitrageDeal.buy_price <= ArbitrageDeal.historical_avg * Decimal("0.8"),
+                         ArbitrageDeal.title.ilike(like))
+                 .order_by(ArbitrageDeal.detected_at.desc())
+                 .limit(min(limit, 60)).all())
+        for d in drows:
+            deals_out.append({
+                "id": str(d.id),
+                "asin": d.asin,
+                "title": d.title,
+                "image_url": d.image_url,
+                "buy_url": d.buy_url,
+                "buy_price": float(d.buy_price) if d.buy_price is not None else None,
+                "sell_price": float(d.sell_price) if d.sell_price is not None else None,
+                "historical_avg": float(d.historical_avg) if d.historical_avg is not None else None,
+                "deal_tier": d.deal_tier,
+                "retailer": d.retailer,
+                "category": d.category,
+                "niche": d.niche,
+                "deal_source": d.deal_source,
+                "is_profitable": bool(d.is_profitable),
+                "status": d.status,
+                "detected_at": d.detected_at.isoformat() if d.detected_at else None,
+            })
+    except Exception as exc:
+        logger.warning("deal-side search failed (items still returned): %s", exc)
+
+    return {"query": term, "items": [_item_payload(r) for r in items], "deals": deals_out,
+            "counts": {"items": len(items), "deals": len(deals_out)}}
+
 
 @router.get("/items")
 async def browse_items(

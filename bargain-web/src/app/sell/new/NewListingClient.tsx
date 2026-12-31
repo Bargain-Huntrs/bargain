@@ -7,7 +7,7 @@ import Footer from "@/components/Footer";
 import { authService } from "@/lib/authService";
 import {
   createMarketplaceItem, uploadMarketplacePhoto, priceCheckMarketplaceItem,
-  importMarketplaceUrl, importMarketplacePhotos,
+  importMarketplaceUrl, importMarketplacePhotos, uploadItemMedia,
   publishMarketplaceItem, updateMarketplaceItem, marketplacePhotoUrl, siDraftMarketplaceItem,
   getMarketplacePartnerStatus,
 } from "@/lib/api";
@@ -33,6 +33,8 @@ export default function NewListingClient() {
   const [quantity, setQuantity] = useState("1");
   const [variants, setVariants] = useState<{ label: string; price: string; quantity: string }[]>([]);
   const [photos, setPhotos] = useState<string[]>([]);
+  const [videoUrl, setVideoUrl] = useState<string | null>(null);
+  const [voiceoverUrl, setVoiceoverUrl] = useState<string | null>(null);
   const [comps, setComps] = useState<{ median?: number | null; p25?: number | null; p75?: number | null; count?: number | null } | null>(null);
 
   const [siPolished, setSiPolished] = useState(false);
@@ -133,6 +135,18 @@ export default function NewListingClient() {
     try {
       const res = await uploadMarketplacePhoto(token, itemId, file);
       setPhotos(res.photos || []);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "upload failed");
+    } finally { setBusy(false); }
+  }
+
+  async function uploadMedia(kind: "video" | "voiceover", file: File) {
+    if (!token || !itemId) return;
+    setBusy(true); setError(null);
+    try {
+      const res = await uploadItemMedia(token, itemId, kind, file);
+      if (res.videoUrl) setVideoUrl(res.videoUrl);
+      if (res.voiceoverUrl) setVoiceoverUrl(res.voiceoverUrl);
     } catch (e) {
       setError(e instanceof Error ? e.message : "upload failed");
     } finally { setBusy(false); }
@@ -280,6 +294,32 @@ export default function NewListingClient() {
             </div>
             <input ref={fileRef} type="file" accept="image/*" className="hidden"
               onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadPhoto(f); e.target.value = ""; }} />
+            {/* motion + voice — the feed is TikTok-shaped, so a listing with
+                video or the seller's own voice IS the native card. optional but
+                it's the difference between a photo and a post. */}
+            <div className="mt-5 rounded-xl border border-[#2a2a2a] bg-[#0f0f0f] p-3.5 space-y-3">
+              <p className="text-xs font-semibold text-[#c9c9c9]">make it a post, not a photo <span className="text-[#666] font-normal">(optional)</span></p>
+              <div className="grid grid-cols-2 gap-2">
+                <label className={`rounded-xl border border-dashed px-3 py-3 text-center cursor-pointer transition-colors ${videoUrl ? "border-emerald-500/50 text-emerald-300" : "border-[#3a3a3a] text-[#999] hover:border-emerald-500/40 hover:text-emerald-400"}`}>
+                  <span className="block text-lg">🎬</span>
+                  <span className="block text-xs mt-1">{videoUrl ? "video attached ✓" : "add video"}</span>
+                  <span className="block text-[10px] text-[#666] mt-0.5">{videoUrl ? "tap to replace" : "plays in the feed"}</span>
+                  <input type="file" accept="video/mp4,video/quicktime,video/webm" className="hidden"
+                    onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadMedia("video", f); e.target.value = ""; }} />
+                </label>
+                <label className={`rounded-xl border border-dashed px-3 py-3 text-center cursor-pointer transition-colors ${voiceoverUrl ? "border-emerald-500/50 text-emerald-300" : "border-[#3a3a3a] text-[#999] hover:border-emerald-500/40 hover:text-emerald-400"}`}>
+                  <span className="block text-lg">🎙</span>
+                  <span className="block text-xs mt-1">{voiceoverUrl ? "voiceover attached ✓" : "add voiceover"}</span>
+                  <span className="block text-[10px] text-[#666] mt-0.5">{voiceoverUrl ? "tap to replace" : "your voice sells it"}</span>
+                  <input type="file" accept="audio/mpeg,audio/mp4,audio/x-m4a,audio/wav,audio/webm,audio/ogg,audio/aac" className="hidden"
+                    onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadMedia("voiceover", f); e.target.value = ""; }} />
+                </label>
+              </div>
+              {(videoUrl || voiceoverUrl) && (
+                <p className="text-[11px] text-emerald-300/80">motion plays muted in the feed — buyers tap for sound, exactly like tiktok.</p>
+              )}
+            </div>
+
             <button onClick={() => { setStep("price"); runPriceCheck(); }} disabled={photos.length === 0 || busy}
               className="mt-6 w-full rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold py-3.5 disabled:opacity-50">
               next — the oracle prices it

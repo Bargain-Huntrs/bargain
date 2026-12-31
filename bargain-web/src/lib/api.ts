@@ -2146,12 +2146,17 @@ export async function unwatchStore(token: string, retailer: string) {
 
 export interface MarketplaceItem {
   id: string;
+  sellerId?: string | null;
+  sellerName?: string | null;
   inventoryType: "one_of_one" | "commodity";
   title: string;
   description?: string;
   category?: string;
   condition: string;
   photos: string[];
+  videoUrl?: string | null;
+  voiceoverUrl?: string | null;
+  variants?: { label: string; attrs?: Record<string, string>; price?: number | null; quantity?: number; sku?: string }[];
   quantity: number;
   price: number;
   comps: {
@@ -2216,10 +2221,10 @@ export async function getMarketplaceItem(id: string): Promise<MarketplaceItem | 
   }
 }
 
-export async function createMarketplaceCheckout(itemId: string, email: string, quantity = 1): Promise<{ orderId: string; checkoutUrl: string }> {
+export async function createMarketplaceCheckout(itemId: string, email: string, quantity = 1, variantLabel?: string): Promise<{ orderId: string; checkoutUrl: string }> {
   return fetchPublic(`/api/v1/marketplace/checkout`, {
     method: "POST",
-    body: JSON.stringify({ item_id: itemId, buyer_email: email, quantity }),
+    body: JSON.stringify({ item_id: itemId, buyer_email: email, quantity, variant_label: variantLabel }),
   });
 }
 
@@ -2229,6 +2234,17 @@ export async function getMarketplaceOrder(orderId: string): Promise<MarketplaceO
 
 export async function confirmMarketplaceDelivery(orderId: string): Promise<{ ok: boolean; status: string; payoutReleased: boolean }> {
   return fetchPublic(`/api/v1/marketplace/orders/${orderId}/confirm-delivery`, { method: "POST" });
+}
+
+export interface SearchResults {
+  query: string;
+  items: MarketplaceItem[];
+  deals: ArbitrageDeal[];
+  counts: { items: number; deals: number };
+}
+
+export async function searchMarketplace(q: string): Promise<SearchResults> {
+  return fetchPublic(`/api/v1/marketplace/search?q=${encodeURIComponent(q)}`);
 }
 
 export async function getMyOrders(token: string): Promise<MarketplaceOrder[]> {
@@ -2241,6 +2257,22 @@ export async function requestMarketplaceReturn(orderId: string, reason?: string,
     method: "POST",
     body: JSON.stringify({ order_id: orderId, reason, reason_code: reasonCode, photo_urls: photoUrls }),
   });
+}
+
+export async function uploadItemMedia(token: string, itemId: string, kind: "video" | "voiceover", file: File): Promise<{ videoUrl?: string; voiceoverUrl?: string }> {
+  const form = new FormData();
+  form.append("file", file);
+  const response = await apiFetch(`${API_URL}/api/v1/marketplace/items/${itemId}/${kind}`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: form,
+  });
+  if (!response.ok) {
+    if (response.status === 401) handleUnauthorized();
+    const err = await response.json().catch(() => ({ detail: "upload failed" }));
+    throw new Error(err.detail || "upload failed");
+  }
+  return response.json();
 }
 
 export async function uploadReturnEvidence(token: string, file: File): Promise<{ url: string }> {

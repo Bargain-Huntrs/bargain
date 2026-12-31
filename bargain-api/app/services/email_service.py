@@ -87,6 +87,12 @@ def _plain_text_html(text: str) -> str:
         f'color:#111827;white-space:pre-wrap">{html_escape(text)}</div>'
     )
 
+# alias — the marketplace transactional layer (order confirmation, dispatch,
+# refund, payout) was written against this name; without it every one of those
+# emails raised NameError inside the fire-and-forget handlers and silently
+# never sent. caught by the seller-journey integration test 2026-12-31.
+_text_to_html = _plain_text_html
+
 
 def _send_email(to_email: str, subject: str, html_body: str, text_body: Optional[str] = None) -> bool:
     """Send an email via Resend. Returns True on success, False on failure."""
@@ -637,3 +643,62 @@ def send_partner_application_ops(email: str) -> bool:
         f"Seller application: {email}",
         ["A seller just applied.", "", f"email: {email}", "",
          "approve or decline:", "https://www.bargainhuntrs.com/admin/sellers"])
+
+def send_return_approved_buyer(email: str, item_title: str, shipping_paid_by: str, note: str = None) -> bool:
+    ship_line = {
+        "seller": "Return shipping is on the seller — this one was their miss, not yours.",
+        "platform": "Return shipping is covered — on us this time.",
+    }.get(shipping_paid_by, "Return shipping is on you for this one — the item itself refunds in full when it arrives.")
+    note_line = f"\nNote from the review team: {note}\n" if note else ""
+    text = f"""Hi,
+
+Your return for {item_title} is approved.
+
+What happens now: pack the item and send it back — reply to this email if you
+need the return address confirmed. {ship_line}
+{note_line}
+The moment it arrives, your refund processes — hours, not weeks.
+
+The BargainHuntrs Team"""
+    return _send_email(email, f"Return approved — {item_title[:50]}", _text_to_html(text), text)
+
+
+def send_return_denied_buyer(email: str, item_title: str, note: str) -> bool:
+    text = f"""Hi,
+
+After a human review, your return request for {item_title} was declined.
+
+Why: {note}
+
+If this reads wrong — or you have evidence we didn't see — reply to this
+email. A person answers, and decisions get re-opened when the facts ask for it.
+
+The BargainHuntrs Team"""
+    return _send_email(email, f"Return request update — {item_title[:50]}", _text_to_html(text), text)
+
+
+def send_return_requested_ops(buyer_email: str, item_title: str, reason_code: str, amount: float) -> bool:
+    return send_ops_notice(
+        f"Return needs review: {item_title[:50]}",
+        ["A return is waiting in the review queue.", "",
+         f"item: {item_title}", f"buyer: {buyer_email}",
+         f"reason: {reason_code}", f"amount: ${amount:.2f}", "",
+         "review it:", "https://www.bargainhuntrs.com/admin/returns"])
+
+def send_return_opened_seller(email: str, item_title: str, reason_code: str) -> bool:
+    friendly = reason_code.replace("_", " ") if reason_code else "no reason given"
+    text = f"""Hi,
+
+A return was opened on your sale of {item_title}.
+
+Reason given: {friendly}
+
+What happens now: the return goes through review — if it was a not-as-described
+or condition claim, expect the photos the buyer provided to decide it. If the
+item comes back physically, it returns to your hands and relists.
+
+Nothing is debited without a human looking at the evidence — that's the deal
+in both directions.
+
+The BargainHuntrs Team"""
+    return _send_email(email, f"Return opened — {item_title[:50]}", _text_to_html(text), text)

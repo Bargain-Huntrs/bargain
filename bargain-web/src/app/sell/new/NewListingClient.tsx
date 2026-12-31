@@ -8,6 +8,7 @@ import { authService } from "@/lib/authService";
 import {
   createMarketplaceItem, uploadMarketplacePhoto, priceCheckMarketplaceItem,
   publishMarketplaceItem, updateMarketplaceItem, marketplacePhotoUrl, siDraftMarketplaceItem,
+  getMarketplacePartnerStatus,
 } from "@/lib/api";
 
 type Step = "details" | "photos" | "price" | "publish";
@@ -42,6 +43,14 @@ export default function NewListingClient() {
       return;
     }
     setToken(t);
+    // partner gate up front — never let a seller invest in a listing before
+    // hitting the approval wall. not approved → the apply surface, which
+    // knows what to do with every state (not_applied/pending/suspended).
+    getMarketplacePartnerStatus(t).then((s) => {
+      if (s.status !== "approved") {
+        window.location.href = "/sell/apply";
+      }
+    }).catch(() => { /* status unreadable — the API's own 403 still guards creation */ });
   }, []);
 
   async function createDraft() {

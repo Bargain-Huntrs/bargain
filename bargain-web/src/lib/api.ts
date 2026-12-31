@@ -2244,6 +2244,24 @@ export async function getMyMarketplaceItems(token: string): Promise<MarketplaceI
   return data.items || [];
 }
 
+export interface MarketplacePartnerStatus {
+  status: "not_applied" | "pending" | "approved" | "suspended";
+  tier?: string;
+  provenOrders?: number;
+  graduationAt?: number;
+  liveListings?: number;
+  liveCap?: number;
+  statusNote?: string | null;
+}
+
+export async function getMarketplacePartnerStatus(token: string): Promise<MarketplacePartnerStatus> {
+  return fetchWithAuth("/api/v1/marketplace/partner/status", token);
+}
+
+export async function applyMarketplacePartner(token: string): Promise<{ ok: boolean; status: string; tier: string; appliedAt?: string }> {
+  return fetchWithAuth("/api/v1/marketplace/partner/apply", token, { method: "POST" });
+}
+
 export async function createMarketplaceItem(token: string, body: {
   title: string; description?: string; category?: string; condition: string;
   price: number; inventory_type?: string; quantity?: number;

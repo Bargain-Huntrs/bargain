@@ -258,7 +258,7 @@ function dateShort(iso: string | null): string {
 
 export interface PanelCallbacks {
   onCorrectQuery: (query: string) => void;
-  onRequestProduct: () => void;
+  onRequestProduct: (quantity: number) => void;
   onSave: () => void;
   onBolo: () => void;
   onBought: () => void;
@@ -697,7 +697,28 @@ export class LensPanel {
     const saveBtn = mkBtn(result.saved ? "✓ Saved" : "Save", result.saved ? "done" : "", () => this.cb.onSave());
     if (result.saved) saveBtn.disabled = true;
     this.actions.appendChild(saveBtn);
-    this.actions.appendChild(mkBtn("Request this product", "", () => this.cb.onRequestProduct()));
+    // bulk-RFQ capture — one click is quantity 1 (zero friction); the stepper
+    // lets a buyer say "I want 20" — units demanded feed the sourcing pipeline
+    const reqRow = el("div", "req-row");
+    reqRow.style.cssText = "display:flex;align-items:center;gap:6px;width:100%";
+    let qty = 1;
+    const qtyLabel = el("span", undefined, "1");
+    qtyLabel.style.cssText = "min-width:18px;text-align:center;font-weight:600";
+    const step = (d: number) => {
+      qty = Math.max(1, Math.min(9999, qty + d));
+      qtyLabel.textContent = String(qty);
+    };
+    for (const [label, d] of [["−", -1], ["+", 1]] as const) {
+      const b = el("button", "qty-step", label) as HTMLButtonElement;
+      b.style.cssText = "width:26px;height:26px;border-radius:6px;border:1px solid #333;background:#1a1a1a;color:#bbb;cursor:pointer;font-size:14px;line-height:1";
+      b.addEventListener("click", () => step(d as number));
+      reqRow.appendChild(b);
+      if (label === "−") reqRow.appendChild(qtyLabel);
+    }
+    const reqBtn = mkBtn("Request this product", "", () => this.cb.onRequestProduct(qty));
+    reqBtn.style.flex = "1";
+    reqRow.appendChild(reqBtn);
+    this.actions.appendChild(reqRow);
     this.actions.appendChild(mkBtn("+ BOLO", "", () => this.cb.onBolo()));
     this.actions.appendChild(mkBtn("I bought this", "", () => this.cb.onBought()));
     this.actions.appendChild(mkBtn("Copy listing title", "", () => this.cb.onCopyTitle()));

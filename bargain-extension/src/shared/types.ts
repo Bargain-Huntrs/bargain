@@ -125,7 +125,7 @@ export type Msg =
   | { type: "get-auth" }
   | { type: "logout" }
   | { type: "start-pairing"; pairingToken: string; deviceLabel: string }
-  | { type: "product-request"; product: ExtractedProduct }
+  | { type: "product-request"; product: ExtractedProduct; quantity?: number }
   | { type: "get-quota" };
 
 export interface AuthState {

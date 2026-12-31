@@ -294,7 +294,7 @@ chrome.runtime.onMessage.addListener((msg: Msg, _sender, sendResponse) => {
           break;
         }
         case "product-request": {
-          const data = await postJson("/api/v1/extension/product-request", { product: msg.product });
+          const data = await postJson("/api/v1/extension/product-request", { product: msg.product, quantity: msg.quantity || 1 });
           sendResponse({ ok: true, data });
           break;
         }

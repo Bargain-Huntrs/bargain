@@ -217,11 +217,12 @@ async function saveAnalysis() {
   if (currentProduct && panel) panel.render(currentResult, currentProduct);
 }
 
-async function requestProduct() {
+async function requestProduct(quantity: number = 1) {
   if (!currentProduct) return;
   const resp = await send<{ ok: boolean; data?: { duplicate?: boolean; demand_count?: number } }>({
     type: "product-request",
     product: currentProduct,
+    quantity,
   });
   if (resp?.ok && resp.data?.duplicate) {
     toast(panel!, "Already requested — demand vote counted");

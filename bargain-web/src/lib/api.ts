@@ -2268,6 +2268,26 @@ export async function whInventory(token: string): Promise<WarehouseStock[]> {
   return data.inventory || [];
 }
 
+export interface AdminReturn {
+  id: string; orderId: string; status: string; resolution: string | null;
+  reasonCode: string | null; reason: string | null; photoUrls: { url: string }[];
+  returnless: boolean; refundAmount: number | null; shippingPaidBy: string | null;
+  requestedAt: string | null; buyerEmail: string | null; orderStatus: string | null;
+  totalPrice: number | null; itemTitle: string | null; itemPhotos: string[];
+}
+export async function getReturnsQueue(token: string): Promise<AdminReturn[]> {
+  const data = await fetchWithAuth("/api/v1/marketplace/returns/admin/queue", token);
+  return data.queue || [];
+}
+export async function resolveReturn(token: string, returnId: string, body: {
+  action: "refund_returnless" | "approve_physical" | "mark_received" | "deny";
+  note?: string; shipping_paid_by?: "buyer" | "seller" | "platform";
+}): Promise<{ ok: boolean; status: string }> {
+  return fetchWithAuth(`/api/v1/marketplace/returns/admin/${returnId}/resolve`, token, {
+    method: "POST", body: JSON.stringify(body),
+  });
+}
+
 export interface OpsInbound {
   id: string; sellerEmail: string; carrier?: string; trackingNumber?: string; status: string;
   expectedLines: { item_id: string; quantity: number; title?: string }[];

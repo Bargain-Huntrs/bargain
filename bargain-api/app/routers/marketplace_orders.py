@@ -28,8 +28,9 @@ from app.db.models import (
     MarketplaceBoostPayment, SellerPayoutAccount, MarketplacePartner,
 )
 from app.routers.auth import get_current_user
+from app.routers.crm import require_admin
 from app.core.rate_limit import rate_limit_or_429
-from app.services import stripe_connect
+from app.services import stripe_connect, email_service
 
 logger = logging.getLogger(__name__)
 
@@ -649,6 +650,24 @@ def request_return(body: ReturnRequest, db: Session = Depends(get_db)):
     db.add(ret)
     db.commit()
     db.refresh(ret)
+    if ret.status == "requested":
+        try:
+            _item = db.query(MarketplaceItem).filter(MarketplaceItem.id == order.item_id).first()
+            email_service.send_return_requested_ops(
+                order.buyer_email, _item.title if _item else "marketplace item",
+                reason_code or "other", float(ret.refund_amount or order.total_price))
+        except Exception as exc:
+            logger.error("return ops notice failed ret=%s: %s", ret.id, exc)
+    # the seller hears it too — silence asymmetric to the buyer is how trust dies
+    if order.seller_id:
+        try:
+            _seller = db.query(User).filter(User.id == order.seller_id).first()
+            if _seller and _seller.email:
+                _item2 = db.query(MarketplaceItem).filter(MarketplaceItem.id == order.item_id).first()
+                email_service.send_return_opened_seller(
+                    _seller.email, _item2.title if _item2 else "your item", reason_code or "other")
+        except Exception as exc:
+            logger.error("return seller notice failed ret=%s: %s", ret.id, exc)
     return {
         "returnId": str(ret.id),
         "status": ret.status,
@@ -674,3 +693,146 @@ def get_return(return_id: str, db: Session = Depends(get_db)):
         "requestedAt": ret.requested_at.isoformat() if ret.requested_at else None,
         "resolvedAt": ret.resolved_at.isoformat() if ret.resolved_at else None,
     }
+
+
+# ─── admin returns review — the human queue the policy promises ────────────
+# every return over the returnless threshold lands in 'requested' — without this
+# surface the buyer waits forever, which is the one failure mode the returns
+# engine was explicitly designed against ("never auto-fail silently").
+# resolutions execute real money movement: refund through stripe, state machine
+# transitions per the model vocabulary, evidence preserved for abuse scoring.
+
+class ReturnResolution(BaseModel):
+    action: str = Field(..., pattern="^(refund_returnless|approve_physical|mark_received|deny)$")
+    note: Optional[str] = Field(None, max_length=500)
+    shipping_paid_by: Optional[str] = Field(None, pattern="^(buyer|seller|platform)$")
+
+
+def _return_payload(ret, order, item, buyer_note: bool = True) -> dict:
+    return {
+        "id": str(ret.id),
+        "orderId": str(ret.order_id),
+        "status": ret.status,
+        "resolution": ret.resolution,
+        "reasonCode": ret.reason_code,
+        "reason": ret.reason,
+        "photoUrls": ret.photo_urls or [],
+        "returnless": bool(ret.returnless),
+        "refundAmount": float(ret.refund_amount) if ret.refund_amount else None,
+        "shippingPaidBy": ret.return_shipping_paid_by,
+        "requestedAt": ret.requested_at.isoformat() if ret.requested_at else None,
+        "buyerEmail": order.buyer_email if order else None,
+        "sellerId": str(order.seller_id) if order and order.seller_id else None,
+        "orderStatus": order.status if order else None,
+        "totalPrice": float(order.total_price) if order else None,
+        "itemTitle": item.title if item else None,
+        "itemPhotos": (item.photos or [])[:1] if item else [],
+    }
+
+
+@router.get("/returns/admin/queue")
+def admin_returns_queue(db: Session = Depends(get_db), admin: User = Depends(require_admin)):
+    rows = db.query(MarketplaceReturn).filter(
+        MarketplaceReturn.status.in_(["requested", "approved", "label_sent", "item_in_transit", "received"])
+    ).order_by(MarketplaceReturn.requested_at).limit(200).all()
+    out = []
+    for ret in rows:
+        order = db.query(MarketplaceOrder).filter(MarketplaceOrder.id == ret.order_id).first()
+        item = db.query(MarketplaceItem).filter(MarketplaceItem.id == order.item_id).first() if order else None
+        out.append(_return_payload(ret, order, item))
+    return {"queue": out}
+
+
+@router.post("/returns/admin/{return_id}/resolve")
+def admin_resolve_return(return_id: str, body: ReturnResolution,
+                         db: Session = Depends(get_db), admin: User = Depends(require_admin)):
+    ret = db.query(MarketplaceReturn).filter(MarketplaceReturn.id == UUID(return_id)).first()
+    if ret is None:
+        raise HTTPException(status_code=404, detail="return not found")
+    order = db.query(MarketplaceOrder).filter(MarketplaceOrder.id == ret.order_id).first()
+    if order is None:
+        raise HTTPException(status_code=404, detail="order missing")
+    item = db.query(MarketplaceItem).filter(MarketplaceItem.id == order.item_id).first()
+    title = item.title if item else "your item"
+    now = datetime.utcnow()
+
+    if body.shipping_paid_by:
+        ret.return_shipping_paid_by = body.shipping_paid_by
+
+    if body.action == "refund_returnless":
+        if ret.stripe_refund_id:
+            raise HTTPException(status_code=409, detail="already refunded")
+        refund_id = stripe_connect.refund_order(order, db, float(ret.refund_amount) if ret.refund_amount else None)
+        if not refund_id:
+            raise HTTPException(status_code=502, detail="stripe refund failed — retry, never force-close")
+        ret.stripe_refund_id = refund_id
+        ret.returnless = True
+        ret.resolution = "returnless_refund"
+        ret.status = "refunded"
+        ret.reviewed_by = admin.id
+        ret.reviewed_at = now
+        ret.resolved_at = now
+        order.status = "refunded"
+        db.commit()
+        try:
+            email_service.send_refund_buyer(order.buyer_email, title,
+                float(ret.refund_amount or order.total_price), returnless=True)
+        except Exception as exc:
+            logger.error("return resolve email failed ret=%s: %s", ret.id, exc)
+        return {"ok": True, "status": ret.status, "resolution": ret.resolution}
+
+    if body.action == "approve_physical":
+        if ret.status != "requested":
+            raise HTTPException(status_code=409, detail=f"return is {ret.status}")
+        ret.status = "approved"
+        ret.resolution = "return_label"
+        ret.reviewed_by = admin.id
+        ret.reviewed_at = now
+        db.commit()
+        try:
+            email_service.send_return_approved_buyer(
+                order.buyer_email, title,
+                (ret.return_shipping_paid_by or "buyer"), body.note)
+        except Exception as exc:
+            logger.error("return approved email failed ret=%s: %s", ret.id, exc)
+        return {"ok": True, "status": ret.status, "resolution": ret.resolution}
+
+    if body.action == "mark_received":
+        if ret.status not in ("approved", "label_sent", "item_in_transit"):
+            raise HTTPException(status_code=409, detail=f"return is {ret.status} — nothing in transit to receive")
+        if ret.stripe_refund_id:
+            raise HTTPException(status_code=409, detail="already refunded")
+        refund_id = stripe_connect.refund_order(order, db, float(ret.refund_amount) if ret.refund_amount else None)
+        if not refund_id:
+            raise HTTPException(status_code=502, detail="stripe refund failed — retry, never force-close")
+        ret.stripe_refund_id = refund_id
+        ret.status = "refunded"
+        ret.resolved_at = now
+        order.status = "refunded"
+        # the item physically returns to the seller's hands — restock if the
+        # marketplace listing was consumed by the sale
+        if item and item.status == "sold" and not ret.returnless:
+            item.status = "live"
+            item.sold_at = None
+        db.commit()
+        try:
+            email_service.send_refund_buyer(order.buyer_email, title,
+                float(ret.refund_amount or order.total_price), returnless=False)
+        except Exception as exc:
+            logger.error("received refund email failed ret=%s: %s", ret.id, exc)
+        return {"ok": True, "status": ret.status}
+
+    # deny — always with a human note, the buyer is told why
+    if not body.note:
+        raise HTTPException(status_code=422, detail="denial needs the note — the buyer reads it")
+    ret.status = "denied"
+    ret.resolution = "denied"
+    ret.reviewed_by = admin.id
+    ret.reviewed_at = now
+    ret.resolved_at = now
+    db.commit()
+    try:
+        email_service.send_return_denied_buyer(order.buyer_email, title, body.note)
+    except Exception as exc:
+        logger.error("denial email failed ret=%s: %s", ret.id, exc)
+    return {"ok": True, "status": ret.status}

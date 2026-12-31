@@ -420,3 +420,93 @@ def send_bolo_match_email(email: str, matches: list[dict], first_name: Optional[
         f"\n\nManage your BOLO items: {manage_url}\n{address_text}"
     )
     return _send_email(email, subject, html, text)
+
+
+# ─── Marketplace transactional (vision 2026-12-30) ─────────────────────────
+# Team voice always — never the owner's name (portfolio FINAL invariant).
+# Buyer PII is used for fulfillment/transactional only, never marketing
+# (legal review #7) — these are all transactional by construction.
+
+
+def send_order_confirmation_buyer(email: str, order_id: str, item_title: str, total: float) -> bool:
+    text = f"""Hi,
+
+Your order is in — thanks for buying from a BargainHuntrs seller.
+
+{item_title}
+Total: ${total:.2f}
+
+What happens now: the seller packs and ships within 2 business days, always
+with tracking. You'll get another email the moment it's on the way.
+
+Track your order anytime:
+https://www.bargainhuntrs.com/marketplace/order/{order_id}
+
+Every purchase is covered by 30-day returns, any reason — and a human answers
+if anything goes sideways.
+
+The BargainHuntrs Team"""
+    return _send_email(email, f"Order confirmed — {item_title[:60]}", _text_to_html(text), text)
+
+
+def send_new_order_seller(email: str, order_id: str, item_title: str, payout: float, deadline: str) -> bool:
+    text = f"""Hi,
+
+Your find sold!
+
+{item_title}
+Your payout after the flat 10%: ${payout:.2f}
+
+Now the important part: ship by {deadline}. The 2-business-day dispatch
+standard is what makes buyers trust this marketplace — it's the whole platform.
+
+Enter the carrier and tracking number in your dashboard:
+https://www.bargainhuntrs.com/sell/listings
+
+The BargainHuntrs Team"""
+    return _send_email(email, f"You sold something — ship it by {deadline}", _text_to_html(text), text)
+
+
+def send_dispatch_buyer(email: str, order_id: str, item_title: str, carrier: str, tracking: str) -> bool:
+    text = f"""Hi,
+
+It's on the way!
+
+{item_title}
+Carrier: {carrier}
+Tracking: {tracking}
+
+When it arrives, confirming delivery takes one tap and releases the seller's
+payout:
+https://www.bargainhuntrs.com/marketplace/order/{order_id}
+
+Anything wrong when it shows up? 30-day returns, any reason — same link.
+
+The BargainHuntrs Team"""
+    return _send_email(email, f"Shipped — {item_title[:60]}", _text_to_html(text), text)
+
+
+def send_refund_buyer(email: str, item_title: str, amount: float, returnless: bool) -> bool:
+    keep_line = "\nNo need to ship anything back — keep or donate the item.\n" if returnless else ""
+    text = f"""Hi,
+
+Your refund for {item_title} is issued: ${amount:.2f}.
+It lands back on your card within a few days depending on your bank.
+{keep_line}
+Sorry this one didn't work out — the feed has new finds daily.
+
+The BargainHuntrs Team"""
+    return _send_email(email, f"Refund issued — ${amount:.2f}", _text_to_html(text), text)
+
+
+def send_payout_released_seller(email: str, item_title: str, amount: float) -> bool:
+    text = f"""Hi,
+
+Payout released: ${amount:.2f} for {item_title}.
+It's moving to your connected bank account now.
+
+That's the whole deal — you hunted it, you shipped it, you kept 90%.
+
+The BargainHuntrs Team"""
+    return _send_email(email, f"Payout released — ${amount:.2f}", _text_to_html(text), text)
+

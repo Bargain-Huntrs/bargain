@@ -199,6 +199,20 @@ async def marketplace_webhook(request: Request, db: Session = Depends(get_db)):
                     item.sold_at = now
             db.commit()
             logger.info("order paid order=%s deadline=%s", order.id, order.dispatch_deadline)
+            # transactional notifications — fire-and-forget, never block the webhook
+            try:
+                from app.services import email_service
+                title = item.title if item else "your item"
+                email_service.send_order_confirmation_buyer(
+                    order.buyer_email, str(order.id), title, float(order.total_price))
+                if order.seller_id:
+                    seller = db.query(User).filter(User.id == order.seller_id).first()
+                    if seller and seller.email:
+                        email_service.send_new_order_seller(
+                            seller.email, str(order.id), title, float(order.seller_payout_amount),
+                            order.dispatch_deadline.strftime("%a %b %d"))
+            except Exception as exc:
+                logger.error("order paid notifications failed order=%s: %s", order.id, exc)
 
     elif event["type"] == "checkout.session.completed" and kind == "marketplace_boost":
         boost = db.query(MarketplaceBoostPayment).filter(
@@ -258,6 +272,14 @@ def dispatch_order(order_id: str, body: DispatchRequest,
     order.carrier = body.carrier.strip()
     order.tracking_number = body.tracking_number.strip()
     db.commit()
+    try:
+        from app.services import email_service
+        item = db.query(MarketplaceItem).filter(MarketplaceItem.id == order.item_id).first()
+        email_service.send_dispatch_buyer(
+            order.buyer_email, str(order.id),
+            item.title if item else "your order", order.carrier, order.tracking_number)
+    except Exception as exc:
+        logger.error("dispatch notification failed order=%s: %s", order.id, exc)
     return {"ok": True, "status": order.status}
 
 
@@ -279,6 +301,16 @@ def confirm_delivery(order_id: str, db: Session = Depends(get_db)):
             transfer = stripe_connect.release_payout(order, db)
         except Exception as exc:
             logger.error("payout release failed order=%s: %s", order.id, exc)
+    if transfer:
+        try:
+            from app.services import email_service
+            seller = db.query(User).filter(User.id == order.seller_id).first()
+            item = db.query(MarketplaceItem).filter(MarketplaceItem.id == order.item_id).first()
+            if seller and seller.email:
+                email_service.send_payout_released_seller(
+                    seller.email, item.title if item else "your item", float(order.seller_payout_amount))
+        except Exception as exc:
+            logger.error("payout notification failed order=%s: %s", order.id, exc)
     return {"ok": True, "status": order.status, "payoutReleased": bool(transfer)}
 
 
@@ -398,6 +430,13 @@ def request_return(body: ReturnRequest, db: Session = Depends(get_db)):
                 ret.status = "refunded"
                 ret.resolved_at = datetime.utcnow()
                 order.status = "refunded"
+                try:
+                    from app.services import email_service
+                    item = db.query(MarketplaceItem).filter(MarketplaceItem.id == order.item_id).first()
+                    email_service.send_refund_buyer(
+                        order.buyer_email, item.title if item else "your item", refund_amount, returnless=True)
+                except Exception as exc:
+                    logger.error("refund notification failed order=%s: %s", order.id, exc)
             except Exception as exc:
                 logger.error("returnless refund failed order=%s: %s — queuing for review", order.id, exc)
                 ret.status = "requested"  # human queue picks it up — never silent-fail

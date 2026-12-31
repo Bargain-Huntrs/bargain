@@ -64,6 +64,17 @@ def main() -> None:
                     transfer = stripe_connect.release_payout(order, db)
                     if transfer:
                         released += 1
+                        try:
+                            from app.db.models import MarketplaceItem, User
+                            from app.services import email_service
+                            seller = db.query(User).filter(User.id == order.seller_id).first()
+                            item = db.query(MarketplaceItem).filter(MarketplaceItem.id == order.item_id).first()
+                            if seller and seller.email:
+                                email_service.send_payout_released_seller(
+                                    seller.email, item.title if item else "your item",
+                                    float(order.seller_payout_amount))
+                        except Exception as exc:
+                            logger.error("payout notification failed order=%s: %s", order.id, exc)
                     else:
                         release_failed += 1
             except Exception as exc:

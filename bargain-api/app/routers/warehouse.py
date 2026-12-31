@@ -255,5 +255,14 @@ def ops_advance_fulfillment(fulfillment_id: str, body: FulfillmentUpdate, db: Se
             order.dispatched_at = datetime.utcnow()
             order.carrier = body.carrier or order.carrier
             order.tracking_number = body.tracking_number
+            try:
+                from app.services import email_service
+                item = db.query(MarketplaceItem).filter(MarketplaceItem.id == order.item_id).first()
+                email_service.send_dispatch_buyer(
+                    order.buyer_email, str(order.id),
+                    item.title if item else "your order",
+                    order.carrier, order.tracking_number)
+            except Exception as exc:
+                logger.error("warehouse dispatch notification failed order=%s: %s", order.id, exc)
     db.commit()
     return {"ok": True, "status": body.status}

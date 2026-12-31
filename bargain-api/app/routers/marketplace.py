@@ -589,7 +589,7 @@ async def admin_reinstate_partner(
     return {"ok": True, "status": row.status, "tier": row.tier}
 
 
-def _feed_score(item: MarketplaceItem, now: datetime) -> float:
+def _feed_score(item: MarketplaceItem, now: datetime, likes: int = 0) -> float:
     """Algorithmic distribution — the vision's core inversion. Nobody else can
     rank by DEAL QUALITY because nobody else prices against the comps oracle:
     an item at 70% of its real market median is objectively a better deal, and
@@ -604,6 +604,9 @@ def _feed_score(item: MarketplaceItem, now: datetime) -> float:
     4. scarcity — one-of-one is a conversion weapon, worth a nudge
     5. freshness — decays over ~7 days so the feed never feels stale, but
        freshness never outranks an objectively better deal
+    6. social proof — likes, log-scaled and capped: the crowd's vote matters
+       but never drowns objective deal quality (a viral overpriced item is
+       still overpriced). Owner directive 2026-12-31.
     """
     score = 0.0
     if item.boosted_until and item.boosted_until > now:
@@ -622,6 +625,9 @@ def _feed_score(item: MarketplaceItem, now: datetime) -> float:
     if item.created_at:
         age_hours = max(0.0, (now - item.created_at).total_seconds() / 3600.0)
         score += max(0.0, 10.0 * (1.0 - age_hours / 168.0))
+    if likes > 0:
+        import math
+        score += min(25.0, 8.0 * math.log1p(likes))
     return score
 
 
@@ -646,7 +652,21 @@ async def browse_items(
     # row counts force it — premature machinery is the portfolio disease.
     rows = q.limit(500).all()
     now = datetime.utcnow()
-    rows.sort(key=lambda r: _feed_score(r, now), reverse=True)
+    like_counts: dict[str, int] = {}
+    if rows:
+        try:
+            _ensure_feed_likes_table(db)
+            from sqlalchemy import text as _t
+            ids = [str(r.id) for r in rows]
+            params = {f"id{i}": v for i, v in enumerate(ids)}
+            in_clause = ", ".join(f":id{i}" for i in range(len(ids)))
+            for row in db.execute(_t(
+                f"SELECT target_id, COUNT(*) AS c FROM feed_likes WHERE target_type = 'item' AND target_id IN ({in_clause}) GROUP BY target_id"
+            ), params).mappings():
+                like_counts[row["target_id"]] = row["c"]
+        except Exception as e:
+            logger.warning("feed like-count join failed (ranking proceeds without social proof): %s", e)
+    rows.sort(key=lambda r: _feed_score(r, now, like_counts.get(str(r.id), 0)), reverse=True)
     window = rows[max(0, offset): max(0, offset) + min(limit, 100)]
     return {"items": [_item_payload(r) for r in window]}
 
@@ -657,3 +677,404 @@ async def item_detail(item_id: str, db: Session = Depends(get_db)):
     if item is None or item.status not in LIVE_STATUSES | {"sold"}:
         raise HTTPException(status_code=404, detail="Item not found")
     return {"item": _item_payload(item)}
+
+
+# ─── feed comments — the social proof layer on every card ─────────────────
+# Owner directive 2026-12-31: users comment and share on feed cards, the
+# TikTok/IG grammar. Comments attach to either feed species (marketplace
+# items or arbitrage deals) through one generic table — the feed is one
+# surface, so the conversation layer is one table. Lazy DDL same pattern as
+# the rest of the fleet (prod runs no migrations at boot).
+
+def _ensure_feed_comments_table(db: Session) -> None:
+    from sqlalchemy import text as _t
+    db.execute(_t("""
+        CREATE TABLE IF NOT EXISTS feed_comments (
+            id UUID PRIMARY KEY,
+            target_type VARCHAR(10) NOT NULL,
+            target_id VARCHAR(64) NOT NULL,
+            user_id UUID REFERENCES users(id),
+            author_name VARCHAR(120) NOT NULL,
+            body TEXT NOT NULL,
+            status VARCHAR(20) NOT NULL DEFAULT 'published',
+            created_at TIMESTAMP NOT NULL DEFAULT NOW()
+        )
+    """))
+    db.execute(_t("CREATE INDEX IF NOT EXISTS ix_feed_comments_target ON feed_comments (target_type, target_id)"))
+    db.commit()
+
+
+class FeedCommentIn(BaseModel):
+    target_type: str = Field(..., pattern="^(item|deal)$")
+    target_id: str = Field(..., min_length=4, max_length=64)
+    body: str = Field(..., min_length=1, max_length=1000)
+
+
+@router.get("/feed-comments")
+async def list_feed_comments(target_type: str, target_id: str, db: Session = Depends(get_db)):
+    """Public read — comment threads are part of the product surface, like
+    TikTok. Newest first, cap 100: feed cards don't need pagination yet."""
+    if target_type not in ("item", "deal"):
+        raise HTTPException(status_code=422, detail="target_type must be item or deal")
+    _ensure_feed_comments_table(db)
+    from sqlalchemy import text as _t
+    rows = db.execute(_t("""
+        SELECT id, author_name, body, created_at, user_id FROM feed_comments
+        WHERE target_type = :tt AND target_id = :tid AND status = 'published'
+        ORDER BY created_at DESC LIMIT 100
+    """), {"tt": target_type, "tid": target_id}).mappings().all()
+    count = db.execute(_t("""
+        SELECT COUNT(*) AS c FROM feed_comments
+        WHERE target_type = :tt AND target_id = :tid AND status = 'published'
+    """), {"tt": target_type, "tid": target_id}).scalar() or 0
+    return {
+        "count": count,
+        "comments": [
+            {"id": str(r["id"]), "authorName": r["author_name"], "body": r["body"],
+             "createdAt": r["created_at"].isoformat() if r["created_at"] else None,
+             "mine": False, "userId": str(r["user_id"]) if r["user_id"] else None}
+            for r in rows
+        ],
+    }
+
+
+@router.post("/feed-comments", status_code=status.HTTP_201_CREATED)
+async def create_feed_comment(
+    payload: FeedCommentIn,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    rate_limit_or_429("feed-comment", f"u:{current_user.id}")
+    _ensure_feed_comments_table(db)
+    cid = uuidlib.uuid4()
+    author = (current_user.display_name or "hunter").strip()[:120] or "hunter"
+    body = payload.body.strip()
+    if not body:
+        raise HTTPException(status_code=422, detail="Empty comment")
+    from sqlalchemy import text as _t
+    db.execute(_t("""
+        INSERT INTO feed_comments (id, target_type, target_id, user_id, author_name, body, status, created_at)
+        VALUES (:id, :tt, :tid, :uid, :an, :body, 'published', NOW())
+    """), {"id": cid, "tt": payload.target_type, "tid": payload.target_id,
+           "uid": current_user.id, "an": author, "body": body[:1000]})
+    db.commit()
+    return {"ok": True, "id": str(cid)}
+
+
+@router.delete("/feed-comments/{comment_id}")
+async def delete_feed_comment(
+    comment_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    _ensure_feed_comments_table(db)
+    from sqlalchemy import text as _t
+    row = db.execute(_t("SELECT user_id FROM feed_comments WHERE id = :id"), {"id": comment_id}).mappings().first()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Comment not found")
+    is_admin = getattr(current_user, "role", None) == "admin"
+    if str(row["user_id"]) != str(current_user.id) and not is_admin:
+        raise HTTPException(status_code=403, detail="Not your comment")
+    db.execute(_t("UPDATE feed_comments SET status = 'hidden' WHERE id = :id"), {"id": comment_id})
+    db.commit()
+    return {"ok": True}
+
+
+# ─── url import — paste any product link, pull the listing content ─────────
+# Owner directive 2026-12-31: listing must be seamless when the product
+# already exists somewhere on the internet. We fetch the page server-side,
+# parse schema.org JSON-LD first (the cleanest product data on the web),
+# fall back to OpenGraph, and prefill the listing draft. The seller reviews
+# everything before publish — imported content is a draft, never autopublished.
+
+import ipaddress
+import socket
+from urllib.parse import urlparse
+
+_BROWSER_UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
+               "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36")
+MAX_IMPORT_HTML_BYTES = 2 * 1024 * 1024
+MAX_IMPORT_IMAGE_BYTES = 8 * 1024 * 1024
+
+
+def _host_is_public(hostname: str) -> bool:
+    """SSRF guard — the fetcher must never reach loopback, private, link-local
+    or reserved space. Resolves DNS and checks every answer."""
+    try:
+        infos = socket.getaddrinfo(hostname, None)
+    except socket.gaierror:
+        return False
+    for info in infos:
+        try:
+            ip = ipaddress.ip_address(info[4][0])
+        except ValueError:
+            return False
+        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast or ip.is_unspecified:
+            return False
+    return True
+
+
+def _validated_public_url(url: str) -> str:
+    url = (url or "").strip()[:2048]
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https"):
+        raise HTTPException(status_code=422, detail="Only http/https URLs")
+    if parsed.username or parsed.password:
+        raise HTTPException(status_code=422, detail="URLs with credentials are not allowed")
+    if not parsed.hostname:
+        raise HTTPException(status_code=422, detail="Invalid URL")
+    if not _host_is_public(parsed.hostname):
+        raise HTTPException(status_code=422, detail="That host is not reachable")
+    return url
+
+
+async def _fetch_public(url: str, want_bytes: int, accept: str) -> tuple[bytes, str, str]:
+    """Fetch a validated public URL with redirect re-validation (redirects are
+    the classic SSRF bypass — every hop is re-checked). Returns (body, final_url, content_type)."""
+    import httpx
+    current = _validated_public_url(url)
+    async with httpx.AsyncClient(follow_redirects=False, timeout=httpx.Timeout(15.0, connect=8.0)) as client:
+        for _ in range(5):  # manual redirect walk, each hop re-validated
+            resp = await client.get(current, headers={"User-Agent": _BROWSER_UA, "Accept": accept})
+            if resp.is_redirect:
+                loc = resp.headers.get("location", "")
+                if not loc:
+                    raise HTTPException(status_code=502, detail="Bad redirect from that site")
+                current = _validated_public_url(httpx.URL(current).join(loc).human_repr())
+                continue
+            if resp.status_code != 200:
+                raise HTTPException(status_code=502, detail=f"That site answered {resp.status_code} — some retailers block robots; try another link or enter details manually")
+            body = resp.content[:want_bytes]
+            return body, str(resp.url), (resp.headers.get("content-type") or "").lower()
+    raise HTTPException(status_code=502, detail="Too many redirects")
+
+
+def _walk_jsonld(node, out: dict) -> None:
+    """Depth-first hunt for schema.org/Product in any JSON-LD shape — bare
+    object, array, or @graph container."""
+    if isinstance(node, list):
+        for x in node:
+            _walk_jsonld(x, out)
+        return
+    if not isinstance(node, dict):
+        return
+    if "@graph" in node:
+        _walk_jsonld(node["@graph"], out)
+    types = node.get("@type") or []
+    if isinstance(types, str):
+        types = [types]
+    if any(str(t).lower() == "product" for t in types) and not out.get("found"):
+        out["found"] = True
+        out["name"] = node.get("name")
+        out["description"] = node.get("description")
+        img = node.get("image")
+        if isinstance(img, str):
+            out["images"] = [img]
+        elif isinstance(img, list):
+            out["images"] = [i if isinstance(i, str) else i.get("url") for i in img if i]
+        elif isinstance(img, dict):
+            out["images"] = [img.get("url")] if img.get("url") else []
+        brand = node.get("brand")
+        if isinstance(brand, dict):
+            out["brand"] = brand.get("name")
+        elif isinstance(brand, str):
+            out["brand"] = brand
+        offers = node.get("offers")
+        if isinstance(offers, list):
+            offers = offers[0] if offers else None
+        if isinstance(offers, dict):
+            price = offers.get("price") or offers.get("lowPrice")
+            try:
+                out["price"] = float(price) if price is not None else None
+            except (TypeError, ValueError):
+                out["price"] = None
+        out["category"] = node.get("category") if isinstance(node.get("category"), str) else None
+
+
+class ImportUrlIn(BaseModel):
+    url: str = Field(..., min_length=8, max_length=2048)
+
+
+@router.post("/import-url")
+async def import_url(
+    payload: ImportUrlIn,
+    current_user: User = Depends(get_current_user),
+):
+    """Paste a product link from anywhere on the internet — we pull the title,
+    description, price and images so the listing drafts itself. The seller
+    reviews everything; nothing here publishes."""
+    rate_limit_or_429("marketplace-import", f"u:{current_user.id}")
+    body, final_url, ctype = await _fetch_public(payload.url, MAX_IMPORT_HTML_BYTES, "text/html,*/*")
+    if "html" not in ctype and not body[:200].lstrip().lower().startswith(b"<!doctype") and b"<html" not in body[:512].lower():
+        raise HTTPException(status_code=422, detail="That link doesn't look like a product page")
+
+    from bs4 import BeautifulSoup
+    soup = BeautifulSoup(body.decode("utf-8", errors="replace"), "lxml")
+
+    # pass 1: schema.org Product in JSON-LD — the structured-data jackpot
+    found: dict = {"images": []}
+    import json as _json
+    for tag in soup.find_all("script", attrs={"type": "application/ld+json"}):
+        try:
+            _walk_jsonld(_json.loads(tag.string or tag.get_text() or ""), found)
+        except (ValueError, TypeError):
+            continue
+        if found.get("found"):
+            break
+
+    # pass 2: OpenGraph fallback / gap-fill
+    def og(prop: str) -> Optional[str]:
+        t = soup.find("meta", attrs={"property": prop}) or soup.find("meta", attrs={"name": prop})
+        return (t.get("content") or "").strip() if t and t.get("content") else None
+
+    title = (found.get("name") or og("og:title") or "").strip()
+    if not title and soup.title and soup.title.string:
+        title = soup.title.string.strip()
+    description = (found.get("description") or og("og:description") or og("description") or "").strip()
+    images = list(found.get("images") or [])
+    og_img = og("og:image")
+    if og_img and og_img not in images:
+        images.append(og_img)
+    price = found.get("price")
+    if price is None:
+        raw = og("product:price:amount") or og("og:price:amount")
+        try:
+            price = float(raw) if raw else None
+        except (TypeError, ValueError):
+            price = None
+
+    # absolutize image urls against the final page url; https only for photos we proxy
+    import httpx as _hx
+    base = final_url
+    abs_images: list[str] = []
+    for u in images:
+        if not u:
+            continue
+        au = _hx.URL(base).join(u).human_repr()
+        if au.startswith("https://") and au not in abs_images:
+            abs_images.append(au)
+        if len(abs_images) >= 6:
+            break
+
+    if not title:
+        raise HTTPException(status_code=422, detail="Couldn't read a product on that page — enter the details manually")
+
+    return {
+        "ok": True,
+        "sourceUrl": final_url,
+        "retailer": urlparse(final_url).hostname or "",
+        "title": title[:500],
+        "description": description[:3000],
+        "price": price,
+        "brand": (found.get("brand") or "").strip() or None,
+        "category": (found.get("category") or "").strip() or None,
+        "images": abs_images,
+    }
+
+
+class ImportPhotosIn(BaseModel):
+    urls: list[str] = Field(..., max_length=4)
+
+
+@router.post("/items/{item_id}/import-photos", status_code=status.HTTP_201_CREATED)
+async def import_photos(
+    item_id: str,
+    payload: ImportPhotosIn,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Pull the source page's product images onto the draft. Same validation
+    and storage path as direct uploads — a photo is a photo once it's ours."""
+    rate_limit_or_429("marketplace-import", f"u:{current_user.id}")
+    item = _get_own_item(item_id, current_user, db)
+    photos = list(item.photos or [])
+    os.makedirs(UPLOAD_DIR, exist_ok=True)
+    added = 0
+    for url in payload.urls:
+        if len(photos) >= MAX_PHOTOS:
+            break
+        try:
+            data, _final, ctype = await _fetch_public(url, MAX_IMPORT_IMAGE_BYTES, "image/*")
+        except HTTPException:
+            continue  # one dead image never sinks the batch
+        ext = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}.get(ctype.split(";")[0].strip())
+        if ext is None or len(data) < 1024 or len(data) > MAX_PHOTO_BYTES:
+            continue
+        fname = f"{item.id}-{uuidlib.uuid4().hex[:10]}{ext}"
+        with open(os.path.join(UPLOAD_DIR, fname), "wb") as fh:
+            fh.write(data)
+        photos.append(f"/api/v1/marketplace/photos/{fname}")
+        added += 1
+    if added:
+        item.photos = photos
+        db.commit()
+    return {"ok": True, "photos": photos, "count": len(photos), "imported": added}
+
+
+# ─── feed likes — the ranking fuel ─────────────────────────────────────────
+# Owner directive 2026-12-31: rankings by likes. Same generic target shape as
+# comments — one table serves items and deals. Likes are first-class because
+# they feed ranking, not just decoration: the count is public proof and the
+# toggle is the user's vote.
+
+def _ensure_feed_likes_table(db: Session) -> None:
+    from sqlalchemy import text as _t
+    db.execute(_t("""
+        CREATE TABLE IF NOT EXISTS feed_likes (
+            id UUID PRIMARY KEY,
+            target_type VARCHAR(10) NOT NULL,
+            target_id VARCHAR(64) NOT NULL,
+            user_id UUID REFERENCES users(id),
+            created_at TIMESTAMP NOT NULL DEFAULT NOW()
+        )
+    """))
+    db.execute(_t("CREATE UNIQUE INDEX IF NOT EXISTS ux_feed_likes_user_target ON feed_likes (target_type, target_id, user_id)"))
+    db.execute(_t("CREATE INDEX IF NOT EXISTS ix_feed_likes_target ON feed_likes (target_type, target_id)"))
+    db.commit()
+
+
+@router.get("/feed-likes")
+async def get_feed_likes(target_type: str, target_id: str, db: Session = Depends(get_db)):
+    """Public counts — like tallies are social proof, visible to everyone."""
+    if target_type not in ("item", "deal"):
+        raise HTTPException(status_code=422, detail="target_type must be item or deal")
+    _ensure_feed_likes_table(db)
+    from sqlalchemy import text as _t
+    count = db.execute(_t(
+        "SELECT COUNT(*) FROM feed_likes WHERE target_type = :tt AND target_id = :tid"
+    ), {"tt": target_type, "tid": target_id}).scalar() or 0
+    return {"count": count}
+
+
+class FeedTargetRef(BaseModel):
+    target_type: str = Field(..., pattern="^(item|deal)$")
+    target_id: str = Field(..., min_length=4, max_length=64)
+
+
+@router.post("/feed-likes/toggle")
+async def toggle_feed_like(
+    payload: FeedTargetRef,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    rate_limit_or_429("feed-comment", f"u:{current_user.id}")  # same budget class — social writes
+    _ensure_feed_likes_table(db)
+    from sqlalchemy import text as _t
+    existing = db.execute(_t(
+        "SELECT id FROM feed_likes WHERE target_type = :tt AND target_id = :tid AND user_id = :uid"
+    ), {"tt": payload.target_type, "tid": payload.target_id, "uid": current_user.id}).first()
+    if existing:
+        db.execute(_t("DELETE FROM feed_likes WHERE id = :id"), {"id": existing[0]})
+        db.commit()
+        liked = False
+    else:
+        db.execute(_t("""
+            INSERT INTO feed_likes (id, target_type, target_id, user_id, created_at)
+            VALUES (:id, :tt, :tid, :uid, NOW())
+        """), {"id": uuidlib.uuid4(), "tt": payload.target_type, "tid": payload.target_id, "uid": current_user.id})
+        db.commit()
+        liked = True
+    count = db.execute(_t(
+        "SELECT COUNT(*) FROM feed_likes WHERE target_type = :tt AND target_id = :tid"
+    ), {"tt": payload.target_type, "tid": payload.target_id}).scalar() or 0
+    return {"ok": True, "liked": liked, "count": count}

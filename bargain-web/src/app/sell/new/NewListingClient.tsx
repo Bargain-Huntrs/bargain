@@ -7,6 +7,7 @@ import Footer from "@/components/Footer";
 import { authService } from "@/lib/authService";
 import {
   createMarketplaceItem, uploadMarketplacePhoto, priceCheckMarketplaceItem,
+  importMarketplaceUrl, importMarketplacePhotos,
   publishMarketplaceItem, updateMarketplaceItem, marketplacePhotoUrl, siDraftMarketplaceItem,
   getMarketplacePartnerStatus,
 } from "@/lib/api";
@@ -32,6 +33,11 @@ export default function NewListingClient() {
   const [comps, setComps] = useState<{ median?: number | null; p25?: number | null; p75?: number | null; count?: number | null } | null>(null);
 
   const [siPolished, setSiPolished] = useState(false);
+  const [importUrl, setImportUrl] = useState("");
+  const [importedImages, setImportedImages] = useState<string[]>([]);
+  const [importedFrom, setImportedFrom] = useState<string | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [importNote, setImportNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -53,6 +59,28 @@ export default function NewListingClient() {
     }).catch(() => { /* status unreadable — the API's own 403 still guards creation */ });
   }, []);
 
+  async function pullFromUrl() {
+    if (!token || importing) return;
+    const url = importUrl.trim();
+    if (!/^https?:\/\/.+\..+/.test(url)) {
+      setImportNote("paste a full link — https://…");
+      return;
+    }
+    setImporting(true); setImportNote(null); setError(null);
+    try {
+      const res = await importMarketplaceUrl(token, url);
+      if (res.title) setTitle(res.title);
+      if (res.description) setDescription(res.description);
+      if (res.price) setPrice(res.price.toFixed(2));
+      if (res.category) setCategory(res.category);
+      setImportedImages(res.images || []);
+      setImportedFrom(res.retailer || res.sourceUrl);
+      setImportNote(`pulled from ${res.retailer || "the link"} — check everything, then hit next`);
+    } catch (e) {
+      setImportNote(e instanceof Error ? e.message : "couldn't read that link — type the details instead");
+    } finally { setImporting(false); }
+  }
+
   async function createDraft() {
     if (!token) return;
     if (title.trim().length < 4) { setError("Give it a real title — buyers scan these in the feed."); return; }
@@ -68,13 +96,21 @@ export default function NewListingClient() {
       // SI writes the real listing from the rough notes in the background —
       // by the time photos are done, the copy is waiting. Failure is silent:
       // the seller's own words stay, nothing breaks.
-      siDraftMarketplaceItem(token, item.id).then((res) => {
-        if (res?.item) {
-          if (res.item.title) setTitle(res.item.title);
-          if (res.item.description) setDescription(res.item.description);
-          setSiPolished(true);
-        }
-      }).catch(() => { /* rough copy stands — never block the flow */ });
+      if (importedImages.length > 0) {
+        // imported copy is already real product content — SI drafting rough-notes
+        // over it would be a downgrade. pull the source photos instead.
+        importMarketplacePhotos(token, item.id, importedImages.slice(0, 4)).then((res) => {
+          if (res?.photos) setPhotos(res.photos);
+        }).catch(() => { /* photos can still be shot manually */ });
+      } else {
+        siDraftMarketplaceItem(token, item.id).then((res) => {
+          if (res?.item) {
+            if (res.item.title) setTitle(res.item.title);
+            if (res.item.description) setDescription(res.item.description);
+            setSiPolished(true);
+          }
+        }).catch(() => { /* rough copy stands — never block the flow */ });
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "failed");
     } finally { setBusy(false); }
@@ -138,6 +174,24 @@ export default function NewListingClient() {
             <h1 className="text-2xl font-bold">What did you find?</h1>
             <p className="text-sm text-[#9c9c9c] mt-1 mb-6">60 seconds. The machine handles the rest.</p>
             <div className="space-y-4">
+              {/* the seamless path — the product already exists somewhere on the
+                  internet, so typing it all again is wasted motion. paste, pull, review. */}
+              <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3">
+                <div className="flex gap-2">
+                  <input className={`${inputCls} flex-1 !bg-[#0f0f0f]`} placeholder="paste the product link — amazon, walmart, anywhere"
+                    value={importUrl} onChange={(e) => setImportUrl(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === "Enter") pullFromUrl(); }} />
+                  <button onClick={pullFromUrl} disabled={importing || !importUrl.trim()}
+                    className="shrink-0 rounded-xl bg-emerald-500 px-4 text-sm font-bold text-black hover:bg-emerald-400 disabled:opacity-40">
+                    {importing ? "pulling…" : "pull it"}
+                  </button>
+                </div>
+                {importNote && <p className="mt-2 text-xs text-emerald-300/90">{importNote}</p>}
+                {!importNote && <p className="mt-2 text-xs text-[#888]">already online somewhere? we&apos;ll pull the title, photos, price and details — you review before anything goes live</p>}
+              </div>
+              {importedFrom && (
+                <p className="text-xs text-amber-400/80 -mt-1">⚠ imported photos are the retailer&apos;s — fine for a commodity item you&apos;re reselling new-in-box, but a one-of-one find still needs YOUR real photos. that&apos;s the trust contract.</p>
+              )}
               <input className={inputCls} placeholder="title — what is it, plainly" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} />
               <textarea className={`${inputCls} min-h-24`} placeholder="details a buyer would ask about — flaws included, honesty sells" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={2000} />
               <div className="grid grid-cols-2 gap-3">

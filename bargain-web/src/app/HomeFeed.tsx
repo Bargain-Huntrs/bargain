@@ -10,7 +10,8 @@ import { useEffect, useState, useCallback, useRef } from "react";
 import Link from "next/link";
 import {
   browseMarketplace, getPublicDeals, marketplacePhotoUrl,
-  type MarketplaceItem, type ArbitrageDeal,
+  listFeedComments, postFeedComment, getFeedLikes, toggleFeedLike,
+  type MarketplaceItem, type ArbitrageDeal, type FeedComment,
 } from "@/lib/api";
 
 type FeedEntry =
@@ -76,21 +77,144 @@ function shareOrCopy(title: string, url: string) {
   }
 }
 
+/* comments bottom-sheet — TikTok grammar: the conversation lives ON the card,
+ * never navigates away. public read, auth write. */
+function CommentsSheet({ targetType, targetId, onClose, onPosted }: {
+  targetType: "item" | "deal"; targetId: string; onClose: () => void; onPosted: () => void;
+}) {
+  const [comments, setComments] = useState<FeedComment[]>([]);
+  const [body, setBody] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    listFeedComments(targetType, targetId).then((res) => {
+      setComments(res.comments || []);
+      setLoaded(true);
+    }).catch(() => setLoaded(true));
+  }, [targetType, targetId]);
+
+  async function post() {
+    const token = typeof window !== "undefined" ? localStorage.getItem("bargain_auth_token") : null;
+    if (!token) {
+      window.location.href = "/login?next=/";
+      return;
+    }
+    if (!body.trim() || busy) return;
+    setBusy(true);
+    try {
+      await postFeedComment(token, targetType, targetId, body.trim());
+      const res = await listFeedComments(targetType, targetId);
+      setComments(res.comments || []);
+      setBody("");
+      onPosted();
+    } catch { /* the input keeps the text — nothing lost */ }
+    finally { setBusy(false); }
+  }
+
+  return (
+    <div className="absolute inset-0 z-40 flex flex-col justify-end" onClick={onClose}>
+      <div className="absolute inset-0 bg-black/60 backdrop-blur-[2px]" />
+      <div className="relative flex max-h-[70%] flex-col rounded-t-3xl border-t border-zinc-700/60 bg-zinc-950"
+        onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between px-5 py-3.5 border-b border-zinc-800/80">
+          <p className="text-sm font-bold text-white">{comments.length > 0 ? `${comments.length} comments` : "comments"}</p>
+          <button onClick={onClose} className="text-zinc-400 hover:text-white text-lg leading-none px-1">✕</button>
+        </div>
+        <div className="flex-1 overflow-y-auto px-5 py-3 space-y-4 min-h-32">
+          {!loaded && <div className="h-16 rounded-xl bg-zinc-900 animate-pulse" />}
+          {loaded && comments.length === 0 && (
+            <p className="py-6 text-center text-sm text-zinc-500">no comments yet — say the first thing</p>
+          )}
+          {comments.map((c) => (
+            <div key={c.id}>
+              <p className="text-xs font-bold text-emerald-400/90">{c.authorName}</p>
+              <p className="mt-0.5 text-sm leading-relaxed text-zinc-200">{c.body}</p>
+            </div>
+          ))}
+        </div>
+        <div className="flex items-center gap-2 border-t border-zinc-800/80 px-4 py-3">
+          <input value={body} onChange={(e) => setBody(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") post(); }}
+            placeholder="add a comment…" maxLength={1000}
+            className="flex-1 rounded-full bg-zinc-900 border border-zinc-700/60 px-4 py-2.5 text-sm focus:outline-none focus:border-emerald-500" />
+          <button onClick={post} disabled={busy || !body.trim()}
+            className="rounded-full bg-emerald-500 px-4 py-2.5 text-sm font-bold text-black disabled:opacity-40 hover:bg-emerald-400">
+            post
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* persisted hearts — the save button is a real vote, not a decoration.
+ * unauthed taps funnel to login: the like is worth the account. */
+function useLikes(targetType: "item" | "deal", targetId: string) {
+  const [liked, setLiked] = useState(false);
+  const [count, setCount] = useState<number | null>(null);
+  useEffect(() => {
+    getFeedLikes(targetType, targetId).then((res) => setCount(res.count)).catch(() => {});
+  }, [targetType, targetId]);
+  const toggle = useCallback(async () => {
+    const token = typeof window !== "undefined" ? localStorage.getItem("bargain_auth_token") : null;
+    if (!token) {
+      window.location.href = "/login?next=/";
+      return;
+    }
+    // optimistic — the heart answers instantly, the server catches up
+    setLiked((prev) => !prev);
+    setCount((prev) => (prev == null ? prev : Math.max(0, prev + (liked ? -1 : 1))));
+    try {
+      const res = await toggleFeedLike(token, targetType, targetId);
+      setLiked(res.liked);
+      setCount(res.count);
+    } catch { /* revert silently — the next load shows truth */
+      setLiked((prev) => !prev);
+    }
+  }, [targetType, targetId, liked]);
+  return { liked, count, toggle };
+}
+
+/* hook the comment layer into a card — count + sheet state in one bundle */
+function useComments(targetType: "item" | "deal", targetId: string) {
+  const [open, setOpen] = useState(false);
+  const [count, setCount] = useState<number | null>(null);
+  const refresh = useCallback(() => {
+    listFeedComments(targetType, targetId).then((res) => setCount(res.count)).catch(() => {});
+  }, [targetType, targetId]);
+  useEffect(() => { refresh(); }, [refresh]);
+  return { open, setOpen, count, refresh };
+}
+
 /* right-side vertical action rail — the most recognizable feed-native
- * interaction pattern there is, adapted to commerce: save, share, buy */
-function ActionRail({ onSave, onShare, buyHref, buyLabel, external }: {
-  onSave: () => void; onShare: () => void; buyHref: string; buyLabel: string; external?: boolean;
+ * interaction pattern there is, adapted to commerce: save, comment, share, buy */
+function ActionRail({ onSave, onShare, onComment, commentCount, liked, likeCount, buyHref, buyLabel, external }: {
+  onSave: () => void; onShare: () => void; onComment?: () => void; commentCount?: number;
+  liked?: boolean; likeCount?: number | null;
+  buyHref: string; buyLabel: string; external?: boolean;
 }) {
   const [saved, setSaved] = useState(false);
+  const isLiked = liked ?? saved;
   const btn = "flex flex-col items-center gap-1 text-white/90 hover:text-emerald-300 transition-colors";
   return (
     <div className="absolute right-3 bottom-24 z-20 flex flex-col items-center gap-5">
       <button aria-label="save" className={btn} onClick={() => { setSaved(!saved); onSave(); }}>
-        <span className={`text-3xl drop-shadow-[0_0_8px_rgba(16,185,129,0.6)] transition-transform ${saved ? "scale-125" : ""}`}>
-          {saved ? "♥" : "♡"}
+        <span className={`text-3xl drop-shadow-[0_0_8px_rgba(16,185,129,0.6)] transition-transform ${isLiked ? "scale-125 text-red-400" : ""}`}>
+          {isLiked ? "♥" : "♡"}
         </span>
-        <span className="text-[10px] uppercase tracking-wider opacity-80">save</span>
+        <span className="text-[10px] uppercase tracking-wider opacity-80">
+          {likeCount != null && likeCount > 0 ? likeCount : "save"}
+        </span>
       </button>
+      {onComment && (
+        <button aria-label="comments" className={btn} onClick={onComment}>
+          <span className="text-2xl drop-shadow-[0_0_8px_rgba(16,185,129,0.5)]">💬</span>
+          <span className="text-[10px] uppercase tracking-wider opacity-80">
+            {commentCount != null && commentCount > 0 ? commentCount : "comment"}
+          </span>
+        </button>
+      )}
       <button aria-label="share" className={btn} onClick={onShare}>
         <span className="text-2xl drop-shadow-[0_0_8px_rgba(16,185,129,0.5)]">↗</span>
         <span className="text-[10px] uppercase tracking-wider opacity-80">share</span>
@@ -107,6 +231,8 @@ function ActionRail({ onSave, onShare, buyHref, buyLabel, external }: {
 }
 
 function MarketplaceCard({ item }: { item: MarketplaceItem }) {
+  const comments = useComments("item", item.id);
+  const likes = useLikes("item", item.id);
   const photo = item.photos?.[0] ? marketplacePhotoUrl(item.photos[0]) : null;
   const url = `/marketplace/item/${item.id}`;
   return (
@@ -126,11 +252,19 @@ function MarketplaceCard({ item }: { item: MarketplaceItem }) {
       )}
 
       <ActionRail
-        onSave={() => {}}
+        onSave={() => { likes.toggle(); }}
+        liked={likes.liked}
+        likeCount={likes.count}
         onShare={() => shareOrCopy(item.title, `${window.location.origin}${url}`)}
+        onComment={() => comments.setOpen(true)}
+        commentCount={comments.count ?? undefined}
         buyHref={url}
         buyLabel="buy"
       />
+      {comments.open && (
+        <CommentsSheet targetType="item" targetId={item.id}
+          onClose={() => comments.setOpen(false)} onPosted={comments.refresh} />
+      )}
 
       <div className="absolute inset-x-0 bottom-0 z-10 px-5 pb-10 pr-20">
         {item.quantity === 1 && (
@@ -157,6 +291,8 @@ function MarketplaceCard({ item }: { item: MarketplaceItem }) {
 }
 
 function DealCard({ deal }: { deal: ArbitrageDeal }) {
+  const comments = useComments("deal", deal.id);
+  const likes = useLikes("deal", deal.id);
   const pct = discountPercent(deal);
   return (
     <div className="relative h-full w-full overflow-hidden bg-black">
@@ -168,12 +304,20 @@ function DealCard({ deal }: { deal: ArbitrageDeal }) {
       <div className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-black via-black/55 to-transparent pointer-events-none" />
 
       <ActionRail
-        onSave={() => {}}
+        onSave={() => { likes.toggle(); }}
+        liked={likes.liked}
+        likeCount={likes.count}
         onShare={() => shareOrCopy(deal.title, deal.buy_url || window.location.origin)}
+        onComment={() => comments.setOpen(true)}
+        commentCount={comments.count ?? undefined}
         buyHref={deal.buy_url || "/deals"}
         buyLabel="get it"
         external
       />
+      {comments.open && (
+        <CommentsSheet targetType="deal" targetId={deal.id}
+          onClose={() => comments.setOpen(false)} onPosted={comments.refresh} />
+      )}
 
       <div className="absolute inset-x-0 bottom-0 z-10 px-5 pb-10 pr-20">
         {pct > 0 && (
@@ -367,9 +511,30 @@ function RightRail({ deals }: { deals: ArbitrageDeal[] }) {
   );
 }
 
+type FeedFilter = { kind: "all" } | { kind: "hot_deals" } | { kind: "finds" } | { kind: "category"; category: string };
+
 export default function HomeFeed() {
   const [entries, setEntries] = useState<FeedEntry[]>([{ kind: "manifesto" }, { kind: "explore" }]);
   const [railDeals, setRailDeals] = useState<ArbitrageDeal[]>([]);
+  const [filter, setFilter] = useState<FeedFilter>({ kind: "all" });
+  const [categories, setCategories] = useState<string[]>([]);
+  const [autoplay, setAutoplay] = useState(true);
+
+  useEffect(() => {
+    setAutoplay(localStorage.getItem("bargain_feed_autoplay") !== "off");
+  }, []);
+
+  function toggleAutoplay() {
+    setAutoplay((prev) => {
+      const next = !prev;
+      localStorage.setItem("bargain_feed_autoplay", next ? "on" : "off");
+      return next;
+    });
+  }
+
+  // the interval reads through a ref so the timer never goes stale
+  const autoplayRef = useRef(autoplay);
+  useEffect(() => { autoplayRef.current = autoplay; }, [autoplay]);
 
   useEffect(() => {
     Promise.allSettled([browseMarketplace(), getPublicDeals(40, 0)]).then(([items, deals]) => {
@@ -386,6 +551,11 @@ export default function HomeFeed() {
       );
       // right rail gets the deepest real discounts first
       setRailDeals([...dls].sort((a, b) => discountPercent(b) - discountPercent(a)));
+      // filter chips derive from what's actually in the feed — never a dead category
+      const catCounts = new Map<string, number>();
+      for (const it of its) { const c = (it.category || "").trim().toLowerCase(); if (c) catCounts.set(c, (catCounts.get(c) ?? 0) + 1); }
+      for (const d of dls) { const c = (d.category || "").trim().toLowerCase(); if (c) catCounts.set(c, (catCounts.get(c) ?? 0) + 2); }
+      setCategories([...catCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([c]) => c));
       // marketplace first — the vision is the headline; deals interleave as texture
       const max = Math.max(its.length, dls.length);
       for (let i = 0; i < max; i++) {
@@ -415,6 +585,7 @@ export default function HomeFeed() {
 
     const timer = setInterval(() => {
       if (document.hidden) return;
+      if (!autoplayRef.current) return;
       if (Date.now() < userHoldUntil) return;
       const atEnd = container.scrollTop + container.clientHeight >= container.scrollHeight - 8;
       if (atEnd) return;
@@ -433,6 +604,27 @@ export default function HomeFeed() {
     const container = document.getElementById("home-feed");
     if (container) container.scrollBy({ top: container.clientHeight, behavior: "smooth" });
   }, []);
+
+  /* the filter lens — manifesto only in the unfiltered stream, explore always
+   * last. hot deals re-sort deepest-first so the chip means something. */
+  const visibleEntries: FeedEntry[] = (() => {
+    const core = entries.filter((e) => {
+      if (e.kind === "manifesto") return filter.kind === "all";
+      if (e.kind === "explore") return false; // re-appended at the end
+      if (filter.kind === "all") return true;
+      if (filter.kind === "hot_deals") return e.kind === "deal";
+      if (filter.kind === "finds") return e.kind === "item";
+      if (filter.kind === "category") {
+        const c = e.kind === "item" ? e.item.category : e.deal.category;
+        return (c || "").trim().toLowerCase() === filter.category;
+      }
+      return true;
+    });
+    if (filter.kind === "hot_deals") {
+      core.sort((a, b) => (b.kind === "deal" ? discountPercent(b.deal) : 0) - (a.kind === "deal" ? discountPercent(a.deal) : 0));
+    }
+    return [...core, { kind: "explore" }];
+  })();
 
   return (
     <div className="fixed inset-0 flex flex-col bg-black text-white">
@@ -462,8 +654,41 @@ export default function HomeFeed() {
 
         {/* tap anywhere on empty feed space advances — mobile-feed muscle memory */}
         <main id="home-feed" onClick={(e) => { if (e.target === e.currentTarget) goNext(); }}
-          className="min-w-0 flex-1 snap-y snap-mandatory overflow-y-scroll scroll-smooth">
-          {entries.map((entry, i) => (
+          className="relative min-w-0 flex-1 snap-y snap-mandatory overflow-y-scroll scroll-smooth">
+          {/* filter chips — sticky over the feed, IG-style. no dead ends:
+              category chips only exist for things actually in the feed */}
+          <div className="sticky top-0 z-30 flex gap-2 overflow-x-auto px-4 py-2.5 bg-gradient-to-b from-black via-black/85 to-transparent [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {([
+              { key: "all", label: "for you", active: filter.kind === "all", apply: { kind: "all" } as FeedFilter },
+              { key: "hot", label: "🔥 hot deals", active: filter.kind === "hot_deals", apply: { kind: "hot_deals" } as FeedFilter },
+              { key: "finds", label: "hunter finds", active: filter.kind === "finds", apply: { kind: "finds" } as FeedFilter },
+              ...categories.map((c) => ({
+                key: `cat-${c}`, label: c, active: filter.kind === "category" && filter.category === c,
+                apply: { kind: "category", category: c } as FeedFilter,
+              })),
+            ]).map((chip) => (
+              <button key={chip.key}
+                onClick={() => {
+                  setFilter(chip.apply);
+                  const el = document.getElementById("home-feed");
+                  if (el) el.scrollTo({ top: 0 });
+                }}
+                className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-bold uppercase tracking-wider transition-colors ${
+                  chip.active
+                    ? "bg-emerald-500 text-black shadow-[0_0_16px_rgba(16,185,129,0.5)]"
+                    : "bg-zinc-900/80 text-zinc-300 border border-zinc-700/60 hover:border-emerald-400/50 hover:text-white"
+                }`}>
+                {chip.label}
+              </button>
+            ))}
+          </div>
+          {/* autoplay master switch — floats over the feed, bottom-left */}
+          <button onClick={toggleAutoplay} aria-label={autoplay ? "pause autoplay" : "resume autoplay"}
+            className="sticky bottom-4 left-4 z-30 ml-4 -mt-14 flex h-11 w-11 items-center justify-center rounded-full bg-zinc-900/85 border border-zinc-700/60 text-lg text-white/85 backdrop-blur hover:border-emerald-400/50 hover:text-emerald-300 transition-colors"
+            title={autoplay ? "autoplay on — click to pause" : "autoplay off — click to resume"}>
+            {autoplay ? "⏸" : "▶"}
+          </button>
+          {visibleEntries.map((entry, i) => (
             <section key={i} className="flex h-full w-full snap-start snap-always justify-center lg:px-6 lg:py-3">
               {/* TikTok-desktop shape: a phone-width rounded stage floating on black;
                   full-bleed edge-to-edge on mobile where the feed is the whole phone */}

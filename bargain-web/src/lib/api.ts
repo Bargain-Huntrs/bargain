@@ -2357,3 +2357,66 @@ export async function setPickupAddress(token: string, addr: Partial<PickupAddres
 export async function boostMarketplaceItem(token: string, itemId: string): Promise<{ checkoutUrl: string }> {
   return fetchWithAuth(`/api/v1/marketplace/seller/items/${itemId}/boost`, token, { method: "POST" });
 }
+
+/* url import — paste any product link, pull the listing content */
+export interface ImportedProduct {
+  sourceUrl: string;
+  retailer: string;
+  title: string;
+  description: string;
+  price: number | null;
+  brand: string | null;
+  category: string | null;
+  images: string[];
+}
+
+export async function importMarketplaceUrl(token: string, url: string): Promise<ImportedProduct> {
+  return fetchWithAuth("/api/v1/marketplace/import-url", token, {
+    method: "POST",
+    body: JSON.stringify({ url }),
+  });
+}
+
+export async function importMarketplacePhotos(token: string, itemId: string, urls: string[]): Promise<{ photos: string[]; imported: number }> {
+  return fetchWithAuth(`/api/v1/marketplace/items/${itemId}/import-photos`, token, {
+    method: "POST",
+    body: JSON.stringify({ urls }),
+  });
+}
+
+/* feed comments — the social layer on every card */
+export interface FeedComment {
+  id: string;
+  authorName: string;
+  body: string;
+  createdAt: string | null;
+  userId: string | null;
+}
+
+export async function listFeedComments(targetType: "item" | "deal", targetId: string): Promise<{ count: number; comments: FeedComment[] }> {
+  const data = await fetchPublic(`/api/v1/marketplace/feed-comments?target_type=${targetType}&target_id=${encodeURIComponent(targetId)}`);
+  return data;
+}
+
+export async function postFeedComment(token: string, targetType: "item" | "deal", targetId: string, body: string): Promise<{ ok: boolean; id: string }> {
+  return fetchWithAuth("/api/v1/marketplace/feed-comments", token, {
+    method: "POST",
+    body: JSON.stringify({ target_type: targetType, target_id: targetId, body }),
+  });
+}
+
+export async function deleteFeedComment(token: string, commentId: string): Promise<{ ok: boolean }> {
+  return fetchWithAuth(`/api/v1/marketplace/feed-comments/${commentId}`, token, { method: "DELETE" });
+}
+
+/* feed likes — persisted hearts, ranking fuel */
+export async function getFeedLikes(targetType: "item" | "deal", targetId: string): Promise<{ count: number }> {
+  return fetchPublic(`/api/v1/marketplace/feed-likes?target_type=${targetType}&target_id=${encodeURIComponent(targetId)}`);
+}
+
+export async function toggleFeedLike(token: string, targetType: "item" | "deal", targetId: string): Promise<{ ok: boolean; liked: boolean; count: number }> {
+  return fetchWithAuth("/api/v1/marketplace/feed-likes/toggle", token, {
+    method: "POST",
+    body: JSON.stringify({ target_type: targetType, target_id: targetId }),
+  });
+}

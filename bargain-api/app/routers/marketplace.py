@@ -285,7 +285,9 @@ async def update_item(
     for k, v in data.items():
         setattr(item, k, v)
     if item.inventory_type == "one_of_one":
-        item.quantity = 1
+        # cap at 1 — but never RESTORE stock here: a quantity of 0 may be a
+        # live checkout reservation, and resetting it would double-sell the find
+        item.quantity = min(item.quantity, 1)
     db.commit()
     return {"ok": True, "item": _item_payload(item, viewer_is_seller=True)}
 

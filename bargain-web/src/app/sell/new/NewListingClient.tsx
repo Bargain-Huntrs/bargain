@@ -7,7 +7,7 @@ import Footer from "@/components/Footer";
 import { authService } from "@/lib/authService";
 import {
   createMarketplaceItem, uploadMarketplacePhoto, priceCheckMarketplaceItem,
-  publishMarketplaceItem, updateMarketplaceItem, marketplacePhotoUrl,
+  publishMarketplaceItem, updateMarketplaceItem, marketplacePhotoUrl, siDraftMarketplaceItem,
 } from "@/lib/api";
 
 type Step = "details" | "photos" | "price" | "publish";
@@ -30,6 +30,7 @@ export default function NewListingClient() {
   const [photos, setPhotos] = useState<string[]>([]);
   const [comps, setComps] = useState<{ median?: number | null; p25?: number | null; p75?: number | null; count?: number | null } | null>(null);
 
+  const [siPolished, setSiPolished] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -55,6 +56,16 @@ export default function NewListingClient() {
       });
       setItemId(item.id);
       setStep("photos");
+      // SI writes the real listing from the rough notes in the background —
+      // by the time photos are done, the copy is waiting. Failure is silent:
+      // the seller's own words stay, nothing breaks.
+      siDraftMarketplaceItem(token, item.id).then((res) => {
+        if (res?.item) {
+          if (res.item.title) setTitle(res.item.title);
+          if (res.item.description) setDescription(res.item.description);
+          setSiPolished(true);
+        }
+      }).catch(() => { /* rough copy stands — never block the flow */ });
     } catch (e) {
       setError(e instanceof Error ? e.message : "failed");
     } finally { setBusy(false); }
@@ -87,6 +98,7 @@ export default function NewListingClient() {
     if (!token || !itemId) return;
     setBusy(true); setError(null);
     try {
+      await updateMarketplaceItem(token, itemId, { title: title.trim(), description: description.trim() });
       await publishMarketplaceItem(token, itemId);
       router.push("/sell/listings?published=1");
     } catch (e) {
@@ -219,8 +231,11 @@ export default function NewListingClient() {
                 <img src={marketplacePhotoUrl(photos[0])} alt="" className="w-full aspect-video object-cover" />
               )}
               <div className="p-5">
-                <p className="font-bold text-lg">{title}</p>
-                <p className="text-sm text-[#9c9c9c] mt-1">{description}</p>
+                {siPolished && (
+                  <p className="text-xs text-emerald-400 mb-2">✦ written by SI from your notes — edit anything, it&apos;s your listing</p>
+                )}
+                <input className="w-full bg-transparent font-bold text-lg focus:outline-none border-b border-transparent focus:border-[#333] pb-1" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} />
+                <textarea className="w-full bg-transparent text-sm text-[#9c9c9c] mt-1 min-h-20 focus:outline-none border-b border-transparent focus:border-[#333] resize-y" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={2000} />
                 <p className="text-2xl font-bold mt-3">${parseFloat(price || "0").toFixed(2)}</p>
                 {comps?.median != null && <p className="text-xs text-[#888] mt-1">comps median ${comps.median.toFixed(2)} — shown publicly, on purpose</p>}
               </div>

@@ -106,8 +106,21 @@ def create_checkout(body: CheckoutRequest, db: Session = Depends(get_db)):
     item = db.query(MarketplaceItem).filter(MarketplaceItem.id == UUID(body.item_id)).first()
     if item is None or item.status != "live":
         raise HTTPException(status_code=404, detail="item not available")
-    if item.quantity < body.quantity:
-        raise HTTPException(status_code=409, detail="not enough stock")
+
+    # reserve-at-checkout: atomic conditional decrement — two simultaneous
+    # buyers cannot both win the last unit. stock restores on expiry/cancel.
+    from sqlalchemy import update
+    res = db.execute(
+        update(MarketplaceItem)
+        .where(MarketplaceItem.id == item.id)
+        .where(MarketplaceItem.quantity >= body.quantity)
+        .values(quantity=MarketplaceItem.quantity - body.quantity)
+    )
+    if res.rowcount == 0:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="sold out — someone beat you to it")
+    db.commit()
+    db.refresh(item)
 
     commission_rate = float(item.commission_rate or settings.MARKETPLACE_COMMISSION_RATE)
     shipping = float(settings.MARKETPLACE_FLAT_SHIPPING)
@@ -190,10 +203,9 @@ async def marketplace_webhook(request: Request, db: Session = Depends(get_db)):
                 "city": addr.get("city"), "state": addr.get("state"),
                 "postal_code": addr.get("postal_code"),
             }
-            # decrement stock — scarcity is real, overselling is shop death
+            # stock was reserved at checkout creation — payment finalizes scarcity
             item = db.query(MarketplaceItem).filter(MarketplaceItem.id == order.item_id).first()
             if item:
-                item.quantity = max(0, item.quantity - order.quantity)
                 if item.quantity == 0:
                     item.status = "sold"
                     item.sold_at = now
@@ -213,6 +225,16 @@ async def marketplace_webhook(request: Request, db: Session = Depends(get_db)):
                             order.dispatch_deadline.strftime("%a %b %d"))
             except Exception as exc:
                 logger.error("order paid notifications failed order=%s: %s", order.id, exc)
+
+    elif event["type"] == "checkout.session.expired" and kind == "marketplace_order":
+        order = db.query(MarketplaceOrder).filter(MarketplaceOrder.id == UUID(obj["metadata"]["order_id"])).first()
+        if order and order.status == "created":
+            order.status = "cancelled"
+            item = db.query(MarketplaceItem).filter(MarketplaceItem.id == order.item_id).first()
+            if item:
+                item.quantity += order.quantity  # release the reservation
+            db.commit()
+            logger.info("checkout expired order=%s — stock restored", order.id)
 
     elif event["type"] == "checkout.session.completed" and kind == "marketplace_boost":
         boost = db.query(MarketplaceBoostPayment).filter(

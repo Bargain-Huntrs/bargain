@@ -2291,6 +2291,10 @@ export async function delistMarketplaceItem(token: string, itemId: string): Prom
   return fetchWithAuth(`/api/v1/marketplace/items/${itemId}/delist`, token, { method: "POST" });
 }
 
+export async function siDraftMarketplaceItem(token: string, itemId: string): Promise<{ ok: boolean; item: MarketplaceItem }> {
+  return fetchWithAuth(`/api/v1/marketplace/items/${itemId}/si-draft`, token, { method: "POST" });
+}
+
 export async function getSellerOrders(token: string): Promise<MarketplaceOrder[]> {
   const data = await fetchWithAuth("/api/v1/marketplace/seller/orders", token);
   return data.orders || [];

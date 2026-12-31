@@ -81,6 +81,32 @@ def main() -> None:
                 release_failed += 1
                 logger.error("payout release failed order=%s: %s", order.id, exc)
 
+        # ── 1b. abandoned checkouts — release reservations after 24h ─────
+        # Stripe sessions expire at 24h and fire checkout.session.expired,
+        # but events can be lost; this is the backstop that guarantees
+        # reserved stock always returns to the feed.
+        abandoned_cutoff = now - timedelta(hours=24)
+        abandoned = (
+            db.query(MarketplaceOrder)
+            .filter(MarketplaceOrder.status == "created")
+            .filter(MarketplaceOrder.created_at < abandoned_cutoff)
+            .all()
+        )
+        for order in abandoned:
+            logger.info("abandoned checkout order=%s — releasing reservation", order.id)
+            if args.dry_run:
+                continue
+            order.status = "cancelled"
+            try:
+                from app.db.models import MarketplaceItem
+                item = db.query(MarketplaceItem).filter(MarketplaceItem.id == order.item_id).first()
+                if item:
+                    item.quantity += order.quantity
+                db.commit()
+            except Exception as exc:
+                db.rollback()
+                logger.error("reservation release failed order=%s: %s", order.id, exc)
+
         # ── 2. SLA breach detection — visibility before strikes ──────────
         breached = (
             db.query(MarketplaceOrder)
@@ -96,8 +122,8 @@ def main() -> None:
             )
 
         logger.info(
-            "sweep complete: timeout_confirmed=%d payouts_released=%d payout_failures=%d sla_breaches=%d%s",
-            len(stale), released, release_failed, len(breached),
+            "sweep complete: timeout_confirmed=%d payouts_released=%d payout_failures=%d sla_breaches=%d abandoned_cancelled=%d%s",
+            len(stale), released, release_failed, len(breached), len(abandoned),
             " (dry-run)" if args.dry_run else "",
         )
     finally:

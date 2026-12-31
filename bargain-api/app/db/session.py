@@ -338,6 +338,17 @@ def ensure_marketplace_orders_schema(db) -> None:
         MarketplaceReturn.__table__.create(bind=db.get_bind(), checkfirst=True)
         MarketplaceBoostPayment.__table__.create(bind=db.get_bind(), checkfirst=True)
         db.commit()
+        # evidence-chain columns — idempotent ADD COLUMN pattern (postgres only)
+        from sqlalchemy import text as sql_text
+        dialect = db.bind.dialect.name if db.bind is not None else ""
+        if dialect == "postgresql":
+            for stmt in [
+                "ALTER TABLE marketplace_returns ADD COLUMN IF NOT EXISTS reason_code VARCHAR(32)",
+                "ALTER TABLE marketplace_returns ADD COLUMN IF NOT EXISTS photo_urls JSON",
+                "ALTER TABLE marketplace_returns ADD COLUMN IF NOT EXISTS return_shipping_paid_by VARCHAR(16)",
+            ]:
+                db.execute(sql_text(stmt))
+            db.commit()
     except Exception:
         db.rollback()
 

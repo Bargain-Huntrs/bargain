@@ -755,6 +755,14 @@ class MarketplaceReturn(Base):
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     order_id = Column(UUID(as_uuid=True), ForeignKey("marketplace_orders.id"), nullable=False, index=True)
     reason = Column(String(500))
+    # structured evidence chain — reason code + buyer photo evidence of item
+    # condition at return-request time. works under ANY returns policy ruling:
+    # the evidence machinery is policy-neutral; who-pays allocation reads it.
+    reason_code = Column(String(32), index=True)
+    # not_as_described, damaged, wrong_item, defective, changed_mind, other
+    photo_urls = Column(JSON)  # [{url}] buyer-uploaded evidence of condition
+    # cost allocation decided at resolution time (or auto by reason_code later):
+    return_shipping_paid_by = Column(String(16))  # buyer, seller, platform, None=undecided
     resolution = Column(String(24))  # returnless_refund, return_label, denied
     status = Column(String(24), default="requested", index=True)
     # requested, approved_returnless, label_sent, item_in_transit, received, refunded, denied

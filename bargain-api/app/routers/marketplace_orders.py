@@ -442,9 +442,19 @@ def create_boost(item_id: str, current_user: User = Depends(get_current_user), d
 
 # ─── returns engine ────────────────────────────────────────────────────────
 
+VALID_RETURN_REASONS = {
+    "not_as_described", "damaged", "wrong_item", "defective", "changed_mind", "other",
+}
+# seller-fault codes — under ANY policy ruling these allocate cost to the seller;
+# buyer-fault codes are the remorse cases the owner's policy ruling governs.
+SELLER_FAULT_REASONS = {"not_as_described", "damaged", "wrong_item", "defective"}
+
+
 class ReturnRequest(BaseModel):
     order_id: str
     reason: Optional[str] = Field(None, max_length=500)
+    reason_code: Optional[str] = None
+    photo_urls: Optional[list] = Field(None, max_length=6)
 
 
 @router.post("/returns", status_code=status.HTTP_201_CREATED)
@@ -457,6 +467,16 @@ def request_return(body: ReturnRequest, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="order not found")
     if order.status not in ("dispatched", "delivered", "payout_released"):
         raise HTTPException(status_code=409, detail=f"order is {order.status} — not returnable")
+
+    reason_code = (body.reason_code or "").strip() or None
+    if reason_code and reason_code not in VALID_RETURN_REASONS:
+        raise HTTPException(status_code=422, detail="invalid reason_code")
+    photos = []
+    if body.photo_urls:
+        for u in body.photo_urls[:6]:
+            if not isinstance(u, str) or not u.startswith("http"):
+                raise HTTPException(status_code=422, detail="photo urls must be https URLs from the upload flow")
+            photos.append({"url": u})
 
     anchor = order.delivered_at or order.dispatched_at
     if anchor and datetime.utcnow() - anchor > timedelta(days=int(settings.MARKETPLACE_RETURN_WINDOW_DAYS)):
@@ -472,7 +492,13 @@ def request_return(body: ReturnRequest, db: Session = Depends(get_db)):
     threshold = float(settings.MARKETPLACE_RETURNLESS_THRESHOLD)
     refund_amount = float(order.total_price)
     ret = MarketplaceReturn(order_id=order.id, reason=(body.reason or "").strip() or None,
+                            reason_code=reason_code, photo_urls=photos or None,
                             refund_amount=refund_amount)
+    # cost allocation: seller-fault codes always bill the seller (industry-standard
+    # allocation — eBay/Amazon both); remorse allocation awaits the owner's policy
+    # ruling and stays undecided until the human review assigns it.
+    if reason_code in SELLER_FAULT_REASONS:
+        ret.return_shipping_paid_by = "seller"
 
     if float(order.item_price) <= threshold:
         # returnless — the economics are settled (vision §5). execute now.

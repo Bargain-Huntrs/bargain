@@ -3,14 +3,14 @@ import HomeFeed from "@/app/HomeFeed";
 import { stringifyJsonLd } from "@/lib/jsonld";
 
 export const metadata: Metadata = {
-  title: "BargainHuntrs — Find It, Flip It, Profit | Deal Discovery & Arbitrage",
+  title: "BargainHuntrs — the future of shopping is a feed",
   description:
-    "Discover the best deals, discounts, clearance items, and arbitrage opportunities. Track prices, get alerts, and maximize your profits.",
+    "Real finds from real hunters, priced against real sold comps shown openly. 30-day returns, any reason. Sellers keep 90% — no rent, no listing fees, ever.",
   alternates: { canonical: "/" },
   openGraph: {
-    title: "BargainHuntrs — Find It, Flip It, Profit | Deal Discovery & Arbitrage",
+    title: "BargainHuntrs — the future of shopping is a feed",
     description:
-      "Discover the best deals, discounts, clearance items, and arbitrage opportunities. Track prices, get alerts, and maximize your profits.",
+      "Real finds from real hunters, priced against real sold comps shown openly. 30-day returns, any reason. Sellers keep 90% — no rent, no listing fees, ever.",
     url: "/",
     images: [
       {
@@ -23,9 +23,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "BargainHuntrs — Find It, Flip It, Profit | Deal Discovery & Arbitrage",
+    title: "BargainHuntrs — the future of shopping is a feed",
     description:
-      "Discover the best deals, discounts, clearance items, and arbitrage opportunities. Track prices, get alerts, and maximize your profits.",
+      "Real finds from real hunters, priced against real sold comps shown openly. 30-day returns, any reason. Sellers keep 90% — no rent, no listing fees, ever.",
     images: ["/og-image.png"],
   },
 };

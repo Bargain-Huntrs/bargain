@@ -4,6 +4,7 @@
 // import — cache hits skip loading the Next.js framework entirely (~0 CPU).
 // Verified live on bargain-web: p50 CPU dropped 48ms → 12-30ms in burst hours.
 //
+// v3 (2026-12-31) — deploy-nonce cache keys: new deploys can never serve prior-deploy HTML
 // v2 (2026-12-29) — production data showed hits alone are not enough because
 // crawler traffic is long-tail unique URLs (low natural hit rate):
 //   1. Junk-crawler blocklist — ahrefs/semrush/mj12/bytespider/petalbot/etc.
@@ -74,14 +75,14 @@ const __shimTrackingParam = /^(utm_|fbclid|gclid|gbraid|wbraid|msclkid|mc_cid|mc
 
 function __shimCacheKey(request) {
   const url = new URL(request.url);
-  let touched = false;
   for (const name of [...url.searchParams.keys()]) {
     if (__shimTrackingParam.test(name)) {
       url.searchParams.delete(name);
-      touched = true;
     }
   }
-  if (!touched) return request;
+  // deploy nonce: every deploy mints a fresh keyspace, so a new deploy can
+  // never serve the previous deploy's HTML. orphaned entries expire naturally.
+  url.searchParams.set("__dpl", "%DEPLOY_NONCE%");
   url.searchParams.sort();
   return new Request(url.toString(), { method: "GET" });
 }
@@ -149,5 +150,6 @@ export default {
 };
 `;
 
-writeFileSync(workerPath, patched);
-console.log("patch-worker-cache: edge-cache shim v2 injected into .open-next/worker.js");
+const nonce = Date.now().toString(36);
+writeFileSync(workerPath, patched.replaceAll("%DEPLOY_NONCE%", nonce));
+console.log("patch-worker-cache: edge-cache shim v3 injected into .open-next/worker.js (deploy nonce " + nonce + ")");

@@ -2,9 +2,9 @@
 
 /* The future of shopping — the homepage IS the store.
  * TikTok proved content-first beats chrome-first; we apply it to commerce.
- * No hero banner, no landing page throat-clearing — you open the site and
- * you are inside the feed. The manifesto is card zero; products are the rest.
- * Owner directive 2026-12-30: full send, no hybrid compromise. */
+ * Owner directive 2026-12-31: the feed stays center stage, but desktop gets
+ * monetization chrome — left nav/stores rail, right affiliate-deals/ads rail.
+ * Mobile keeps the pure full-bleed feed. The fox lockup is the brand again. */
 
 import { useEffect, useState, useCallback, useRef } from "react";
 import Link from "next/link";
@@ -203,7 +203,10 @@ function ManifestoCard() {
       <div className="pointer-events-none absolute -top-32 left-1/2 h-96 w-96 -translate-x-1/2 rounded-full bg-emerald-500/20 blur-[120px]" />
       <div className="pointer-events-none absolute bottom-0 right-0 h-72 w-72 rounded-full bg-emerald-400/10 blur-[100px]" />
 
-      <p className="text-xs uppercase tracking-[0.4em] text-emerald-400 font-bold">BargainHuntrs</p>
+      {/* the fox — front and center on card zero */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/logos/wordmark-dark@4x.png" alt="BargainHuntrs" width={287} height={71}
+        className="h-14 w-auto drop-shadow-[0_0_24px_rgba(16,185,129,0.45)]" />
       <h1 className="mt-6 text-5xl font-black leading-[1.05] tracking-tighter text-white sm:text-6xl">
         The future<br />of shopping<br />
         <span className="text-emerald-400 drop-shadow-[0_0_24px_rgba(16,185,129,0.7)]">is a feed.</span>
@@ -245,8 +248,128 @@ function ExploreCard() {
   );
 }
 
+/* ---------- desktop chrome: the monetization rails ---------- */
+
+const NAV_LINKS: [string, string, string][] = [
+  ["/", "⌂", "the feed"],
+  ["/marketplace", "◈", "marketplace"],
+  ["/sell", "$", "sell — keep 90%"],
+  ["/deals", "◉", "deals"],
+  ["/lens", "⌕", "the lens"],
+  ["/watching", "♡", "price alerts"],
+  ["/stores", "▦", "stores"],
+  ["/categories", "☰", "categories"],
+];
+
+const STORE_LINKS: [string, string][] = [
+  ["amazon", "Amazon"],
+  ["walmart", "Walmart"],
+  ["target", "Target"],
+  ["ebay", "eBay"],
+  ["macys", "Macy's"],
+  ["kohls", "Kohl's"],
+  ["newegg", "Newegg"],
+  ["sams-club", "Sam's Club"],
+  ["dicks-sporting-goods", "Dick's"],
+  ["wayfair", "Wayfair"],
+];
+
+function LeftRail() {
+  return (
+    <aside className="hidden lg:flex h-full w-60 flex-col border-r border-zinc-800/80 bg-zinc-950/95 px-4 py-5 overflow-y-auto">
+      <p className="px-2 text-[10px] font-bold uppercase tracking-[0.25em] text-emerald-400/80">hunt</p>
+      <nav className="mt-2 flex flex-col">
+        {NAV_LINKS.map(([href, icon, label]) => (
+          <Link key={href} href={href}
+            className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold text-zinc-300 hover:bg-emerald-500/10 hover:text-emerald-300 transition-colors">
+            <span className="w-5 text-center text-base text-emerald-400/90">{icon}</span>
+            {label}
+          </Link>
+        ))}
+      </nav>
+      <p className="mt-6 px-2 text-[10px] font-bold uppercase tracking-[0.25em] text-emerald-400/80">shop by store</p>
+      <nav className="mt-2 flex flex-col">
+        {STORE_LINKS.map(([slug, label]) => (
+          <Link key={slug} href={`/stores/${slug}`}
+            className="rounded-lg px-3 py-1.5 text-sm text-zinc-400 hover:bg-zinc-800/60 hover:text-zinc-100 transition-colors">
+            {label}
+          </Link>
+        ))}
+      </nav>
+      <div className="mt-auto pt-6">
+        <Link href="/sell"
+          className="block rounded-2xl border border-emerald-400/30 bg-emerald-500/10 p-4 text-center shadow-[0_0_24px_rgba(16,185,129,0.15)] hover:bg-emerald-500/20 transition-colors">
+          <p className="text-sm font-black text-emerald-300">got a find?</p>
+          <p className="mt-1 text-xs text-zinc-400">list it in 60 seconds —<br />you keep 90%</p>
+        </Link>
+      </div>
+    </aside>
+  );
+}
+
+function RailDealCard({ deal }: { deal: ArbitrageDeal }) {
+  const pct = discountPercent(deal);
+  return (
+    <a href={deal.buy_url || "/deals"} target="_blank" rel="noopener noreferrer"
+      className="group flex gap-3 rounded-xl border border-zinc-800 bg-zinc-900/60 p-3 hover:border-emerald-400/40 hover:bg-zinc-900 transition-colors">
+      {deal.image_url && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={deal.image_url} alt="" referrerPolicy="no-referrer"
+          className="h-14 w-14 shrink-0 rounded-lg bg-white object-contain" />
+      )}
+      <div className="min-w-0">
+        <p className="line-clamp-2 text-xs font-semibold leading-snug text-zinc-200 group-hover:text-white">{deal.title}</p>
+        <div className="mt-1 flex items-baseline gap-2">
+          <span className="text-sm font-black text-emerald-400">${deal.buy_price.toFixed(2)}</span>
+          {pct > 0 && <span className="text-[10px] font-bold text-emerald-500/80">−{pct}%</span>}
+        </div>
+        <p className="mt-0.5 text-[10px] uppercase tracking-wider text-zinc-500">via {deal.retailer || "partner"}</p>
+      </div>
+    </a>
+  );
+}
+
+function RightRail({ deals }: { deals: ArbitrageDeal[] }) {
+  const top = deals.slice(0, 6);
+  return (
+    <aside className="hidden lg:flex h-full w-72 flex-col border-l border-zinc-800/80 bg-zinc-950/95 px-4 py-5 overflow-y-auto">
+      <div className="flex items-baseline justify-between px-1">
+        <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-emerald-400/80">hot right now</p>
+        <Link href="/deals" className="text-[10px] font-bold uppercase tracking-wider text-zinc-500 hover:text-emerald-300">all →</Link>
+      </div>
+      <div className="mt-3 flex flex-col gap-2.5">
+        {top.map((d, i) => <RailDealCard key={d.id ?? i} deal={d} />)}
+        {top.length === 0 && (
+          <p className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 text-xs text-zinc-500">
+            scanning the retail internet — fresh deals land here throughout the day.
+          </p>
+        )}
+      </div>
+
+      {/* house ads — owned inventory, always filled */}
+      <Link href="/lens"
+        className="mt-5 block rounded-2xl border border-emerald-400/30 bg-gradient-to-br from-emerald-500/15 to-transparent p-4 hover:border-emerald-400/60 transition-colors">
+        <p className="text-[10px] font-bold uppercase tracking-widest text-emerald-400/70">the lens</p>
+        <p className="mt-1 text-sm font-black text-white">scan anything.<br />know its worth.</p>
+        <p className="mt-1 text-xs text-zinc-400">real sold comps in seconds — before you pay a dime</p>
+      </Link>
+      <Link href="/marketplace"
+        className="mt-3 block rounded-2xl border border-zinc-700/60 bg-zinc-900/60 p-4 hover:border-emerald-400/40 transition-colors">
+        <p className="text-[10px] font-bold uppercase tracking-widest text-emerald-400/70">the marketplace</p>
+        <p className="mt-1 text-sm font-black text-white">one-of-one finds<br />from real hunters</p>
+        <p className="mt-1 text-xs text-zinc-400">oracle-priced · 30-day returns, any reason</p>
+      </Link>
+
+      <p className="mt-auto pt-5 text-center text-[10px] leading-relaxed text-zinc-600">
+        partner links — we may earn a commission.<br />never changes the price you pay.
+      </p>
+    </aside>
+  );
+}
+
 export default function HomeFeed() {
   const [entries, setEntries] = useState<FeedEntry[]>([{ kind: "manifesto" }, { kind: "explore" }]);
+  const [railDeals, setRailDeals] = useState<ArbitrageDeal[]>([]);
 
   useEffect(() => {
     Promise.allSettled([browseMarketplace(), getPublicDeals(40, 0)]).then(([items, deals]) => {
@@ -261,6 +384,8 @@ export default function HomeFeed() {
         !d.image_url.includes("images-na.ssl-images") &&
         d.buy_price > 0
       );
+      // right rail gets the deepest real discounts first
+      setRailDeals([...dls].sort((a, b) => discountPercent(b) - discountPercent(a)));
       // marketplace first — the vision is the headline; deals interleave as texture
       const max = Math.max(its.length, dls.length);
       for (let i = 0; i < max; i++) {
@@ -272,22 +397,56 @@ export default function HomeFeed() {
     });
   }, []);
 
+  /* autoplay — owner directive: the feed advances on its own by default,
+   * like a TV channel you're already watching. Any manual scroll, wheel,
+   * touch, or keypress hands control to the user; after 10s of stillness
+   * the autopilot resumes. Stops at the end of the feed. */
+  useEffect(() => {
+    const container = document.getElementById("home-feed");
+    if (!container) return;
+    let userHoldUntil = 0;
+    const HOLD_MS = 10000;
+    const INTERVAL_MS = 6000;
+
+    const hold = () => { userHoldUntil = Date.now() + HOLD_MS; };
+    container.addEventListener("wheel", hold, { passive: true });
+    container.addEventListener("touchstart", hold, { passive: true });
+    window.addEventListener("keydown", hold);
+
+    const timer = setInterval(() => {
+      if (document.hidden) return;
+      if (Date.now() < userHoldUntil) return;
+      const atEnd = container.scrollTop + container.clientHeight >= container.scrollHeight - 8;
+      if (atEnd) return;
+      container.scrollBy({ top: container.clientHeight, behavior: "smooth" });
+    }, INTERVAL_MS);
+
+    return () => {
+      clearInterval(timer);
+      container.removeEventListener("wheel", hold);
+      container.removeEventListener("touchstart", hold);
+      window.removeEventListener("keydown", hold);
+    };
+  }, [entries.length]);
+
   const goNext = useCallback(() => {
     const container = document.getElementById("home-feed");
-    if (container) container.scrollBy({ top: window.innerHeight, behavior: "smooth" });
+    if (container) container.scrollBy({ top: container.clientHeight, behavior: "smooth" });
   }, []);
 
   return (
-    <div className="fixed inset-0 bg-black text-white">
+    <div className="fixed inset-0 flex flex-col bg-black text-white">
       {/* Impact site verification (content method) — must stay present */}
       <div style={{ position: "absolute", left: "-9999px", top: "0", fontSize: "1px", color: "#000" }} aria-hidden="true">
         Impact-Site-Verification: c2aacb17-49a0-4116-b515-be1a7e596103
       </div>
 
-      {/* minimal floating bar — chrome recedes, content is the interface */}
-      <header className="absolute inset-x-0 top-0 z-30 flex items-center justify-between px-5 py-4">
-        <Link href="/" className="text-lg font-black tracking-tighter text-white drop-shadow-[0_0_12px_rgba(16,185,129,0.5)]">
-          bargain<span className="text-emerald-400">huntrs</span>
+      {/* top bar — the fox lockup is the brand again */}
+      <header className="z-30 flex shrink-0 items-center justify-between border-b border-zinc-800/60 bg-black/90 px-5 py-2.5 backdrop-blur">
+        <Link href="/" className="flex items-center">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logos/wordmark-dark@4x.png" alt="BargainHuntrs" width={287} height={71}
+            className="h-9 w-auto drop-shadow-[0_0_12px_rgba(16,185,129,0.45)]" />
         </Link>
         <nav className="flex items-center gap-4 text-xs font-bold uppercase tracking-wider">
           <Link href="/sell" className="rounded-full bg-emerald-500 px-4 py-2 text-black shadow-[0_0_20px_rgba(16,185,129,0.5)] hover:bg-emerald-400 transition-colors">
@@ -297,18 +456,29 @@ export default function HomeFeed() {
         </nav>
       </header>
 
-      {/* tap anywhere on empty feed space advances — mobile-feed muscle memory */}
-      <main id="home-feed" onClick={(e) => { if (e.target === e.currentTarget) goNext(); }}
-        className="h-full w-full snap-y snap-mandatory overflow-y-scroll scroll-smooth">
-        {entries.map((entry, i) => (
-          <section key={i} className="relative h-full w-full snap-start snap-always">
-            {entry.kind === "manifesto" && <ManifestoCard />}
-            {entry.kind === "item" && <MarketplaceCard item={entry.item} />}
-            {entry.kind === "deal" && <DealCard deal={entry.deal} />}
-            {entry.kind === "explore" && <ExploreCard />}
-          </section>
-        ))}
-      </main>
+      {/* three-column body: rails on desktop, pure feed on mobile */}
+      <div className="flex min-h-0 flex-1">
+        <LeftRail />
+
+        {/* tap anywhere on empty feed space advances — mobile-feed muscle memory */}
+        <main id="home-feed" onClick={(e) => { if (e.target === e.currentTarget) goNext(); }}
+          className="min-w-0 flex-1 snap-y snap-mandatory overflow-y-scroll scroll-smooth">
+          {entries.map((entry, i) => (
+            <section key={i} className="flex h-full w-full snap-start snap-always justify-center lg:px-6 lg:py-3">
+              {/* TikTok-desktop shape: a phone-width rounded stage floating on black;
+                  full-bleed edge-to-edge on mobile where the feed is the whole phone */}
+              <div className="relative h-full w-full lg:max-w-[520px] lg:overflow-hidden lg:rounded-3xl lg:ring-1 lg:ring-zinc-800/80 lg:shadow-[0_0_60px_rgba(16,185,129,0.08)]">
+                {entry.kind === "manifesto" && <ManifestoCard />}
+                {entry.kind === "item" && <MarketplaceCard item={entry.item} />}
+                {entry.kind === "deal" && <DealCard deal={entry.deal} />}
+                {entry.kind === "explore" && <ExploreCard />}
+              </div>
+            </section>
+          ))}
+        </main>
+
+        <RightRail deals={railDeals} />
+      </div>
 
       {/* SEO layer — the marketing copy stays in the document for crawlers,
           visually absent because the feed IS the message now */}

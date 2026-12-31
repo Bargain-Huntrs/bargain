@@ -67,6 +67,8 @@ def _item_payload(item: MarketplaceItem, viewer_is_seller: bool = False) -> dict
         "soldAt": item.sold_at.isoformat() if item.sold_at else None,
         "createdAt": item.created_at.isoformat() if item.created_at else None,
         "boosted": bool(item.boosted_until and item.boosted_until > datetime.utcnow()),
+        # the transparency weapon, client-renderable: "23% below market"
+        "priceVsMedianPct": round((float(item.price) / float(item.comps_median) - 1.0) * 100.0, 1) if (item.comps_median and item.price) else None,
     }
     if viewer_is_seller:
         out["statusNote"] = item.status_note
@@ -587,6 +589,42 @@ async def admin_reinstate_partner(
     return {"ok": True, "status": row.status, "tier": row.tier}
 
 
+def _feed_score(item: MarketplaceItem, now: datetime) -> float:
+    """Algorithmic distribution — the vision's core inversion. Nobody else can
+    rank by DEAL QUALITY because nobody else prices against the comps oracle:
+    an item at 70% of its real market median is objectively a better deal, and
+    the feed should say so. Signals in descending weight:
+
+    1. boost — flat-fee promotion, Sponsored-labeled downstream. Paid placement
+       outranks everything but is bounded (one flat weight, not an auction)
+    2. deal quality — price vs comps median, only when the oracle has spoken.
+       Items priced above market get ZERO here — the feed does not help
+       overpricing find victims; that's the anti-race-to-bottom mechanism
+    3. photo completeness — the 4-photo standard is the trust signal
+    4. scarcity — one-of-one is a conversion weapon, worth a nudge
+    5. freshness — decays over ~7 days so the feed never feels stale, but
+       freshness never outranks an objectively better deal
+    """
+    score = 0.0
+    if item.boosted_until and item.boosted_until > now:
+        score += 100.0
+    if item.comps_median and item.price:
+        ratio = float(item.price) / float(item.comps_median)
+        if ratio < 1.0:
+            # 0.6 ratio (40% under median) ≈ max deal-quality points; flooring
+            # keeps absurd pricing from gaming it — a $1 item priced against a
+            # $50 median is more likely miscategorized than generous
+            score += max(0.0, min(40.0, (1.0 - ratio) * 100.0))
+    photo_count = min(len(item.photos or []), 4)
+    score += photo_count * 3.0
+    if item.inventory_type == "one_of_one":
+        score += 5.0
+    if item.created_at:
+        age_hours = max(0.0, (now - item.created_at).total_seconds() / 3600.0)
+        score += max(0.0, 10.0 * (1.0 - age_hours / 168.0))
+    return score
+
+
 # ─── public side: the feed ─────────────────────────────────────────────────
 
 @router.get("/items")
@@ -603,16 +641,14 @@ async def browse_items(
     q = db.query(MarketplaceItem).filter(MarketplaceItem.status.in_(LIVE_STATUSES))
     if category:
         q = q.filter(MarketplaceItem.category == category)
-    rows = (
-        q.order_by(
-            MarketplaceItem.boosted_until.desc().nullslast(),
-            MarketplaceItem.created_at.desc(),
-        )
-        .offset(max(0, offset))
-        .limit(min(limit, 100))
-        .all()
-    )
-    return {"items": [_item_payload(r) for r in rows]}
+    # ranked in-process: feed volume will be small for a long time, and scoring
+    # in Python keeps the signals legible. Revisit to SQL/materialized only when
+    # row counts force it — premature machinery is the portfolio disease.
+    rows = q.limit(500).all()
+    now = datetime.utcnow()
+    rows.sort(key=lambda r: _feed_score(r, now), reverse=True)
+    window = rows[max(0, offset): max(0, offset) + min(limit, 100)]
+    return {"items": [_item_payload(r) for r in window]}
 
 
 @router.get("/items/{item_id}")

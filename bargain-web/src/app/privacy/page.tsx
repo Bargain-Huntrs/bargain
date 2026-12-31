@@ -210,7 +210,41 @@ export default function PrivacyPage() {
             </section>
 
             <section>
-              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">7. Data sharing</h2>
+              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">7. Marketplace (buying and selling)</h2>
+              <p className="mb-3">
+                If you buy or sell on the BargainHuntrs marketplace, we collect what the
+                transaction requires:
+              </p>
+              <ul className="list-disc pl-5 space-y-2">
+                <li>
+                  <strong className="text-zinc-700 dark:text-zinc-300">Buyers:</strong> your email
+                  address, shipping address (collected by Stripe at checkout — we never see or
+                  store card numbers), order history, tracking events, and any return requests
+                  including optional condition photos you submit as evidence. Guest checkout is
+                  available; in that case your email is the order identity.
+                </li>
+                <li>
+                  <strong className="text-zinc-700 dark:text-zinc-300">Sellers (partners):</strong>{" "}
+                  your application and vetting status, trust tier and order track record, listing
+                  content and photos, sales history, payout onboarding information (collected by
+                  Stripe Connect, including tax identity details Stripe requires — we do not see
+                  your full tax identifiers), and your pickup address if you opt into same-day
+                  delivery coverage.
+                </li>
+                <li>
+                  We use this information to fulfill orders, process returns and refunds, pay
+                  sellers, enforce the marketplace&apos;s published trust rules, and review disputes —
+                  dispute review is done by humans, not solely automated processes.
+                </li>
+                <li>
+                  Order confirmation, shipping, refund, and payout emails are transactional
+                  messages required to operate the service; they are not marketing.
+                </li>
+              </ul>
+            </section>
+
+            <section>
+              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">8. Data sharing</h2>
               <p className="mb-3">
                 We share your data only with the following categories of service providers, and only
                 as necessary to operate the platform:
@@ -247,7 +281,7 @@ export default function PrivacyPage() {
             </section>
 
             <section>
-              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">8. Data retention</h2>
+              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">9. Data retention</h2>
               <p>
                 We retain your account data for as long as your account is active. You can delete
                 your account anytime at{" "}
@@ -262,7 +296,7 @@ export default function PrivacyPage() {
             </section>
 
             <section>
-              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">9. Your rights</h2>
+              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">10. Your rights</h2>
               <p className="mb-3">You have the right to:</p>
               <ul className="list-disc pl-5 space-y-2">
                 <li>Access the personal data we hold about you.</li>
@@ -284,7 +318,7 @@ export default function PrivacyPage() {
             </section>
 
             <section>
-              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">10. Security</h2>
+              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">11. Security</h2>
               <p>
                 We use HTTPS for connections, bcrypt hashing for passwords, and access controls on
                 our infrastructure. No method of transmission over the internet is 100% secure,
@@ -293,7 +327,7 @@ export default function PrivacyPage() {
             </section>
 
             <section>
-              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">11. Children</h2>
+              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">12. Children</h2>
               <p>
                 BargainHuntrs is not directed to children under 13. We do not knowingly collect
                 personal information from children. If you believe a child has provided us personal
@@ -302,7 +336,7 @@ export default function PrivacyPage() {
             </section>
 
             <section>
-              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">12. Changes to this policy</h2>
+              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">13. Changes to this policy</h2>
               <p>
                 We may update this policy from time to time. We&apos;ll notify you of material changes
                 via email or an in-app notice at least 7 days before they take effect. Continued use
@@ -311,7 +345,7 @@ export default function PrivacyPage() {
             </section>
 
             <section>
-              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">13. Contact</h2>
+              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50 mb-3">14. Contact</h2>
               <p>
                 Questions about this policy?{" "}
                 <a

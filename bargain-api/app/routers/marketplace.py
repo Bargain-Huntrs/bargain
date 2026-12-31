@@ -624,6 +624,14 @@ async def partner_apply(
     rate_limit_or_429("marketplace-partner-apply", f"u:{current_user.id}")
     row = get_or_create_partner(current_user, db)
     db.commit()
+    # the application is a signal — a silent queue is where recruiting funnels
+    # go to die. fire-and-forget: the apply itself never fails on email trouble
+    if row.status == "pending":
+        try:
+            from app.services import email_service
+            email_service.send_partner_application_ops(current_user.email or "unknown")
+        except Exception as exc:
+            logger.warning("partner application ops notice failed user=%s: %s", current_user.id, exc)
     return {"ok": True, "status": row.status, "tier": row.tier, "appliedAt": row.applied_at.isoformat() if row.applied_at else None}
 
 

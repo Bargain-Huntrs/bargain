@@ -621,3 +621,19 @@ https://www.bargainhuntrs.com/messages
 
 The BargainHuntrs Team"""
     return _send_email(email, "New message on BargainHuntrs", _text_to_html(text), text)
+
+def send_ops_notice(subject: str, lines: list[str]) -> bool:
+    """Internal ops notification — plain, fast, never branded marketing voice."""
+    import os
+    to = os.environ.get("ADMIN_OPS_EMAIL", "").strip()
+    if not to:
+        return False
+    text = "\n".join(lines) + "\n\n— the machine"
+    return _send_email(to, subject, _text_to_html(text), text)
+
+
+def send_partner_application_ops(email: str) -> bool:
+    return send_ops_notice(
+        f"Seller application: {email}",
+        ["A seller just applied.", "", f"email: {email}", "",
+         "approve or decline:", "https://www.bargainhuntrs.com/admin/sellers"])

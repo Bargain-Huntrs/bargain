@@ -86,6 +86,9 @@ class Settings(BaseSettings):
     # Resend (Email)
     RESEND_API_KEY: str = ""
     ALERT_FROM_EMAIL: str = "alerts@bargainhuntrs.com"
+    # ops inbox — application/exception notifications the human gate needs.
+    # empty = silent (never crash on a missing ops wire, but never pretend either)
+    ADMIN_OPS_EMAIL: str = ""
     # CAN-SPAM physical mailing address rendered in commercial email footers.
     # Empty = not yet supplied by the owner — footer notes the gap is pending.
     MAILING_ADDRESS: str = ""

@@ -176,8 +176,13 @@ class Settings(BaseSettings):
     # tune after checking the vendor dashboard — defaults are deliberately
     # conservative. Interactive consumers (extension/marketplace, a human is
     # waiting) share everything the scan class doesn't use.
-    COMPS_MONTHLY_TOTAL_CAP: int = 500
-    COMPS_MONTHLY_SCAN_CAP: int = 150
+    # verified upstream 2026-12-31: free tier is 100 req/month total (owner
+    # decision pending on the $29 paid plan — the NEEDS_HUMAN entry is right
+    # that 100/month cannot carry a production platform; until then the
+    # governor's job is making every single call count). 95 leaves measurement
+    # headroom; scans get a strict minority so humans always win.
+    COMPS_MONTHLY_TOTAL_CAP: int = 95
+    COMPS_MONTHLY_SCAN_CAP: int = 25
     EXTENSION_ANALYZE_RATE_PER_MIN: int = 10
 
 

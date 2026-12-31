@@ -5,7 +5,7 @@ import Link from "next/link";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import {
-  getMarketplaceOrder, confirmMarketplaceDelivery, requestMarketplaceReturn, uploadReturnEvidence,
+  getMarketplaceOrder, confirmMarketplaceDelivery, requestMarketplaceReturn, uploadReturnEvidence, rateSeller,
   type MarketplaceOrder,
 } from "@/lib/api";
 import { authService } from "@/lib/authService";
@@ -40,6 +40,9 @@ export default function OrderPageClient({ id }: { id: string }) {
   const [reasonCode, setReasonCode] = useState<string>("");
   const [reasonText, setReasonText] = useState("");
   const [evidence, setEvidence] = useState<string[]>([]);
+  const [stars, setStars] = useState(0);
+  const [ratingBody, setRatingBody] = useState("");
+  const [rated, setRated] = useState(false);
   const [uploading, setUploading] = useState(false);
 
   function load() {
@@ -71,6 +74,22 @@ export default function OrderPageClient({ id }: { id: string }) {
       setNotice(e instanceof Error ? e.message : "upload failed");
     } finally {
       setUploading(false);
+    }
+  }
+
+  async function submitRating() {
+    const token = authService.getToken();
+    if (!token) { setNotice("Log in with the email you ordered with to rate this seller."); return; }
+    if (!stars) { setNotice("Tap the stars first."); return; }
+    setWorking(true);
+    try {
+      await rateSeller(token, id, stars, ratingBody);
+      setRated(true);
+      setNotice("Thanks — your rating shapes this seller's standing.");
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : "rating failed");
+    } finally {
+      setWorking(false);
     }
   }
 
@@ -171,6 +190,35 @@ export default function OrderPageClient({ id }: { id: string }) {
                   </>
                 )}
               </div>
+
+              {(order.status === "delivered" || order.status === "payout_released") && !rated && (
+                <div className="mt-5 rounded-xl border border-[#2a2a2a] bg-[#0d0d0d] p-4">
+                  <p className="text-xs font-semibold text-[#c9c9c9] uppercase tracking-wider">Rate this seller</p>
+                  <p className="text-[11px] text-[#888] mt-1">ratings decide who keeps selling here — honest ones keep the marketplace clean.</p>
+                  <div className="flex gap-1.5 mt-3">
+                    {[1, 2, 3, 4, 5].map((s) => (
+                      <button key={s} onClick={() => setStars(s)} aria-label={`${s} stars`}
+                        className={`text-2xl transition ${s <= stars ? "text-amber-400" : "text-[#3a3a3a] hover:text-[#666]"}`}>
+                        ★
+                      </button>
+                    ))}
+                  </div>
+                  {stars > 0 && (
+                    <>
+                      <textarea value={ratingBody} onChange={(e) => setRatingBody(e.target.value)} rows={2} maxLength={1000}
+                        placeholder="How was the packing, the speed, the item itself? (optional)"
+                        className="mt-3 w-full rounded-lg border border-[#2c2c2c] bg-[#111] px-3 py-2 text-sm placeholder:text-[#555] focus:outline-none focus:border-emerald-600" />
+                      <button onClick={submitRating} disabled={working}
+                        className="mt-2 rounded-lg bg-emerald-500 px-4 py-2 text-xs font-bold text-black hover:bg-emerald-400 disabled:opacity-40">
+                        {working ? "sending…" : "submit rating"}
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
+              {rated && (
+                <p className="mt-4 text-xs text-emerald-400/90">rating in — thanks for keeping the marketplace honest.</p>
+              )}
             </div>
 
             <p className="text-center text-xs text-[#666] mt-6">

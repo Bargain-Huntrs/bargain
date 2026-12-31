@@ -2276,6 +2276,13 @@ export interface OpsInbound {
 export interface OpsFulfillment {
   id: string; orderId: string; title: string; status: string; createdAt?: string | null;
 }
+export async function rateSeller(token: string, orderId: string, stars: number, body?: string): Promise<{ ok: boolean }> {
+  return fetchWithAuth("/api/v1/marketplace/ratings", token, {
+    method: "POST",
+    body: JSON.stringify({ order_id: orderId, stars, body: body?.trim() || undefined }),
+  });
+}
+
 export async function whOpsInbound(token: string): Promise<OpsInbound[]> {
   const data = await fetchWithAuth("/api/v1/warehouse/ops/inbound", token);
   return data.queue || [];

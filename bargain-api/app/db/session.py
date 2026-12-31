@@ -305,6 +305,25 @@ def ensure_marketplace_schema(db) -> None:
     except Exception:
         db.rollback()
 
+    # courier pickup-address columns + prime delivery linkage — idempotent
+    # ADD COLUMN pattern, same as the users-table alters above
+    try:
+        dialect = db.bind.dialect.name if db.bind is not None else ""
+        from sqlalchemy import text
+        if dialect == "postgresql":
+            for stmt in [
+                "ALTER TABLE marketplace_partners ADD COLUMN IF NOT EXISTS pickup_street VARCHAR(200)",
+                "ALTER TABLE marketplace_partners ADD COLUMN IF NOT EXISTS pickup_city VARCHAR(100)",
+                "ALTER TABLE marketplace_partners ADD COLUMN IF NOT EXISTS pickup_state VARCHAR(50)",
+                "ALTER TABLE marketplace_partners ADD COLUMN IF NOT EXISTS pickup_zip VARCHAR(20)",
+                "ALTER TABLE marketplace_partners ADD COLUMN IF NOT EXISTS pickup_instructions VARCHAR(300)",
+                "ALTER TABLE marketplace_orders ADD COLUMN IF NOT EXISTS prime_delivery_id VARCHAR(80)",
+            ]:
+                db.execute(text(stmt))
+        db.commit()
+    except Exception:
+        db.rollback()
+
 
 def ensure_marketplace_orders_schema(db) -> None:
     """Marketplace money-path tables — orders, returns, payout accounts,

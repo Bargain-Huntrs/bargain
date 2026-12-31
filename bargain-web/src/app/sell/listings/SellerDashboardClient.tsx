@@ -8,7 +8,8 @@ import { authService } from "@/lib/authService";
 import {
   getMyMarketplaceItems, getSellerOrders, getPayoutStatus, onboardPayouts,
   dispatchSellerOrder, boostMarketplaceItem, delistMarketplaceItem, marketplacePhotoUrl,
-  type MarketplaceItem, type MarketplaceOrder,
+  getPartnerStatus, setPickupAddress,
+  type MarketplaceItem, type MarketplaceOrder, type PickupAddress,
 } from "@/lib/api";
 
 const ORDER_STATUS: Record<string, string> = {
@@ -25,11 +26,24 @@ export default function SellerDashboardClient() {
   const [dispatchForms, setDispatchForms] = useState<Record<string, { carrier: string; tracking: string }>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [pickup, setPickup] = useState<PickupAddress | null>(null);
+  const [pickupForm, setPickupForm] = useState({ street: "", city: "", state: "", zip: "", instructions: "" });
+  const [pickupOpen, setPickupOpen] = useState(false);
 
   function load(t: string) {
     getMyMarketplaceItems(t).then(setItems).catch(() => {});
     getSellerOrders(t).then(setOrders).catch(() => {});
     getPayoutStatus(t).then(setPayout).catch(() => {});
+    getPartnerStatus(t).then((ps) => {
+      if (ps.pickupAddress) {
+        setPickup(ps.pickupAddress);
+        setPickupForm({
+          street: ps.pickupAddress.street || "", city: ps.pickupAddress.city || "",
+          state: ps.pickupAddress.state || "", zip: ps.pickupAddress.zip || "",
+          instructions: ps.pickupAddress.instructions || "",
+        });
+      }
+    }).catch(() => {});
   }
 
   useEffect(() => {
@@ -98,6 +112,23 @@ export default function SellerDashboardClient() {
     }
   }
 
+  async function savePickup() {
+    if (!token) return;
+    setBusy("pickup");
+    try {
+      const res = await setPickupAddress(token, pickupForm);
+      setPickup(res.pickupAddress);
+      setPickupOpen(false);
+      setNotice(res.pickupAddress
+        ? "pickup address saved — when same-day courier delivery reaches your area, your items qualify automatically."
+        : "pickup address removed — courier delivery disabled for your items.");
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : "could not save pickup address");
+    } finally {
+      setBusy(null);
+    }
+  }
+
   const awaitingDispatch = orders.filter((o) => o.status === "paid");
 
   return (
@@ -130,6 +161,71 @@ export default function SellerDashboardClient() {
             )}
           </div>
         )}
+
+        {/* courier pickup — the same-day moat, opt-in */}
+        <div className="mt-4 rounded-2xl border border-[#232323] bg-[#111] px-5 py-4">
+          <div className="flex items-center justify-between flex-wrap gap-3">
+            <div>
+              <p className="text-sm font-semibold text-[#e5e5e5]">
+                Same-day courier pickup {pickup ? <span className="text-emerald-400">— active</span> : <span className="text-[#777]">— not set up</span>}
+              </p>
+              <p className="text-xs text-[#888] mt-1 max-w-xl">
+                {pickup
+                  ? `Couriers collect from ${pickup.street}, ${pickup.city}. When a buyer near you checks out, their order can arrive the same day — no boxes, no post office, no carrier labels.`
+                  : "Add where a courier should collect your sold items. Buyers near you get same-day delivery — you skip the post office entirely. Optional; everything ships by carrier either way."}
+              </p>
+            </div>
+            <button onClick={() => setPickupOpen(!pickupOpen)}
+              className="rounded-lg bg-[#1c1c1c] hover:bg-[#252525] border border-[#2e2e2e] px-4 py-2 text-sm font-medium">
+              {pickupOpen ? "close" : pickup ? "edit pickup address" : "set pickup address"}
+            </button>
+          </div>
+          {pickupOpen && (
+            <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {([
+                ["street", "street address", "123 Peachtree St"],
+                ["city", "city", "Atlanta"],
+                ["state", "state", "GA"],
+                ["zip", "zip", "30303"],
+              ] as const).map(([key, label, ph]) => (
+                <label key={key} className="block">
+                  <span className="text-xs text-[#888]">{label}</span>
+                  <input value={pickupForm[key]} placeholder={ph}
+                    onChange={(e) => setPickupForm({ ...pickupForm, [key]: e.target.value })}
+                    className="mt-1 w-full rounded-lg bg-[#0d0d0d] border border-[#2a2a2a] px-3 py-2 text-sm outline-none focus:border-emerald-700" />
+                </label>
+              ))}
+              <label className="block sm:col-span-2">
+                <span className="text-xs text-[#888]">pickup instructions (optional — gate code, ring twice, …)</span>
+                <input value={pickupForm.instructions}
+                  onChange={(e) => setPickupForm({ ...pickupForm, instructions: e.target.value })}
+                  className="mt-1 w-full rounded-lg bg-[#0d0d0d] border border-[#2a2a2a] px-3 py-2 text-sm outline-none focus:border-emerald-700" />
+              </label>
+              <div className="sm:col-span-2 flex gap-2">
+                <button onClick={savePickup} disabled={busy === "pickup"}
+                  className="rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-bold px-4 py-2 text-sm disabled:opacity-50">
+                  {busy === "pickup" ? "saving…" : "save pickup address"}
+                </button>
+                {pickup && (
+                  <button onClick={async () => {
+                    const cleared = { street: "", city: "", state: "", zip: "", instructions: "" };
+                    setPickupForm(cleared);
+                    setBusy("pickup");
+                    try {
+                      const res = await setPickupAddress(token!, cleared);
+                      setPickup(res.pickupAddress);
+                      setPickupOpen(false);
+                      setNotice("pickup address removed — courier delivery disabled for your items.");
+                    } catch { setNotice("could not remove pickup address"); } finally { setBusy(null); }
+                  }}
+                    className="rounded-lg border border-[#2e2e2e] px-4 py-2 text-sm text-[#999] hover:text-white">
+                    remove — carrier only
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
 
         {notice && (
           <div className="mt-4 rounded-xl border border-[#333] bg-[#141414] px-4 py-3 text-sm text-[#c9c9c9]">{notice}</div>

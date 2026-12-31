@@ -2315,6 +2315,27 @@ export async function onboardPayouts(token: string): Promise<{ onboardingUrl: st
   return fetchWithAuth("/api/v1/marketplace/seller/payouts/onboard", token, { method: "POST" });
 }
 
+export interface PickupAddress {
+  street: string;
+  city: string;
+  state: string;
+  zip: string;
+  instructions?: string | null;
+}
+
+export async function getPartnerStatus(token: string): Promise<{
+  status: string; tier?: string; pickupAddress?: PickupAddress | null;
+}> {
+  return fetchWithAuth("/api/v1/marketplace/partner/status", token);
+}
+
+export async function setPickupAddress(token: string, addr: Partial<PickupAddress>): Promise<{ ok: boolean; pickupAddress: PickupAddress | null }> {
+  return fetchWithAuth("/api/v1/marketplace/partner/pickup-address", token, {
+    method: "PUT",
+    body: JSON.stringify(addr),
+  });
+}
+
 export async function boostMarketplaceItem(token: string, itemId: string): Promise<{ checkoutUrl: string }> {
   return fetchWithAuth(`/api/v1/marketplace/seller/items/${itemId}/boost`, token, { method: "POST" });
 }

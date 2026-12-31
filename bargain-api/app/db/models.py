@@ -732,6 +732,7 @@ class MarketplaceOrder(Base):
     carrier = Column(String(60))
     tracking_number = Column(String(120))
     fulfillment_tier = Column(String(20), default="standard")  # standard, prime_same_day (vision §11 — Atlanta zones)
+    prime_delivery_id = Column(String(80))  # Prime delivery-request id when courier-dispatched
 
     created_at = Column(DateTime, default=datetime.utcnow, index=True)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
@@ -806,6 +807,15 @@ class MarketplacePartner(Base):
     approved_at = Column(DateTime)
     approved_by = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=True)
     suspended_at = Column(DateTime)
+
+    # courier pickup address — Prime same-day integration. null until the
+    # seller opts into courier pickup; without it, orders fall back to the
+    # standard carrier tier silently (spec: docs/PRIME_SAMEDAY_INTEGRATION.md)
+    pickup_street = Column(String(200))
+    pickup_city = Column(String(100))
+    pickup_state = Column(String(50))
+    pickup_zip = Column(String(20))
+    pickup_instructions = Column(String(300))  # gate codes, "ring twice", etc.
 
     user = relationship("User", foreign_keys=[user_id])
 

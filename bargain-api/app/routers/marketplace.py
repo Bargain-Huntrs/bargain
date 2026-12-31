@@ -466,7 +466,54 @@ async def partner_status(
         "liveCap": cap,
         "statusNote": row.status_note,
         "correctionDeadline": row.correction_deadline.isoformat() if row.correction_deadline else None,
+        "pickupAddress": {
+            "street": row.pickup_street,
+            "city": row.pickup_city,
+            "state": row.pickup_state,
+            "zip": row.pickup_zip,
+            "instructions": row.pickup_instructions,
+        } if row.pickup_street else None,
     }
+
+
+@router.put("/partner/pickup-address")
+async def set_pickup_address(
+    payload: dict,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Courier pickup address — Prime same-day integration. Optional; sellers
+    without one simply never activate the courier tier (silent standard-carrier
+    fallback). Clearing it (all-empty payload) opts back out."""
+    row = db.query(MarketplacePartner).filter(MarketplacePartner.user_id == current_user.id).first()
+    if row is None:
+        raise HTTPException(status_code=403, detail="Apply to sell first — POST /marketplace/partner/apply")
+
+    street = (payload.get("street") or "").strip()[:200]
+    city = (payload.get("city") or "").strip()[:100]
+    state_ = (payload.get("state") or "").strip()[:50]
+    zip_ = (payload.get("zip") or "").strip()[:20]
+    instructions = (payload.get("instructions") or "").strip()[:300]
+
+    if not any([street, city, state_, zip_]):
+        # opt-out — clear it
+        row.pickup_street = row.pickup_city = row.pickup_state = row.pickup_zip = row.pickup_instructions = None
+        db.commit()
+        return {"ok": True, "pickupAddress": None}
+
+    missing = [n for n, v in [("street", street), ("city", city), ("state", state_), ("zip", zip_)] if not v]
+    if missing:
+        raise HTTPException(status_code=422, detail=f"incomplete address — missing: {', '.join(missing)}")
+    if not zip_[:5].isdigit():
+        raise HTTPException(status_code=422, detail="zip must be numeric")
+
+    row.pickup_street = street
+    row.pickup_city = city
+    row.pickup_state = state_
+    row.pickup_zip = zip_
+    row.pickup_instructions = instructions or None
+    db.commit()
+    return {"ok": True, "pickupAddress": {"street": street, "city": city, "state": state_, "zip": zip_, "instructions": instructions or None}}
 
 
 @router.get("/partner/admin/pending")

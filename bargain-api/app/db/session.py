@@ -10,7 +10,21 @@ from app.core.config import settings
 # SQL echo is controlled by SQL_ECHO env var (default False). Setting it to
 # True floods logs with every SQL query (~500/sec in production), which causes
 # Render's log rate limit to drop important scheduler/error messages.
-engine = create_engine(settings.DATABASE_URL, echo=settings.SQL_ECHO)
+# pool_pre_ping is the flap killer: Supabase idles connections out, and without
+# a pre-checkout test the pool fills with zombies — every downstream query then
+# stalls 30s on a dead socket, which is exactly the DOWN/RECOVERED flap pattern
+# the watchdog kept firing on. recycle retires connections before the server
+# drops them. pool sized for the scheduler fleet: ~15 loops each holding a
+# session per iteration plus web traffic.
+engine = create_engine(
+    settings.DATABASE_URL,
+    echo=settings.SQL_ECHO,
+    pool_size=10,
+    max_overflow=20,
+    pool_pre_ping=True,
+    pool_recycle=1800,
+    pool_timeout=30,
+)
 SessionLocal = sessionmaker(engine, expire_on_commit=False)
 
 Base = declarative_base()

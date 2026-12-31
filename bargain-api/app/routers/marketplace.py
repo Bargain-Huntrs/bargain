@@ -24,7 +24,8 @@ from sqlalchemy.orm import Session
 from uuid import UUID
 
 from app.db.session import get_db
-from app.db.models import User, MarketplaceItem
+from app.db.models import User, MarketplaceItem, MarketplacePartner
+from app.routers.crm import require_admin
 from app.routers.auth import get_current_user, request_ip
 from app.core.rate_limit import rate_limit_or_429
 
@@ -71,6 +72,66 @@ def _item_payload(item: MarketplaceItem, viewer_is_seller: bool = False) -> dict
         out["statusNote"] = item.status_note
         out["commissionRate"] = float(item.commission_rate) if item.commission_rate is not None else None
     return out
+
+
+# ─── partner vetting + throttle (vision §7) ────────────────────────────────
+
+PROBATION_LIVE_CAP = 5       # new partners prove themselves on a small shelf
+TRUSTED_LIVE_CAP = 100
+GRADUATION_THRESHOLD = 15    # proven orders — vision says 10-20; mid band
+
+
+def get_or_create_partner(user: User, db: Session) -> MarketplacePartner:
+    row = db.query(MarketplacePartner).filter(MarketplacePartner.user_id == user.id).first()
+    if row is None:
+        row = MarketplacePartner(user_id=user.id)
+        db.add(row)
+        db.flush()
+    return row
+
+
+def require_approved_partner(user: User, db: Session) -> MarketplacePartner:
+    """Listing is partner-gated. The 403 tells the seller exactly how to get
+    in — the first cohort is hand-picked, so the answer is 'apply', not a wall."""
+    row = db.query(MarketplacePartner).filter(MarketplacePartner.user_id == user.id).first()
+    if row is None or row.status == "pending":
+        raise HTTPException(status_code=403, detail="Partner approval required — apply via POST /marketplace/partner/apply; the first cohort is hand-picked")
+    if row.status == "suspended":
+        note = f" — {row.status_note}" if row.status_note else ""
+        raise HTTPException(status_code=403, detail=f"Partner account suspended{note}")
+    return row
+
+
+def check_listing_cap(partner: MarketplacePartner, db: Session) -> None:
+    """Velocity throttle: probation partners prove themselves on a small shelf.
+    Caps are on LIVE listings; graduating is automatic at the proven-order
+    threshold — no human bottleneck once the track record exists."""
+    cap = TRUSTED_LIVE_CAP if partner.tier == "trusted" else PROBATION_LIVE_CAP
+    live = db.query(MarketplaceItem).filter(
+        MarketplaceItem.seller_id == partner.user_id,
+        MarketplaceItem.status == "live",
+    ).count()
+    if live >= cap:
+        raise HTTPException(status_code=422, detail=f"Live-listing cap reached ({cap} at {partner.tier} tier) — capacity grows automatically with proven orders")
+
+
+def record_proven_order(user_id, db: Session) -> None:
+    """Called by the order pipeline when an order completes delivered +
+    undisputed. Auto-graduates at the threshold — the throttle relaxes itself
+    on evidence, which is the whole point of measuring."""
+    row = db.query(MarketplacePartner).filter(MarketplacePartner.user_id == user_id).first()
+    if row is None:
+        return
+    row.proven_orders = (row.proven_orders or 0) + 1
+    if row.tier == "probation" and row.proven_orders >= GRADUATION_THRESHOLD:
+        row.tier = "trusted"
+        row.status_note = None
+
+
+def record_dispute(user_id, db: Session) -> None:
+    row = db.query(MarketplacePartner).filter(MarketplacePartner.user_id == user_id).first()
+    if row is not None:
+        row.dispute_count = (row.dispute_count or 0) + 1
 
 
 class ItemCreate(BaseModel):
@@ -127,6 +188,8 @@ async def create_item(
     4-photo flow), then the seller publishes — listing without at least one
     real photo is rejected for one-of-one finds (no stock-photo-only rule)."""
     rate_limit_or_429("marketplace-create", f"u:{current_user.id}")
+    partner = require_approved_partner(current_user, db)
+    check_listing_cap(partner, db)
     item = MarketplaceItem(
         seller_id=current_user.id,
         inventory_type=body.inventory_type,
@@ -364,6 +427,117 @@ async def si_draft(
         item.category = cat
     db.commit()
     return {"ok": True, "item": _item_payload(item, viewer_is_seller=True)}
+
+
+# ─── partner application + admin vetting ───────────────────────────────────
+
+@router.post("/partner/apply", status_code=status.HTTP_201_CREATED)
+async def partner_apply(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Apply to sell. The first cohort is hand-picked from the existing
+    reseller community (vision §7) — applying is a signal, approval is human."""
+    rate_limit_or_429("marketplace-partner-apply", f"u:{current_user.id}")
+    row = get_or_create_partner(current_user, db)
+    db.commit()
+    return {"ok": True, "status": row.status, "tier": row.tier, "appliedAt": row.applied_at.isoformat() if row.applied_at else None}
+
+
+@router.get("/partner/status")
+async def partner_status(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    row = db.query(MarketplacePartner).filter(MarketplacePartner.user_id == current_user.id).first()
+    if row is None:
+        return {"status": "not_applied"}
+    live = db.query(MarketplaceItem).filter(
+        MarketplaceItem.seller_id == current_user.id,
+        MarketplaceItem.status == "live",
+    ).count()
+    cap = TRUSTED_LIVE_CAP if row.tier == "trusted" else PROBATION_LIVE_CAP
+    return {
+        "status": row.status,
+        "tier": row.tier,
+        "provenOrders": row.proven_orders,
+        "graduationAt": GRADUATION_THRESHOLD,
+        "liveListings": live,
+        "liveCap": cap,
+        "statusNote": row.status_note,
+        "correctionDeadline": row.correction_deadline.isoformat() if row.correction_deadline else None,
+    }
+
+
+@router.get("/partner/admin/pending")
+async def admin_pending_partners(
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    rows = db.query(MarketplacePartner).filter(MarketplacePartner.status == "pending").order_by(MarketplacePartner.applied_at).limit(200).all()
+    return {"pending": [
+        {"userId": str(r.user_id), "appliedAt": r.applied_at.isoformat() if r.applied_at else None,
+         "email": r.user.email if r.user else None}
+        for r in rows
+    ]}
+
+
+class PartnerDecision(BaseModel):
+    note: Optional[str] = Field(None, max_length=500)
+
+
+@router.post("/partner/admin/{user_id}/approve")
+async def admin_approve_partner(
+    user_id: str,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    row = db.query(MarketplacePartner).filter(MarketplacePartner.user_id == UUID(user_id)).first()
+    if row is None:
+        raise HTTPException(status_code=404, detail="No application from this user")
+    row.status = "approved"
+    row.approved_at = datetime.utcnow()
+    row.approved_by = admin.id
+    row.status_note = None
+    db.commit()
+    return {"ok": True, "status": row.status, "tier": row.tier}
+
+
+@router.post("/partner/admin/{user_id}/suspend")
+async def admin_suspend_partner(
+    user_id: str,
+    body: PartnerDecision,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Fix-before-strike: suspension MUST carry the reason and what corrects
+    it — due process is the differentiation (vision §4 row 6), not a courtesy."""
+    if not body.note:
+        raise HTTPException(status_code=422, detail="Suspension requires a note — what happened and what corrects it")
+    row = db.query(MarketplacePartner).filter(MarketplacePartner.user_id == UUID(user_id)).first()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Not a partner")
+    row.status = "suspended"
+    row.suspended_at = datetime.utcnow()
+    row.status_note = body.note
+    db.commit()
+    return {"ok": True, "status": row.status}
+
+
+@router.post("/partner/admin/{user_id}/reinstate")
+async def admin_reinstate_partner(
+    user_id: str,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    row = db.query(MarketplacePartner).filter(MarketplacePartner.user_id == UUID(user_id)).first()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Not a partner")
+    row.status = "approved"
+    row.suspended_at = None
+    row.correction_deadline = None
+    db.commit()
+    return {"ok": True, "status": row.status, "tier": row.tier}
 
 
 # ─── public side: the feed ─────────────────────────────────────────────────

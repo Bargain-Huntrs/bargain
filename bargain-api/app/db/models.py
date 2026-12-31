@@ -782,6 +782,34 @@ class MarketplaceBoostPayment(Base):
     paid_at = Column(DateTime)
 
 
+class MarketplacePartner(Base):
+    """Partner vetting + throttle state (vision §7). First cohort hand-picked;
+    everyone starts in probation with velocity caps and graduates to trusted
+    on proven orders — delivered, undisputed. Fix-before-strike: suspension
+    carries the reason and correction instructions, never a silent kill."""
+    __tablename__ = "marketplace_partners"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False, unique=True, index=True)
+
+    status = Column(String(20), default="pending", index=True)  # pending, approved, suspended
+    tier = Column(String(20), default="probation")  # probation, trusted
+    proven_orders = Column(Integer, default=0, nullable=False)
+    dispute_count = Column(Integer, default=0, nullable=False)
+
+    # fix-before-strike paper trail — the difference from Amazon's algorithmic
+    # kills is that every state change carries a human-readable reason
+    status_note = Column(String(500))
+    correction_deadline = Column(DateTime)
+
+    applied_at = Column(DateTime, default=datetime.utcnow)
+    approved_at = Column(DateTime)
+    approved_by = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=True)
+    suspended_at = Column(DateTime)
+
+    user = relationship("User", foreign_keys=[user_id])
+
+
 class ReferralClaim(Base):
     """Record of a user sign-up that came through another user's referral code."""
     __tablename__ = "referral_claims"

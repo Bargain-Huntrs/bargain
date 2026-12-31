@@ -95,6 +95,7 @@ _RATE_LIMITS: dict[str, tuple[int, int]] = {
     "marketplace-create": (60, 3600),
     "marketplace-photo": (120, 3600),
     "marketplace-si-draft": (30, 3600),
+    "marketplace-partner-apply": (5, 3600),
 }
 
 

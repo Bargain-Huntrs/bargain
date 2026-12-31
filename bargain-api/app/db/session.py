@@ -298,7 +298,8 @@ def ensure_marketplace_schema(db) -> None:
     """marketplace_items — the feed-first marketplace atomic unit (vision doc
     2026-12-30). Same idempotent lazy-DDL pattern as the extension schema."""
     try:
-        from app.db.models import MarketplaceItem
+        from app.db.models import MarketplaceItem, MarketplacePartner
+        MarketplacePartner.__table__.create(bind=db.get_bind(), checkfirst=True)
         MarketplaceItem.__table__.create(bind=db.get_bind(), checkfirst=True)
         db.commit()
     except Exception:

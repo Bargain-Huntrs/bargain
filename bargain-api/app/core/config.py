@@ -65,6 +65,14 @@ class Settings(BaseSettings):
     MARKETPLACE_RETURN_WINDOW_DAYS: int = 30
     # Buyer-confirm-or-timeout: days after dispatch before delivery is assumed
     MARKETPLACE_DELIVERY_TIMEOUT_DAYS: int = 7
+    # fraud firewall: payout NEVER releases at the moment of delivery confirmation.
+    # confirm-delivery is unauthenticated by design (guest checkout — the order id
+    # IS the buyer's credential), which means the seller knows it too: without a
+    # hold, a seller could self-confirm their own orders the second they mark
+    # dispatched and drain payout before any real delivery happens. 48h of
+    # dispute window is the cost of that open design — buyers who never click
+    # anything are exactly as protected as buyers who do.
+    MARKETPLACE_PAYOUT_HOLD_HOURS: int = 48
     # Flat-fee boost pricing — vision v1 simple
     MARKETPLACE_BOOST_PRICE: float = 5.0
     MARKETPLACE_BOOST_HOURS: int = 72

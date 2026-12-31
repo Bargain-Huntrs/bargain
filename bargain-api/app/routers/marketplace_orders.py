@@ -439,23 +439,14 @@ def confirm_delivery(order_id: str, db: Session = Depends(get_db)):
     order.status = "delivered"
     order.delivered_at = datetime.utcnow()
     db.commit()
-    transfer = None
-    if stripe_connect.stripe_configured():
-        try:
-            transfer = stripe_connect.release_payout(order, db)
-        except Exception as exc:
-            logger.error("payout release failed order=%s: %s", order.id, exc)
-    if transfer:
-        try:
-            from app.services import email_service
-            seller = db.query(User).filter(User.id == order.seller_id).first()
-            item = db.query(MarketplaceItem).filter(MarketplaceItem.id == order.item_id).first()
-            if seller and seller.email:
-                email_service.send_payout_released_seller(
-                    seller.email, item.title if item else "your item", float(order.seller_payout_amount))
-        except Exception as exc:
-            logger.error("payout notification failed order=%s: %s", order.id, exc)
-    return {"ok": True, "status": order.status, "payoutReleased": bool(transfer)}
+    # payout does NOT release here. confirm-delivery is unauthenticated by
+    # design (guest checkout — the order id is the buyer's only credential),
+    # and the seller knows the id too: instant release would let a seller
+    # self-confirm their own orders seconds after dispatch and drain payout
+    # before any real delivery exists. The sla sweep releases after
+    # MARKETPLACE_PAYOUT_HOLD_HOURS — time is the fraud firewall.
+    return {"ok": True, "status": order.status, "payoutReleased": False,
+            "payoutNote": "Payout releases to the seller after the dispute window"}
 
 
 # ─── seller payout onboarding ──────────────────────────────────────────────

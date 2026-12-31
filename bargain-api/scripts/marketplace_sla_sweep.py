@@ -58,6 +58,29 @@ def main() -> None:
             order.status = "delivered"
             order.delivered_at = now
             db.commit()
+            # no inline release — the unified hold pass below releases after
+            # MARKETPLACE_PAYOUT_HOLD_HOURS for timeout-confirmed and
+            # buyer-confirmed orders alike. time is the fraud firewall.
+
+        # ── 1a. payout release after the dispute hold ─────────────────────
+        # every delivered order — buyer-confirmed or timeout-confirmed —
+        # releases only after MARKETPLACE_PAYOUT_HOLD_HOURS past delivery.
+        # confirm-delivery is unauthenticated by design (guest checkout),
+        # so instant release would be a self-confirm fraud vector; the hold
+        # is what makes "prove yourself on a small shelf" mean something.
+        hold_hours = int(getattr(settings, "MARKETPLACE_PAYOUT_HOLD_HOURS", 48))
+        hold_cutoff = now - timedelta(hours=hold_hours)
+        deliverable = (
+            db.query(MarketplaceOrder)
+            .filter(MarketplaceOrder.status == "delivered")
+            .filter(MarketplaceOrder.delivered_at < hold_cutoff)
+            .filter(MarketplaceOrder.stripe_transfer_id.is_(None))
+            .all()
+        )
+        for order in deliverable:
+            if args.dry_run:
+                logger.info("would release payout order=%s delivered=%s", order.id, order.delivered_at)
+                continue
             try:
                 from app.services import stripe_connect
                 if stripe_connect.stripe_configured():

@@ -125,6 +125,8 @@ async def main():
                 "cj_pid": c.cj_pid, "cj_cost": c.cj_cost, "est_shipping": c.est_shipping,
                 "comps_median": c.comps_median, "comps_count": c.comps_count,
                 "suggested_price": c.suggested_price, "net_per_sale": c.net_per_sale,
+                "fbt_scale_delta": round(max(0.0, (c.est_shipping or 0) - 3.05), 2),
+                "creator_headroom_pct": c.creator_headroom,
                 "flags": c.flags, "note": c.confidence_note,
             }
             for c in candidates
@@ -135,7 +137,7 @@ async def main():
     buys = [c for c in candidates if c.verdict == "BUY"]
     print(f"\n=== {len(candidates)} candidates: {len(buys)} BUY ===")
     for c in candidates[:12]:
-        print(f"  [{c.verdict:16}] {c.term[:30]:32} cost=${c.cj_cost or 0:.2f} median=${(c.comps_median or 0):.2f} net=${(c.net_per_sale or 0):.2f} {','.join(c.flags[:2])}")
+        print(f"  [{c.verdict:16}] {c.term[:30]:32} cost=${c.cj_cost or 0:.2f} median=${(c.comps_median or 0):.2f} net=${(c.net_per_sale or 0):.2f} fbt+${round(max(0.0, (c.est_shipping or 0) - 3.05), 2):.2f} {','.join(c.flags[:2])}")
     print(f"\nreport: {REPORT_PATH}")
     print("NOTHING auto-lists — owner approval gate. Review then decide.")
 

@@ -62,6 +62,7 @@ class Candidate:
     suggested_price: Optional[float] = None
     net_per_sale: Optional[float] = None
     verdict: str = "UNKNOWN"
+    creator_headroom: float = 0.0
     flags: list = field(default_factory=list)
     confidence_note: str = ""
 
@@ -206,12 +207,44 @@ def margin_math(cj_cost: float, est_shipping: float, sale_price: float,
     """
     buyer_ship = TIKTOK_BUYER_SHIPPING if sale_price < FREE_SHIP_THRESHOLD else 0.0
     collected = sale_price + buyer_ship
-    fees = (collected * (TIKTOK_REFERRAL + creator_pct + STRIPE_PCT + RETURN_RESERVE)) + STRIPE_FIXED
+    # TikTok takes referral + creator commission — NOT Stripe (v3 fix 2026-12-31:
+    # TikTok processes payments itself; the referral fee is the full per-transaction
+    # cut — verified against TikTok Academy fee pages Dec 2026. The v2 model charged
+    # Stripe 2.9%+$0.30 on top, a phantom ~$1.20/sale that pushed marginal THINs
+    # to SKIP. Stripe constants remain for the own-marketplace channel, not this one.)
+    fees = collected * (TIKTOK_REFERRAL + creator_pct + RETURN_RESERVE)
     # Revenue includes what the buyer paid for shipping; cost includes the FULL
     # freight we pay CJ. (v2 bug caught same-day: netting freight by buyer_ship
     # while also counting buyer_ship as revenue double-counted the reimbursement
     # and inflated every margin by up to $5.99.)
     return round(collected - cj_cost - est_shipping - fees, 2)
+
+
+FBT_FULFILLMENT_MID = 3.05  # FBT weight-band midpoint 8-12oz (verified 2026-12-31 Seller Center rate card)
+
+
+def fbt_scale_delta(est_shipping: float) -> float:
+    """Informational scale-up margin delta: at volume, Fulfilled-by-TikTok replaces
+    per-order CJ freight with $2.75-3.16/unit weight-band fulfillment. Positive delta
+    = extra margin per unit at FBT scale. EXCLUDES bulk-inventory capital, inbound
+    freight to FBT warehouses, and storage past the 60-day free window — a scenario
+    comparison, not a verdict input. Validation stays dropship (zero inventory)."""
+    return round(max(0.0, est_shipping - FBT_FULFILLMENT_MID), 2)
+
+
+def creator_headroom(cj_cost: float, est_shipping: float, sale_price: float,
+                     floor: float = MIN_NET_SPREAD) -> float:
+    """Maximum creator-commission % at which net-per-sale still clears the spread
+    floor — the affiliate bidding headroom. TikTok creators sort products by
+    commission; knowing the ceiling means we can outbid competing sellers KNOWINGLY
+    instead of guessing. Closed form: net(pct) >= floor
+      pct <= (collected - cost - freight - floor)/collected - referral - return_reserve
+    Returns 0.0 when even 0% commission can't carry the floor (unviable product)."""
+    buyer_ship = TIKTOK_BUYER_SHIPPING if sale_price < FREE_SHIP_THRESHOLD else 0.0
+    collected = sale_price + buyer_ship
+    room = (collected - cj_cost - est_shipping - floor) / max(collected, 0.01) \
+           - TIKTOK_REFERRAL - RETURN_RESERVE
+    return round(max(0.0, room), 3)
 
 
 GENERIC_TOKENS = {"the","a","an","and","or","of","with","in","for","on","by","hot","new",
@@ -303,6 +336,7 @@ async def evaluate_term(term: str, cj_token: str, comps_lookup, max_products: in
             price = round(min(c.comps_median * 0.92, TARGET_SALE_MAX) - 0.01, 2)
             c.suggested_price = price
             c.net_per_sale = margin_math(c.cj_cost, c.est_shipping, price)
+            c.creator_headroom = creator_headroom(c.cj_cost, c.est_shipping, price)
             if c.comps_median > 8 * max(c.cj_cost, 0.01) and c.comps_median > 40:
                 # Premium-market mismatch signature (verified 2026-12-29): a $4.89
                 # CJ straightener brush "comped" at $170 median — every sold row was

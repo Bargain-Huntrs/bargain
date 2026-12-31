@@ -33,3 +33,9 @@ body {
 .theme-toggle .ti-moon { display: none; }
 .light .theme-toggle .ti-sun { display: none; }
 .light .theme-toggle .ti-moon { display: inline; }
+
+/* feed media — static photos breathe (homepage feed, 2026-12-31) */
+@keyframes feedscale {
+  from { transform: scale(1); }
+  to { transform: scale(1.08); }
+}

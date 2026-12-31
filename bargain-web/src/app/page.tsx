@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import HomePageContent from "@/app/HomePageContent";
+import HomeFeed from "@/app/HomeFeed";
 import { stringifyJsonLd } from "@/lib/jsonld";
 
 export const metadata: Metadata = {
@@ -48,7 +48,7 @@ export default function HomePage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: stringifyJsonLd(dealsJsonLd) }}
       />
-      <HomePageContent />
+      <HomeFeed />
     </>
   );
 }

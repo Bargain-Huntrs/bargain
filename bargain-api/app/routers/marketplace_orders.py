@@ -301,6 +301,25 @@ def get_order(order_id: str, db: Session = Depends(get_db)):
     return out
 
 
+@router.get("/orders/mine/list")
+def my_orders(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Buyer's own order history — account-linked orders plus any guest-checkout
+    orders placed under this account's email. The order page itself stays
+    id-keyed public; this is the authenticated index into it."""
+    rows = (db.query(MarketplaceOrder)
+            .filter((MarketplaceOrder.buyer_user_id == current_user.id) |
+                    (MarketplaceOrder.buyer_email == current_user.email))
+            .order_by(MarketplaceOrder.created_at.desc()).limit(100).all())
+    out = []
+    for o in rows:
+        item = db.query(MarketplaceItem).filter(MarketplaceItem.id == o.item_id).first()
+        p = _order_payload(o, "buyer")
+        p["itemTitle"] = item.title if item else None
+        p["itemPhotos"] = (item.photos or [])[:1] if item else []
+        out.append(p)
+    return {"orders": out}
+
+
 # ─── seller side ───────────────────────────────────────────────────────────
 
 @router.get("/seller/orders")

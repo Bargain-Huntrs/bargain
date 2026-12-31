@@ -2231,6 +2231,11 @@ export async function confirmMarketplaceDelivery(orderId: string): Promise<{ ok:
   return fetchPublic(`/api/v1/marketplace/orders/${orderId}/confirm-delivery`, { method: "POST" });
 }
 
+export async function getMyOrders(token: string): Promise<MarketplaceOrder[]> {
+  const data = await fetchWithAuth("/api/v1/marketplace/orders/mine/list", token);
+  return data.orders || [];
+}
+
 export async function requestMarketplaceReturn(orderId: string, reason?: string, reasonCode?: string, photoUrls?: string[]): Promise<{ returnId: string; status: string; resolution?: string; refunded: boolean; message: string }> {
   return fetchPublic(`/api/v1/marketplace/returns`, {
     method: "POST",

@@ -185,6 +185,12 @@ export default function Header() {
           ) : isAuthenticated ? (
             <>
               <Link
+                href="/orders"
+                className="rounded-lg px-3 py-2 text-sm font-medium text-zinc-600 transition-colors hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+              >
+                Orders
+              </Link>
+              <Link
                 href="/dashboard"
                 className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-zinc-800 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-200"
               >
@@ -282,6 +288,13 @@ export default function Header() {
                   className="block rounded-xl bg-zinc-900 px-4 py-2.5 text-center text-sm font-semibold text-white dark:bg-zinc-50 dark:text-zinc-900"
                 >
                   Dashboard
+                </Link>
+                <Link
+                  href="/orders"
+                  onClick={() => setMenuOpen(false)}
+                  className="block rounded-xl border border-zinc-200 px-4 py-2.5 text-center text-sm font-medium text-zinc-700 dark:border-zinc-800 dark:text-zinc-300"
+                >
+                  Your orders
                 </Link>
                 <button
                   onClick={() => { logout(); setMenuOpen(false); }}

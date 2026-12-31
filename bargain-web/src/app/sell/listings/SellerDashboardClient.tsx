@@ -255,7 +255,7 @@ export default function SellerDashboardClient() {
                       ${o.totalPrice.toFixed(2)} · your payout ${o.sellerPayoutAmount?.toFixed(2) ?? "—"}
                     </p>
                     <p className={`text-xs mt-1 font-semibold ${o.status === "paid" ? "text-emerald-400" : "text-[#9c9c9c]"}`}>
-                      {ORDER_STATUS[o.status] || o.status}
+                      {o.fulfillmentTier === "same_day" && o.status === "paid" ? "COURIER PICKUP — pack it, no label needed" : ORDER_STATUS[o.status] || o.status}
                       {o.status === "paid" && o.dispatchDeadline && (
                         <span className="text-[#888] font-normal"> — ships by {new Date(o.dispatchDeadline).toLocaleDateString()}</span>
                       )}
@@ -264,13 +264,18 @@ export default function SellerDashboardClient() {
                 </div>
                 {o.status === "paid" && o.shippingAddress && (
                   <div className="mt-3 rounded-xl bg-[#0d0d0d] border border-[#222] px-4 py-3 text-sm">
-                    <p className="text-[11px] uppercase tracking-wider text-[#777] mb-1">ship to</p>
+                    <p className="text-[11px] uppercase tracking-wider text-[#777] mb-1">{o.fulfillmentTier === "same_day" ? "courier delivers to" : "ship to"}</p>
                     <p>{o.shippingAddress.name}</p>
                     <p className="text-[#9c9c9c]">{o.shippingAddress.line1}{o.shippingAddress.line2 ? `, ${o.shippingAddress.line2}` : ""}</p>
                     <p className="text-[#9c9c9c]">{o.shippingAddress.city}, {o.shippingAddress.state} {o.shippingAddress.postal_code}</p>
                   </div>
                 )}
-                {o.status === "paid" && (
+                {o.status === "paid" && o.fulfillmentTier === "same_day" && (
+                  <div className="mt-3 rounded-xl border border-emerald-900/50 bg-emerald-950/20 px-4 py-3 text-sm text-emerald-300">
+                    A courier is being dispatched to your pickup address — pack the item and have it ready. No carrier label, no post office.
+                  </div>
+                )}
+                {o.status === "paid" && o.fulfillmentTier !== "same_day" && (
                   <div className="mt-3 flex gap-2 flex-wrap">
                     <input placeholder="carrier (usps, ups, fedex…)"
                       value={dispatchForms[o.id]?.carrier || ""}

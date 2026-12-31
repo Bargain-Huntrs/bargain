@@ -2275,6 +2275,10 @@ export interface AdminReturn {
   requestedAt: string | null; buyerEmail: string | null; orderStatus: string | null;
   totalPrice: number | null; itemTitle: string | null; itemPhotos: string[];
 }
+export async function getSellerReturns(token: string): Promise<AdminReturn[]> {
+  const data = await fetchWithAuth("/api/v1/marketplace/seller/returns", token);
+  return data.returns || [];
+}
 export async function getReturnsQueue(token: string): Promise<AdminReturn[]> {
   const data = await fetchWithAuth("/api/v1/marketplace/returns/admin/queue", token);
   return data.queue || [];

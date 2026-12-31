@@ -9,7 +9,8 @@ import {
   getMyMarketplaceItems, getSellerOrders, getPayoutStatus, onboardPayouts,
   dispatchSellerOrder, boostMarketplaceItem, delistMarketplaceItem, marketplacePhotoUrl,
   getPartnerStatus, setPickupAddress, getSellerStanding,
-  type SellerStanding,
+  getSellerReturns,
+  type SellerStanding, type AdminReturn,
   type MarketplaceItem, type MarketplaceOrder, type PickupAddress,
 } from "@/lib/api";
 import WarehouseTab from "./WarehouseTab";
@@ -32,10 +33,12 @@ export default function SellerDashboardClient() {
   const [pickupForm, setPickupForm] = useState({ street: "", city: "", state: "", zip: "", instructions: "" });
   const [pickupOpen, setPickupOpen] = useState(false);
   const [standing, setStanding] = useState<SellerStanding | null>(null);
+  const [returns, setReturns] = useState<AdminReturn[]>([]);
 
   function load(t: string) {
     getMyMarketplaceItems(t).then(setItems).catch(() => {});
     getSellerOrders(t).then(setOrders).catch(() => {});
+    getSellerReturns(t).then(setReturns).catch(() => {});
     getPayoutStatus(t).then(setPayout).catch(() => {});
     getSellerStanding(t).then(setStanding).catch(() => {});
     getPartnerStatus(t).then((ps) => {
@@ -310,7 +313,28 @@ export default function SellerDashboardClient() {
           <WarehouseTab token={token} items={items} />
         )}
 
-        {tab === "orders" && (
+                {returns.length > 0 && (
+          <div className="mb-6 rounded-2xl border border-amber-900/40 bg-[#141414] p-4">
+            <p className="text-xs font-bold uppercase tracking-wider text-amber-300/90 mb-2">
+              returns against your sales ({returns.filter((r) => r.status !== "refunded" && r.status !== "denied").length} open)
+            </p>
+            <div className="space-y-2">
+              {returns.slice(0, 5).map((r) => (
+                <div key={r.id} className="flex items-center gap-3 text-xs">
+                  {r.itemPhotos?.[0] && <img src={r.itemPhotos[0]} alt="" className="h-9 w-9 rounded-lg object-cover shrink-0" />}
+                  <div className="flex-1 min-w-0">
+                    <p className="truncate text-[#d9d9d9]">{r.itemTitle || "item"}</p>
+                    <p className="text-[#888]">{r.reasonCode?.replace(/_/g, " ") || "return"} · <span className={r.status === "refunded" ? "text-emerald-400" : r.status === "denied" ? "text-red-400" : "text-amber-300"}>{r.status}</span>{r.shippingPaidBy === "seller" ? " · return shipping on you" : ""}</p>
+                  </div>
+                  <span className="text-[#777] shrink-0">{r.requestedAt ? new Date(r.requestedAt).toLocaleDateString() : ""}</span>
+                </div>
+              ))}
+            </div>
+            <p className="text-[11px] text-[#777] mt-2">returns review is human on both sides — nothing debits without evidence getting read.</p>
+          </div>
+        )}
+
+{tab === "orders" && (
           <div className="mt-4 space-y-3">
             {orders.length === 0 && (
               <p className="text-sm text-[#777] py-10 text-center">No orders yet — when the feed sells something, it lands here.</p>

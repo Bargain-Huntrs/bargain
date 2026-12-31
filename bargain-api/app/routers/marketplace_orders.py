@@ -730,6 +730,32 @@ def _return_payload(ret, order, item, buyer_note: bool = True) -> dict:
     }
 
 
+@router.get("/seller/returns")
+def seller_returns(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """The seller's persistent surface for returns against their sales — the
+    email is a moment, this is the record."""
+    rows = (db.query(MarketplaceReturn)
+            .join(MarketplaceOrder, MarketplaceOrder.id == MarketplaceReturn.order_id)
+            .filter(MarketplaceOrder.seller_id == current_user.id)
+            .order_by(MarketplaceReturn.requested_at.desc()).limit(100).all())
+    out = []
+    for ret in rows:
+        order = db.query(MarketplaceOrder).filter(MarketplaceOrder.id == ret.order_id).first()
+        item = db.query(MarketplaceItem).filter(MarketplaceItem.id == order.item_id).first() if order else None
+        out.append({
+            "id": str(ret.id), "orderId": str(ret.order_id),
+            "status": ret.status, "resolution": ret.resolution,
+            "reasonCode": ret.reason_code, "reason": ret.reason,
+            "photoUrls": ret.photo_urls or [],
+            "refundAmount": float(ret.refund_amount) if ret.refund_amount else None,
+            "shippingPaidBy": ret.return_shipping_paid_by,
+            "requestedAt": ret.requested_at.isoformat() if ret.requested_at else None,
+            "itemTitle": item.title if item else None,
+            "itemPhotos": (item.photos or [])[:1] if item else [],
+        })
+    return {"returns": out}
+
+
 @router.get("/returns/admin/queue")
 def admin_returns_queue(db: Session = Depends(get_db), admin: User = Depends(require_admin)):
     rows = db.query(MarketplaceReturn).filter(

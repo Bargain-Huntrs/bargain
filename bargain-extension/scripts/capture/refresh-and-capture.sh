@@ -5,7 +5,7 @@
 set -e
 cd "$(dirname "$0")"
 RT=$(python3 -c "import json; print(json.load(open('/tmp/lens-auth.json'))['refreshToken'])")
-curl -s -X POST "https://api.bargainhuntrs.com/api/v1/auth/refresh" -H "Content-Type: application/json" \
+curl -s -X POST -A "Mozilla/5.0" "https://api.bargainhuntrs.com/api/v1/auth/extension/refresh" -H "Content-Type: application/json" \
   -d "{\"token\":\"$RT\"}" -o /tmp/lens-refresh.json
 python3 -c "
 import json, sys

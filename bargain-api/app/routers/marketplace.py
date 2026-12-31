@@ -1149,3 +1149,29 @@ async def web_lens_query(
         "sampleComps": snapshot.sample_comps or [],
         "negative": bool(snapshot.negative),
     }
+
+
+@router.get("/feed-likes/batch")
+async def batch_feed_likes(target_type: str, target_ids: str, db: Session = Depends(get_db)):
+    """One-shot like counts (with recency splits) for a set of feed cards —
+    the hot rail can't afford per-card roundtrips. target_ids is a comma-
+    separated list, capped at 60. Returns counts + last-24h counts so the
+    client can score momentum ('hot' is velocity, not totals)."""
+    if target_type not in ("item", "deal"):
+        raise HTTPException(status_code=422, detail="target_type must be item or deal")
+    ids = [x.strip() for x in target_ids.split(",") if x.strip()][:60]
+    if not ids:
+        return {"counts": {}}
+    _ensure_feed_likes_table(db)
+    from sqlalchemy import text as _t
+    params = {f"id{i}": v for i, v in enumerate(ids)}
+    in_clause = ", ".join(f":id{i}" for i in range(len(params)))
+    rows = db.execute(_t(f"""
+        SELECT target_id,
+               COUNT(*) AS total,
+               COUNT(*) FILTER (WHERE created_at > NOW() - INTERVAL '24 hours') AS recent
+        FROM feed_likes
+        WHERE target_type = :tt AND target_id IN ({in_clause})
+        GROUP BY target_id
+    """), {**params, "tt": target_type}).mappings().all()
+    return {"counts": {r["target_id"]: {"total": r["total"], "recent": r["recent"]} for r in rows}}

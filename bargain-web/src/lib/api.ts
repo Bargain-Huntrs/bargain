@@ -2493,3 +2493,9 @@ export async function sendDmMessage(token: string, threadId: string, body: strin
     body: JSON.stringify({ body }),
   });
 }
+
+export async function batchFeedLikes(targetType: "item" | "deal", targetIds: string[]): Promise<Record<string, { total: number; recent: number }>> {
+  if (targetIds.length === 0) return {};
+  const data = await fetchPublic(`/api/v1/marketplace/feed-likes/batch?target_type=${targetType}&target_ids=${targetIds.map(encodeURIComponent).join(",")}`);
+  return data.counts || {};
+}

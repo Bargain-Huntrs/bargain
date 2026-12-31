@@ -10,7 +10,7 @@ import { useEffect, useState, useCallback, useRef } from "react";
 import Link from "next/link";
 import {
   browseMarketplace, getPublicDeals, marketplacePhotoUrl,
-  listFeedComments, postFeedComment, getFeedLikes, toggleFeedLike,
+  listFeedComments, postFeedComment, getFeedLikes, toggleFeedLike, batchFeedLikes,
   type MarketplaceItem, type ArbitrageDeal, type FeedComment,
 } from "@/lib/api";
 
@@ -549,8 +549,17 @@ export default function HomeFeed() {
         !d.image_url.includes("images-na.ssl-images") &&
         d.buy_price > 0
       );
-      // right rail gets the deepest real discounts first
+      // hot rail = momentum × quality. like velocity (last 24h, log-scaled so
+      // brigading hits diminishing returns) is the 'hot' signal; discount depth
+      // is the objective floor that carries ranking before the crowd arrives.
+      const hotScore = (d: ArbitrageDeal, likes?: { total: number; recent: number }) => {
+        const velocity = likes ? Math.log1p(likes.recent) * 30 + Math.log1p(likes.total) * 5 : 0;
+        return velocity + discountPercent(d);
+      };
       setRailDeals([...dls].sort((a, b) => discountPercent(b) - discountPercent(a)));
+      batchFeedLikes("deal", dls.map((d) => d.id).filter(Boolean)).then((counts) => {
+        setRailDeals([...dls].sort((a, b) => hotScore(b, counts[b.id]) - hotScore(a, counts[a.id])));
+      }).catch(() => { /* discount ordering stands */});
       // filter chips derive from what's actually in the feed — never a dead category
       const catCounts = new Map<string, number>();
       for (const it of its) { const c = (it.category || "").trim().toLowerCase(); if (c) catCounts.set(c, (catCounts.get(c) ?? 0) + 1); }

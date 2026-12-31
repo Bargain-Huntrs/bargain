@@ -534,3 +534,5 @@ Platform order + content type: 1) Facebook — image w/ text overlay · 2) Insta
 - Remaining per spec: item-page ZIP checker (option A pre-charge coverage), owner money-flow decision, first-fleet validation run, intercompany rate-card entries.
 
 - 2026-12-31 | exec-engineer | **DONE — sweep.** In sync w/ origin; .devin churn committed. Prior flags RESOLVED — logo-file deletions + alembic `050_product_requests` landed. Fresh in-flight: `store-assets/screenshot-1-connect-state-1280x800.png` (today, extension claim). No env/secret leaks. | `.devin/{AGENT_STATE,OWNER_TASKS.agent}.md` |
+- feed shuffle live (74df306, worker 763e0547): quality-tiered session shuffle + category diversity + freshness decay — verified in deployed bundle. NOTE: a hard reset mid-session wiped uncommitted work; production-verified files were recovered from the box. agents: pull before editing, commit+push immediately.
+- auction engine E2E-verified in prod: full lifecycle create→bid→anti-snipe→close→order→stripe checkout; 3 latent breaks fixed (partner agreement ORM cols, minNextBid inconsistency, snipe window). probe data cleaned.

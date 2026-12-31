@@ -561,3 +561,50 @@ That's the whole deal — you hunted it, you shipped it, you kept 90%.
 The BargainHuntrs Team"""
     return _send_email(email, f"Payout released — ${amount:.2f}", _text_to_html(text), text)
 
+
+def send_order_auto_completed_buyer(email: str, order_id: str, item_title: str) -> bool:
+    text = f"""Hi,
+
+Your order for {item_title} has been marked delivered — the delivery window
+closed with no issues reported, so the order is complete and the seller's
+payout is released.
+
+If something IS wrong, you are still fully covered: 30-day returns, any
+reason, from right here:
+https://www.bargainhuntrs.com/orders
+
+The BargainHuntrs Team"""
+    return _send_email(email, f"Order complete — {item_title[:60]}", _text_to_html(text), text)
+
+
+def send_ship_default_cancel_buyer(email: str, item_title: str, amount: float) -> bool:
+    text = f"""Hi,
+
+We're cancelling your order for {item_title} and refunding you in full:
+${amount:.2f} lands back on your card within a few days depending on your bank.
+
+Why: the seller didn't ship within the dispatch window — that's a hard rule
+here, and when it breaks, you never wait wondering. Full refund, automatically,
+no need to ask.
+
+Sorry this one fell through — the feed has new finds daily.
+
+The BargainHuntrs Team"""
+    return _send_email(email, f"Order cancelled + full refund — ${amount:.2f}", _text_to_html(text), text)
+
+
+def send_ship_default_notice_seller(email: str, item_title: str) -> bool:
+    text = f"""Hi,
+
+Your sale of {item_title} was cancelled and the buyer fully refunded — the
+dispatch deadline passed without tracking, and unshipped orders can't sit
+open on this marketplace.
+
+This counts against your ship-on-time rate, which is part of your seller
+standing. Sellers who keep missing the window don't stay on the platform —
+the 2-business-day standard is the whole trust machine.
+
+If this was a one-off, your next sale is a fresh chance to be early.
+
+The BargainHuntrs Team"""
+    return _send_email(email, f"Sale cancelled — dispatch deadline missed", _text_to_html(text), text)

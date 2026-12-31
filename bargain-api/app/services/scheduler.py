@@ -169,6 +169,7 @@ class ScanScheduler:
             self._property_refresh_task = asyncio.create_task(self._run_property_refresh_loop())
         # Start the Impact conversion sync loop (every 6 hours)
         self._conversion_sync_task = asyncio.create_task(self._run_conversion_sync_loop())
+        self._marketplace_sla_task = asyncio.create_task(self._run_marketplace_sla_loop())
         # Deliver delayed email alerts after FREE-tier delay / quiet hours
         self._alert_delivery_task = asyncio.create_task(self._run_alert_delivery_loop())
         # Refresh watchlist prices and emit target-price alerts
@@ -1269,6 +1270,35 @@ class ScanScheduler:
                 await asyncio.sleep(60 * 60)
             except asyncio.CancelledError:
                 logger.info("Watchlist scan loop cancelled")
+                break
+
+
+    async def _run_marketplace_sla_loop(self):
+        """Hourly marketplace SLA sweep — delivery timeouts auto-complete
+        (payout releases), ship-defaults cancel + refund. The watchdog the
+        order state machine was designed around."""
+        from app.services.marketplace_sla import sweep_marketplace_sla
+
+        logger.info("Marketplace SLA sweep loop started (hourly)")
+        try:
+            await asyncio.sleep(100)
+        except asyncio.CancelledError:
+            return
+        while self._running:
+            await asyncio.sleep(0)
+            db = SessionLocal()
+            try:
+                stats = sweep_marketplace_sla(db)
+                if stats.get("auto_completed") or stats.get("ship_defaults") or stats.get("errors"):
+                    logger.info(f"Marketplace SLA sweep: {stats}")
+            except Exception as e:
+                logger.error(f"Marketplace SLA sweep loop error: {e}", exc_info=True)
+            finally:
+                db.close()
+            try:
+                await asyncio.sleep(3600)
+            except asyncio.CancelledError:
+                logger.info("Marketplace SLA sweep loop cancelled")
                 break
 
     async def _run_conversion_sync_loop(self):

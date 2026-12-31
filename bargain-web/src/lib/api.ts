@@ -2369,6 +2369,19 @@ export async function getSellerStanding(token: string): Promise<SellerStanding> 
   return fetchWithAuth("/api/v1/marketplace/seller/standing", token);
 }
 
+export interface SellerEarningsWindow {
+  orderCount: number; grossSales: number; refunds: number; netSales: number;
+  commission: number; netEarnings: number; refundRate: number;
+  boost: { spend: number; attributedSales: number; attributedOrders: number; organicSales: number; expenseRatio: number | null };
+  vsPreceding?: { netEarningsPct: number | null; netSalesPct: number | null; grossSalesPct: number | null; ordersPct: number | null };
+}
+export interface SellerEarnings {
+  days: number; current: SellerEarningsWindow; prior: SellerEarningsWindow; note: string;
+}
+export async function getSellerEarnings(token: string, days = 30): Promise<SellerEarnings> {
+  return fetchWithAuth(`/api/v1/marketplace/seller/earnings?days=${days}`, token);
+}
+
 export async function getMyOrders(token: string): Promise<MarketplaceOrder[]> {
   const data = await fetchWithAuth("/api/v1/marketplace/orders/mine/list", token);
   return data.orders || [];

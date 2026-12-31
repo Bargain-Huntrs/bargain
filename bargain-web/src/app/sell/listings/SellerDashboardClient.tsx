@@ -14,6 +14,7 @@ import {
   type MarketplaceItem, type MarketplaceOrder, type PickupAddress,
 } from "@/lib/api";
 import WarehouseTab from "./WarehouseTab";
+import EarningsPanel from "./EarningsPanel";
 
 const ORDER_STATUS: Record<string, string> = {
   created: "awaiting payment", paid: "SHIP IT NOW", dispatched: "in transit",
@@ -25,7 +26,7 @@ export default function SellerDashboardClient() {
   const [items, setItems] = useState<MarketplaceItem[]>([]);
   const [orders, setOrders] = useState<MarketplaceOrder[]>([]);
   const [payout, setPayout] = useState<{ onboarded: boolean; payoutsEnabled: boolean; throttled: boolean; provenOrders: number } | null>(null);
-  const [tab, setTab] = useState<"orders" | "listings" | "warehouse">("orders");
+  const [tab, setTab] = useState<"earnings" | "orders" | "listings" | "warehouse">("earnings");
   const [dispatchForms, setDispatchForms] = useState<Record<string, { carrier: string; tracking: string }>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -301,13 +302,17 @@ export default function SellerDashboardClient() {
 
         {/* tabs */}
         <div className="mt-6 flex gap-2">
-          {(["orders", "listings", "warehouse"] as const).map((t) => (
+          {(["earnings", "orders", "listings", "warehouse"] as const).map((t) => (
             <button key={t} onClick={() => setTab(t)}
               className={`rounded-lg px-4 py-2 text-sm font-medium ${tab === t ? "bg-emerald-500 text-black" : "bg-[#161616] text-[#9c9c9c] border border-[#232323]"}`}>
-              {t === "orders" ? `Orders${awaitingDispatch.length ? ` (${awaitingDispatch.length} to ship)` : ""}` : "Listings"}
+              {t === "orders" ? `Orders${awaitingDispatch.length ? ` (${awaitingDispatch.length} to ship)` : ""}` : t === "earnings" ? "Earnings" : t === "warehouse" ? "Warehouse" : "Listings"}
             </button>
           ))}
         </div>
+
+        {tab === "earnings" && token && (
+          <EarningsPanel token={token} />
+        )}
 
         {tab === "warehouse" && token && (
           <WarehouseTab token={token} items={items} />

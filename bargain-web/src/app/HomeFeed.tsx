@@ -24,6 +24,41 @@ function discountPercent(deal: ArbitrageDeal): number {
   return Math.round(((deal.historical_avg - deal.buy_price) / deal.historical_avg) * 100);
 }
 
+function bigImageUrl(url: string): string {
+  // amazon image urls are parameterizable — upgrade thumbnail modifiers
+  // (_AC_SR240,220_ etc) to the large render; non-amazon urls pass through
+  return url.replace(/\._AC_[A-Z0-9,]+_\./, "._AC_SL1500_.");
+}
+
+const FEED_ZOOM: Record<number, string> = {
+  14: "animate-[feedscale_14s_ease-in-out_infinite_alternate]",
+  16: "animate-[feedscale_16s_ease-in-out_infinite_alternate]",
+};
+
+function FeedMedia({ src, alt, zoomSecs }: { src: string; alt: string; zoomSecs: number }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return <div className="absolute inset-0 bg-gradient-to-br from-emerald-950 via-zinc-900 to-black" />;
+  const big = bigImageUrl(src);
+  return (
+    <>
+      {/* blurred self-fill — the letterbox trick: any image becomes cinematic */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={big} alt="" aria-hidden referrerPolicy="no-referrer"
+        className="absolute inset-0 h-full w-full object-cover scale-110 blur-2xl opacity-40" />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={big} alt={alt} referrerPolicy="no-referrer" onError={() => setFailed(true)}
+        onLoad={(e) => {
+          // dead-image detection: legacy amazon urls serve a 1x1 tracking gif
+          // that LOADS successfully — onerror never fires. a real product
+          // photo is never this small.
+          const img = e.currentTarget;
+          if (img.naturalWidth < 50 || img.naturalHeight < 50) setFailed(true);
+        }}
+        className={`absolute inset-0 h-full w-full object-contain ${FEED_ZOOM[zoomSecs] ?? FEED_ZOOM[16]}`} />
+    </>
+  );
+}
+
 function shareOrCopy(title: string, url: string) {
   if (typeof navigator !== "undefined" && navigator.share) {
     navigator.share({ title, url }).catch(() => {});
@@ -68,9 +103,7 @@ function MarketplaceCard({ item }: { item: MarketplaceItem }) {
   return (
     <div className="relative h-full w-full overflow-hidden bg-black">
       {photo ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={photo} alt={item.title}
-          className="absolute inset-0 h-full w-full object-cover animate-[feedscale_14s_ease-in-out_infinite_alternate]" />
+        <FeedMedia src={photo} alt={item.title} zoomSecs={14} />
       ) : (
         <div className="absolute inset-0 bg-gradient-to-br from-emerald-950 via-zinc-900 to-black" />
       )}
@@ -119,9 +152,7 @@ function DealCard({ deal }: { deal: ArbitrageDeal }) {
   return (
     <div className="relative h-full w-full overflow-hidden bg-black">
       {deal.image_url ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={deal.image_url} alt={deal.title}
-          className="absolute inset-0 h-full w-full object-cover opacity-90 animate-[feedscale_16s_ease-in-out_infinite_alternate]" />
+        <FeedMedia src={deal.image_url} alt={deal.title} zoomSecs={16} />
       ) : (
         <div className="absolute inset-0 bg-gradient-to-br from-zinc-900 via-zinc-950 to-black" />
       )}

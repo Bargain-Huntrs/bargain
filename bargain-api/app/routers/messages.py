@@ -58,6 +58,32 @@ def _ensure_message_tables(db: Session) -> None:
     db.commit()
 
 
+
+def _notify_new_message(db: Session, thread_id, sender: User, body: str, mid) -> None:
+    """Email nudge — exactly once per unread batch. If unread mail from this
+    sender already sits in the thread, the recipient was already nudged;
+    silence is the anti-spam feature, not a missing one. Never raises."""
+    try:
+        me = str(sender.id)
+        t = db.execute(sqltext("SELECT user_a, user_b FROM dm_threads WHERE id = :tid"), {"tid": thread_id}).mappings().first()
+        if not t:
+            return
+        other = str(t["user_a"]) if str(t["user_b"]) == me else str(t["user_b"])
+        prior_unread = db.execute(sqltext("""
+            SELECT COUNT(*) AS n FROM dm_messages
+            WHERE thread_id = :tid AND sender_id = :sid AND read_at IS NULL AND id != :mid
+        """), {"tid": thread_id, "sid": me, "mid": mid}).mappings().first()["n"]
+        if prior_unread != 0:
+            return
+        recipient = db.query(User).filter(User.id == other).first()
+        if recipient and recipient.email:
+            from app.services import email_service
+            sender_name = getattr(sender, "first_name", None) or "A hunter"
+            email_service.send_new_message_notice(recipient.email, sender_name, body.strip()[:140])
+    except Exception as exc:
+        logger.warning("dm notify failed thread=%s: %s", thread_id, exc)
+
+
 def _pair(a, b):
     """Canonical ordering so a thread between two users is unique regardless
     of who started it."""
@@ -106,6 +132,7 @@ async def start_thread(
     """), {"id": mid, "tid": thread_id, "sid": current_user.id, "body": payload.body.strip()[:2000]})
     db.execute(sqltext("UPDATE dm_threads SET last_message_at = NOW() WHERE id = :tid"), {"tid": thread_id})
     db.commit()
+    _notify_new_message(db, thread_id, current_user, payload.body, mid)
     return {"ok": True, "threadId": str(thread_id)}
 
 
@@ -217,4 +244,5 @@ async def send_message(
     """), {"id": mid, "tid": thread_id, "sid": current_user.id, "body": payload.body.strip()[:2000]})
     db.execute(sqltext("UPDATE dm_threads SET last_message_at = NOW() WHERE id = :tid"), {"tid": thread_id})
     db.commit()
+    _notify_new_message(db, thread_id, current_user, payload.body, mid)
     return {"ok": True, "id": str(mid)}

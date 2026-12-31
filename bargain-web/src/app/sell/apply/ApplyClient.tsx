@@ -5,7 +5,7 @@ import Link from "next/link";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { authService } from "@/lib/authService";
-import { applyMarketplacePartner, getMarketplacePartnerStatus, MarketplacePartnerStatus } from "@/lib/api";
+import { applyMarketplacePartner, getMarketplacePartnerStatus, MarketplacePartnerStatus, acceptSellerAgreement } from "@/lib/api";
 
 export default function ApplyClient() {
   const [token, setToken] = useState<string | null>(null);
@@ -31,6 +31,10 @@ export default function ApplyClient() {
     if (!token) return;
     setBusy(true); setError(null);
     try {
+      // clickwrap: applying is the acceptance moment — recorded, versioned,
+      // timestamped. the publish gate checks the same row, so the seller
+      // never hits a second wall later.
+      try { await acceptSellerAgreement(token); } catch { /* acceptance is re-asked at publish if this fails */ }
       await applyMarketplacePartner(token);
       const fresh = await getMarketplacePartnerStatus(token);
       setStatus(fresh);
@@ -122,6 +126,10 @@ export default function ApplyClient() {
                 {busy ? "applying…" : "Apply to sell"}
               </button>
               <p className="text-xs text-[#666] mt-4">One click — no essays, no forms. Reviewed by a person.</p>
+              <p className="text-xs text-[#666] mt-2">
+                By applying you agree to the{" "}
+                <Link href="/sell/agreement" className="text-emerald-400 underline underline-offset-2">Partner Seller Agreement</Link>.
+              </p>
             </div>
           </div>
         )}

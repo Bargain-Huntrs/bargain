@@ -608,3 +608,16 @@ If this was a one-off, your next sale is a fresh chance to be early.
 
 The BargainHuntrs Team"""
     return _send_email(email, f"Sale cancelled — dispatch deadline missed", _text_to_html(text), text)
+
+def send_new_message_notice(email: str, sender_label: str, preview: str) -> bool:
+    text = f"""Hi,
+
+{sender_label} sent you a message on BargainHuntrs:
+
+"{preview}"
+
+Read and reply:
+https://www.bargainhuntrs.com/messages
+
+The BargainHuntrs Team"""
+    return _send_email(email, "New message on BargainHuntrs", _text_to_html(text), text)

@@ -45,6 +45,7 @@ class Settings(BaseSettings):
     STRIPE_API_KEY: str = ""
     STRIPE_SECRET_KEY: str = ""
     STRIPE_WEBHOOK_SECRET: str = ""
+    STRIPE_MARKETPLACE_WEBHOOK_SECRET: str = ""  # dedicated endpoint secret — falls back to the shared one
     STRIPE_PRICE_FREE: str = ""
     STRIPE_PRICE_HUNTER: str = ""
     STRIPE_PRICE_PRO: str = ""

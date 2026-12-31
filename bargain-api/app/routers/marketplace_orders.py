@@ -217,7 +217,8 @@ async def marketplace_webhook(request: Request, db: Session = Depends(get_db)):
     payload = await request.body()
     sig = request.headers.get("Stripe-Signature", "")
     try:
-        event = stripe.Webhook.construct_event(payload, sig, settings.STRIPE_WEBHOOK_SECRET)
+        wh_secret = settings.STRIPE_MARKETPLACE_WEBHOOK_SECRET or settings.STRIPE_WEBHOOK_SECRET
+        event = stripe.Webhook.construct_event(payload, sig, wh_secret)
     except Exception:
         raise HTTPException(status_code=400, detail="invalid signature")
 

@@ -263,9 +263,13 @@ def handle_webhook(payload: bytes, signature: str, db: Session) -> dict[str, Any
         Dict describing the processed event.
     """
     try:
-        event = stripe.Webhook.construct_event(
+        stripe.Webhook.construct_event(
             payload, signature, settings.STRIPE_WEBHOOK_SECRET
         )
+        # plain-dict semantics — stripe v17 StripeObject dropped .get(); the
+        # payload IS the event, construct_event is the signature check only.
+        import json as _json
+        event = _json.loads(payload)
     except stripe.error.SignatureVerificationError:
         logger.warning("Stripe webhook signature verification failed")
         return {"received": False, "error": "Invalid signature"}

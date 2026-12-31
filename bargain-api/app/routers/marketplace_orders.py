@@ -218,10 +218,14 @@ async def marketplace_webhook(request: Request, db: Session = Depends(get_db)):
     sig = request.headers.get("Stripe-Signature", "")
     try:
         wh_secret = settings.STRIPE_MARKETPLACE_WEBHOOK_SECRET or settings.STRIPE_WEBHOOK_SECRET
-        event = stripe.Webhook.construct_event(payload, sig, wh_secret)
+        stripe.Webhook.construct_event(payload, sig, wh_secret)
     except Exception:
         raise HTTPException(status_code=400, detail="invalid signature")
 
+    # plain-dict semantics — stripe v17 StripeObject dropped .get() (500'd every
+    # event; latent since the money path shipped). the payload IS the event.
+    import json as _json
+    event = _json.loads(payload)
     obj = event["data"]["object"]
     kind = (obj.get("metadata") or {}).get("kind")
 

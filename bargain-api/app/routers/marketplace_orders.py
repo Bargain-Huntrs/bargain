@@ -23,7 +23,7 @@ from app.core.config import settings
 from app.db.session import get_db
 from app.db.models import (
     User, MarketplaceItem, MarketplaceOrder, MarketplaceReturn,
-    MarketplaceBoostPayment, SellerPayoutAccount,
+    MarketplaceBoostPayment, SellerPayoutAccount, MarketplacePartner,
 )
 from app.routers.auth import get_current_user
 from app.services import stripe_connect
@@ -225,6 +225,38 @@ async def marketplace_webhook(request: Request, db: Session = Depends(get_db)):
                             order.dispatch_deadline.strftime("%a %b %d"))
             except Exception as exc:
                 logger.error("order paid notifications failed order=%s: %s", order.id, exc)
+
+            # prime same-day activation — the moat. doctrine: an upgrade, never
+            # a dependency. any failure anywhere in this block = the order simply
+            # stays on the standard carrier tier. (spec: docs/PRIME_SAMEDAY_INTEGRATION.md)
+            try:
+                from app.services import prime_delivery
+                if prime_delivery.prime_configured() and order.seller_id:
+                    buyer_zip = (order.shipping_address or {}).get("postal_code")
+                    if prime_delivery.zip_in_coverage(buyer_zip):
+                        partner = db.query(MarketplacePartner).filter(
+                            MarketplacePartner.user_id == order.seller_id).first()
+                        if partner and partner.pickup_street and prime_delivery.zip_in_coverage(partner.pickup_zip):
+                            pickup = f"{partner.pickup_street}, {partner.pickup_city}, {partner.pickup_state} {partner.pickup_zip}"
+                            sa = order.shipping_address or {}
+                            dropoff = ", ".join(filter(None, [
+                                sa.get("line1"), sa.get("city"),
+                                f"{sa.get('state') or ''} {sa.get('postal_code') or ''}".strip()]))
+                            est = await prime_delivery.estimate_same_day(pickup, dropoff)
+                            if est:
+                                delivery_id = await prime_delivery.create_delivery(
+                                    pickup, dropoff, float(order.item_price),
+                                    item.title if item else "marketplace item", str(order.id))
+                                if delivery_id:
+                                    order.prime_delivery_id = delivery_id
+                                    order.fulfillment_tier = "same_day"
+                                    db.commit()
+                                    logger.info(
+                                        "prime same-day ACTIVATED order=%s delivery=%s est=$%.2f",
+                                        order.id, delivery_id, est["costUsd"])
+            except Exception as exc:
+                logger.error("prime same-day attempt failed order=%s: %s — standard tier continues",
+                             order.id, exc)
 
     elif event["type"] == "checkout.session.expired" and kind == "marketplace_order":
         order = db.query(MarketplaceOrder).filter(MarketplaceOrder.id == UUID(obj["metadata"]["order_id"])).first()

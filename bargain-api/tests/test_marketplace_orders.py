@@ -103,3 +103,43 @@ def test_release_payout_blocked_without_onboarding():
     db.query.return_value.filter.return_value.first.return_value = None  # no payout account
     out = stripe_connect.release_payout(order, db)
     assert out is None
+
+
+# ─── prime same-day integration (the moat) ─────────────────────────────────
+
+def test_coverage_zip_atlanta_in():
+    from app.services import prime_delivery
+    assert prime_delivery.zip_in_coverage("30301") is True
+    assert prime_delivery.zip_in_coverage("30318-4421") is True
+
+
+def test_coverage_zip_out_of_metro():
+    from app.services import prime_delivery
+    assert prime_delivery.zip_in_coverage("90210") is False
+    assert prime_delivery.zip_in_coverage("") is False
+    assert prime_delivery.zip_in_coverage(None) is False
+
+
+def test_prime_disabled_by_default_no_network():
+    """The integration must be inert without explicit env opt-in — an
+    unconfigured production must never even attempt the courier network."""
+    from app.services import prime_delivery
+    assert prime_delivery.prime_configured() is False
+
+
+import asyncio
+
+
+def test_estimate_fails_silent_when_disabled():
+    """Fallback doctrine: None means 'standard tier', never an exception."""
+    from app.services import prime_delivery
+    out = asyncio.run(prime_delivery.estimate_same_day("1 Main St, Atlanta, GA 30301", "2 Peachtree, Atlanta, GA 30303"))
+    assert out is None
+
+
+def test_create_delivery_fails_silent_when_disabled():
+    from app.services import prime_delivery
+    out = asyncio.run(prime_delivery.create_delivery(
+        "1 Main St, Atlanta, GA 30301", "2 Peachtree, Atlanta, GA 30303",
+        42.0, "test item", "order-123"))
+    assert out is None

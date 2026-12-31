@@ -94,6 +94,7 @@ _RATE_LIMITS: dict[str, tuple[int, int]] = {
     # flood the feed
     "marketplace-create": (60, 3600),
     "marketplace-photo": (120, 3600),
+    "marketplace-si-draft": (30, 3600),
 }
 
 

@@ -305,6 +305,65 @@ async def my_items(
     return {"items": [_item_payload(r, viewer_is_seller=True) for r in rows]}
 
 
+@router.post("/items/{item_id}/si-draft")
+async def si_draft(
+    item_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """The 60-second listing promise (vision §3): seller snaps photos and
+    types a few rough words as the title — SI writes the real listing copy.
+    Applied directly onto the draft; the seller reviews before publish, so
+    nothing reaches buyers unreviewed.
+
+    Copy rules baked into the prompt: no invented brand associations (the IP
+    gate is existential), no superlative hype, condition stated honestly —
+    the 4 real photos and the description must tell the same story, because
+    item-not-as-described is the marketplace killer."""
+    rate_limit_or_429("marketplace-si-draft", f"u:{current_user.id}")
+    item = _get_own_item(item_id, current_user, db)
+    if item.status == "sold":
+        raise HTTPException(status_code=422, detail="Sold items are immutable")
+
+    from app.services import llm_client
+    if not llm_client.is_configured():
+        raise HTTPException(status_code=503, detail="SI drafting is not configured on this deployment")
+
+    cond_label = (item.condition or "").replace("_", " ")
+    prompt = (
+        "You are the listing writer for a feed-first marketplace. Write listing copy for this item.\n\n"
+        f"Seller's rough description: {item.title}\n"
+        f"Condition: {cond_label}\n"
+        f"Inventory: {'one-of-one secondhand find' if item.inventory_type == 'one_of_one' else 'new commodity item'}\n"
+        f"Category hint: {item.category or 'unknown'}\n\n"
+        "Rules — every one is a hard constraint:\n"
+        "1. NEVER invent a brand, model number, or compatibility the seller did not state. "
+        "If the rough input names no brand, the copy is brandless. Counterfeit implication kills the platform.\n"
+        "2. No superlatives or hype (no 'amazing', 'best', 'perfect', 'must-have'). State facts plainly.\n"
+        "3. Condition must be stated honestly and early — secondhand items say so in the first sentence.\n"
+        "4. Title: max 90 chars, most-searchable words first, no emoji, no ALL-CAPS words.\n"
+        "5. Description: 2-4 short paragraphs — what it is, condition specifics, what the buyer gets. "
+        "No invented specs, dimensions, or materials. Where the seller's input is silent, say less.\n"
+        "6. Suggest one category from: electronics, home, kitchen, beauty, toys, pets, clothing, tools, outdoor, collectibles, other.\n\n"
+        'Return JSON: {"title": "...", "description": "...", "category": "..."}'
+    )
+    result = await llm_client.chat_json(
+        [{"role": "user", "content": prompt}],
+        max_tokens=900,
+        temperature=0.4,
+    )
+    if not result or not result.get("title"):
+        raise HTTPException(status_code=502, detail="SI drafting failed — try again, or write the listing manually")
+
+    item.title = str(result["title"]).strip()[:500]
+    item.description = str(result.get("description") or "").strip()[:5000] or item.description
+    cat = str(result.get("category") or "").strip().lower()
+    if cat in {"electronics", "home", "kitchen", "beauty", "toys", "pets", "clothing", "tools", "outdoor", "collectibles", "other"}:
+        item.category = cat
+    db.commit()
+    return {"ok": True, "item": _item_payload(item, viewer_is_seller=True)}
+
+
 # ─── public side: the feed ─────────────────────────────────────────────────
 
 @router.get("/items")

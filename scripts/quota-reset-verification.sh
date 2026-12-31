@@ -6,8 +6,12 @@
 # Uses the journey-test partner account (already approved).
 set -e
 API="https://api.bargainhuntrs.com/api/v1"
-TOKEN=$(cat /tmp/jt-token.txt 2>/dev/null)
-if [ -z "$TOKEN" ]; then echo "no journey token — rerun seller journey first"; exit 1; fi
+# tokens live ~1h — always re-login fresh (journey account creds are stable)
+EMAIL=$(cat /tmp/jt-email.txt 2>/dev/null)
+curl -s -X POST "$API/auth/login" -H "Content-Type: application/json" \
+  -d "{\"email\":\"$EMAIL\",\"password\":\"JourneyTest99!\"}" -o /tmp/qr-login.json
+TOKEN=$(python3 -c "import json; print(json.load(open('/tmp/qr-login.json')).get('accessToken',''))" 2>/dev/null)
+if [ -z "$TOKEN" ]; then echo "login failed — check journey account"; exit 1; fi
 
 echo "=== 1. create fresh test item ==="
 curl -s -X POST "$API/marketplace/items" -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \

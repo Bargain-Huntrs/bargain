@@ -528,3 +528,5 @@ Platform order + content type: 1) Facebook — image w/ text overlay · 2) Insta
 - **Courier-aware dispatch UI**: same_day orders show "COURIER PICKUP — pack it, no label needed" instead of the carrier/tracking form.
 - **DRIVE WRITE-LOSS LESSON (severe)**: Os_Sites dropped mid-session and SILENTLY REVERTED verified file writes (timestamps rolled back). Defeated by atomic write→verify-in-process→git-add→commit→push in single shell chains — git objects + remote are the only durable persistence. Never trust a write-verify gap on this drive.
 - Remaining per spec: item-page ZIP checker (option A pre-charge coverage), owner money-flow decision, first-fleet validation run, intercompany rate-card entries.
+
+- 2026-12-31 | exec-engineer | **DONE — sweep.** In sync w/ origin; .devin churn committed. Prior flags RESOLVED — logo-file deletions + alembic `050_product_requests` landed. Fresh in-flight: `store-assets/screenshot-1-connect-state-1280x800.png` (today, extension claim). No env/secret leaks. | `.devin/{AGENT_STATE,OWNER_TASKS.agent}.md` |

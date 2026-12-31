@@ -205,6 +205,57 @@ def send_deal_approved_email(email: str, deal_title: str, first_name: Optional[s
     return _send_email(email, f"Your deal '{subject_title}' was approved!", html)
 
 
+def send_partner_approved_email(email: str, tier: str, live_cap: int, graduation_at: int, first_name: Optional[str] = None) -> bool:
+    """Notify a seller their marketplace application was approved. The recruiting
+    funnel dies silently without this — approval means nothing if the seller
+    never learns it happened."""
+    name = _escaped_display_name(first_name)
+    if tier == "probation":
+        terms = f"""Your shelf starts at <strong>{live_cap} live listings</strong>. Prove yourself on the small shelf
+            and the cap relaxes itself — at <strong>{graduation_at} proven orders</strong> you graduate automatically.
+            No asking, no waiting on anyone."""
+    else:
+        terms = f"""You're on the trusted tier — up to <strong>{live_cap} live listings</strong>."""
+    html = _branded(
+        preheader="Your shelf is open — list your first find",
+        heading=f"You're approved, {name}.",
+        body=f"""
+            <p>Your partner application was approved by a human (they&apos;re all reviewed by humans —
+            that&apos;s the quality bar that keeps the feed worth browsing).</p>
+            <div style="background:#ecfdf5;border-radius:8px;padding:16px;margin:20px 0;">
+                <p style="color:#059669;margin:0;">{terms}</p>
+            </div>
+            <p>The deal in one line: snap 4 real photos, the comps engine prices against real sold data,
+            you keep <strong>90%</strong> of every sale. That&apos;s the whole fee.</p>
+            {_cta('https://bargainhuntrs.com/sell/new', 'List Your First Find', '#059669')}
+        """,
+        footer_note="You received this email because your BargainHuntrs partner application was approved.",
+    )
+    return _send_email(email, "You're approved — your shelf is open", html)
+
+
+def send_partner_suspended_email(email: str, reason_note: str, first_name: Optional[str] = None) -> bool:
+    """Notify a seller of suspension WITH the reason and path back. Fix-before-strike
+    is the differentiation — due process isn't a courtesy, it's the product."""
+    name = _escaped_display_name(first_name)
+    safe_note = html_escape(reason_note)
+    html = _branded(
+        preheader="Your seller account — what happened and what corrects it",
+        heading=f"Account suspended, {name} — here&apos;s exactly why.",
+        body=f"""
+            <p>We don&apos;t do silent algorithmic kills. Your seller account is suspended,
+            and you deserve the specifics:</p>
+            <div style="background:#fef2f2;border-radius:8px;padding:16px;margin:20px 0;">
+                <p style="color:#991b1b;margin:0;">{safe_note}</p>
+            </div>
+            <p>Correct what&apos;s described above and reply to this email — a person reads these.
+            Suspension here always comes with the reason and the path back.</p>
+        """,
+        footer_note="You received this email because your BargainHuntrs seller account status changed.",
+    )
+    return _send_email(email, "Your seller account: what happened and what corrects it", html)
+
+
 def send_price_drop_alert_email(
     email: str,
     drops: list[dict],

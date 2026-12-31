@@ -564,6 +564,19 @@ async def admin_approve_partner(
     row.approved_by = admin.id
     row.status_note = None
     db.commit()
+    # the recruiting funnel dies silently if approval never reaches the seller —
+    # fire-and-forget: email failure must never block or fail the vetting action
+    try:
+        seller = db.query(User).filter(User.id == row.user_id).first()
+        if seller and seller.email:
+            from app.services import email_service
+            cap = TRUSTED_LIVE_CAP if row.tier == "trusted" else PROBATION_LIVE_CAP
+            email_service.send_partner_approved_email(
+                seller.email, row.tier, cap, GRADUATION_THRESHOLD,
+                first_name=getattr(seller, "first_name", None),
+            )
+    except Exception as e:
+        logger.warning("partner approval email failed for user=%s: %s", user_id, e)
     return {"ok": True, "status": row.status, "tier": row.tier}
 
 
@@ -585,6 +598,18 @@ async def admin_suspend_partner(
     row.suspended_at = datetime.utcnow()
     row.status_note = body.note
     db.commit()
+    # due process delivered, not just recorded — the note exists precisely so
+    # the seller can read what happened and what corrects it
+    try:
+        seller = db.query(User).filter(User.id == row.user_id).first()
+        if seller and seller.email:
+            from app.services import email_service
+            email_service.send_partner_suspended_email(
+                seller.email, body.note,
+                first_name=getattr(seller, "first_name", None),
+            )
+    except Exception as e:
+        logger.warning("partner suspension email failed for user=%s: %s", user_id, e)
     return {"ok": True, "status": row.status}
 
 
@@ -1130,6 +1155,7 @@ async def web_lens_query(
     snapshot = db.query(CompSnapshot).filter(CompSnapshot.query_hash == qhash).first()
     fresh = snapshot is not None and snapshot.expires_at and snapshot.expires_at > now
     cache_state = "hit" if fresh else "miss"
+    stale = False
     if not fresh:
         from app.routers.extension import _fetch_and_store_snapshot
         try:
@@ -1138,12 +1164,19 @@ async def web_lens_query(
             raise
         except Exception as e:
             logger.warning("web lens fetch failed: %s", e)
-            raise HTTPException(status_code=502, detail="The oracle is unreachable right now — try again shortly")
+            if snapshot is not None and snapshot.stats:
+                # stale-while-error: last known truth beats a blank failure,
+                # honestly flagged — the UI says when this data is from
+                stale = True
+            else:
+                raise HTTPException(status_code=502, detail="The oracle is unreachable right now — try again shortly")
 
     stats = dict(snapshot.stats or {})
     return {
         "ok": True,
-        "cache": cache_state,
+        "cache": "stale" if stale else cache_state,
+        "stale": stale,
+        "asOf": snapshot.fetched_at.isoformat() if snapshot.fetched_at else None,
         "query": query,
         "stats": stats,
         "sampleComps": snapshot.sample_comps or [],

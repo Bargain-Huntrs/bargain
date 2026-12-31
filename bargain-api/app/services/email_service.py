@@ -702,3 +702,35 @@ in both directions.
 
 The BargainHuntrs Team"""
     return _send_email(email, f"Return opened — {item_title[:50]}", _text_to_html(text), text)
+
+def send_ship_reminder_seller(email: str, item_title: str, deadline: str) -> bool:
+    text = f"""Hi,
+
+Your sale of {item_title} is waiting on you — the dispatch deadline is {deadline}.
+
+Unshipped orders don't sit here: past the deadline they cancel automatically,
+the buyer is refunded in full, and it counts against your ship-on-time rate —
+which is part of your seller standing.
+
+Ten minutes now saves the sale: enter the carrier and tracking in your dashboard.
+https://www.bargainhuntrs.com/sell/listings
+
+The BargainHuntrs Team"""
+    return _send_email(email, f"Ship by {deadline} — {item_title[:45]}", _text_to_html(text), text)
+
+
+def send_delivery_checkin_buyer(email: str, order_id: str, item_title: str) -> bool:
+    text = f"""Hi,
+
+Your order of {item_title} should be in your hands by now — tracking says it's
+been long enough.
+
+If it arrived and it's right: confirming delivery takes one tap and releases
+the seller's payout.
+https://www.bargainhuntrs.com/marketplace/order/{order_id}
+
+If anything's wrong: 30-day returns, any reason — same link. Don't sit on a
+problem hoping it resolves itself.
+
+The BargainHuntrs Team"""
+    return _send_email(email, f"Did it arrive? — {item_title[:50]}", _text_to_html(text), text)

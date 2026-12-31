@@ -45,8 +45,9 @@ export default function ReturnsConsoleClient() {
         note: note.trim() || undefined,
         shipping_paid_by: (shipping[ret.id] as "buyer" | "seller" | "platform") || undefined,
       });
-      setNotice({ refund_returnless: "refunded — buyer emailed.", approve_physical: "approved — buyer has instructions.",
-        mark_received: "received + refunded — item restocked.", denied: "denied — buyer told why." }[action]);
+      const messages: Record<string, string> = { refund_returnless: "refunded — buyer emailed.", approve_physical: "approved — buyer has instructions.",
+        mark_received: "received + refunded — item restocked.", deny: "denied — buyer told why." };
+      setNotice(messages[action] || "done.");
       setOpen(null); setNote("");
       load(token);
     } catch (e) {

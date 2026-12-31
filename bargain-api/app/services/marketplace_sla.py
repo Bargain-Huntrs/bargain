@@ -38,6 +38,13 @@ except Exception:
     HOLD_HOURS = 48
 
 
+def _ensure_nudge_columns(db: Session) -> None:
+    from sqlalchemy import text as _t
+    db.execute(_t("ALTER TABLE marketplace_orders ADD COLUMN IF NOT EXISTS ship_reminder_sent_at TIMESTAMP"))
+    db.execute(_t("ALTER TABLE marketplace_orders ADD COLUMN IF NOT EXISTS delivery_checkin_sent_at TIMESTAMP"))
+    db.commit()
+
+
 def sweep_marketplace_sla(db: Session) -> dict:
     stats = {"auto_completed": 0, "ship_defaults": 0, "errors": 0}
     now = datetime.utcnow()
@@ -162,5 +169,57 @@ def sweep_marketplace_sla(db: Session) -> dict:
             stats["errors"] += 1
             logger.error("sla ship-default failed order=%s: %s", order.id, exc)
             db.rollback()
+
+    # ── pass 4: lifecycle nudges — cheap emails that save sales and surface problems ──
+    try:
+        from sqlalchemy import text as _t
+        _ensure_nudge_columns(db)
+        # 4a: deadline within ~20h, no reminder yet — the nudge that saves both
+        # the sale and the seller's ship-on-time rate
+        rows = db.execute(_t("""
+            SELECT id::text AS id, seller_id::text AS seller_id, item_id::text AS item_id,
+                   dispatch_deadline, buyer_email
+            FROM marketplace_orders
+            WHERE status = 'paid' AND ship_reminder_sent_at IS NULL
+              AND dispatch_deadline IS NOT NULL
+              AND dispatch_deadline < now() + interval '20 hours'
+            LIMIT 50
+        """)).mappings().all()
+        for r in rows:
+            try:
+                seller = db.query(User).filter(User.id == r["seller_id"]).first()
+                item = db.query(MarketplaceItem).filter(MarketplaceItem.id == r["item_id"]).first()
+                if seller and seller.email:
+                    email_service.send_ship_reminder_seller(
+                        seller.email, item.title if item else "your sale",
+                        r["dispatch_deadline"].strftime("%a %b %d"))
+                    db.execute(_t("UPDATE marketplace_orders SET ship_reminder_sent_at = now() WHERE id = :oid"),
+                               {"oid": r["id"]})
+                    db.commit()
+                    stats["ship_reminders"] = stats.get("ship_reminders", 0) + 1
+            except Exception as exc:
+                logger.error("ship reminder failed order=%s: %s", r["id"], exc)
+        # 4b: dispatched 5+ days, buyer never confirmed, no check-in yet —
+        # confirm rate is payout velocity; silence helps nobody
+        rows = db.execute(_t("""
+            SELECT id::text AS id, item_id::text AS item_id, buyer_email
+            FROM marketplace_orders
+            WHERE status = 'dispatched' AND delivery_checkin_sent_at IS NULL
+              AND dispatched_at < now() - interval '5 days'
+            LIMIT 50
+        """)).mappings().all()
+        for r in rows:
+            try:
+                item = db.query(MarketplaceItem).filter(MarketplaceItem.id == r["item_id"]).first()
+                email_service.send_delivery_checkin_buyer(
+                    r["buyer_email"], r["id"], item.title if item else "your order")
+                db.execute(_t("UPDATE marketplace_orders SET delivery_checkin_sent_at = now() WHERE id = :oid"),
+                           {"oid": r["id"]})
+                db.commit()
+                stats["delivery_checkins"] = stats.get("delivery_checkins", 0) + 1
+            except Exception as exc:
+                logger.error("delivery checkin failed order=%s: %s", r["id"], exc)
+    except Exception as exc:
+        logger.error("nudge pass error: %s", exc)
 
     return stats

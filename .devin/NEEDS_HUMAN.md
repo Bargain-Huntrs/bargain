@@ -124,3 +124,4 @@
 - 2026-12-31 | returns policy ruling #2 — buyer-remorse return shipping cost allocation: machine currently allocates seller-fault returns to seller (industry standard, live). Changed-mind/unopened returns: buyer-pays (eBay/Amazon standard, recommended) vs seller-pays (seller-hostile but buyer-marketing-friendly) — the machine flips either way in one config line | needs: owner ruling | ref: bargain-api/app/routers/marketplace_orders.py SELLER_FAULT_REASONS
 
 - 2026-12-31 | bargain API DOWN — https://api.bargainhuntrs.com/health → 0 in 102462ms after 3 attempt(s) (watchdog auto-detected true → false) | needs: triage — see ~/.cc-dispatch/mobile-ops/mobile-ops.md | ref: mobile-ops watchdog
+- 2026-12-31 | bargain API RECOVERED — https://api.bargainhuntrs.com/health → 200 in 11251ms after 1 attempt(s) (watchdog auto-detected false → true) | needs: triage — see ~/.cc-dispatch/mobile-ops/mobile-ops.md | ref: mobile-ops watchdog

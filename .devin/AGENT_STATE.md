@@ -480,3 +480,9 @@ Platform order + content type: 1) Facebook — image w/ text overlay · 2) Insta
 - GOTCHAS: product/list is GET not POST (docs wrong-ish); CJ password rules = 8-15 chars letters+numbers+special; Cloudflare bot-wall on register.html passes if you hit homepage first then navigate; dashboard SPA needs element-visibility-aware clicking (many hidden duplicate buttons — click the offsetParent one); key is masked in UI — use the eye toggle, not copy.
 - Trend firehose v1 committed: `app/services/trend_firehose.py` (Google Trends live; Amazon/TikTok sources need browser harness).
 - Spec: docs/DROPSHIP_MACHINE_SPEC.md — owner-approved direction. OWNER GATES PENDING: TikTok Shop seller verification + shop brand name (NEEDS_HUMAN).
+
+### Landed: marketplace transactional email layer (2026-12-30, commit d12877e)
+- Order confirmation (buyer) + ship-by-deadline alert (seller) on payment; tracking email on dispatch; refund confirmation on returnless execution; payout-released on both confirm-delivery AND timeout-sweep paths
+- All team-voice, fire-and-forget (never blocks money path); verified 8/8 tests, deployed to oracle, restarted clean
+- SLA watchdog now cronned hourly on oracle box (7 * * * *) → logs/marketplace-sla-cron.log
+- Verified outbound email path works: postmaster layer delivers; resend "example.com" errors in logs are other agents' fake test users hitting resend's test-address block — NOT a broken mailer

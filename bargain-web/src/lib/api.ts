@@ -2420,3 +2420,35 @@ export async function toggleFeedLike(token: string, targetType: "item" | "deal",
     body: JSON.stringify({ target_type: targetType, target_id: targetId }),
   });
 }
+
+/* the web lens — scan anything, know its worth */
+export interface LensResult {
+  ok: boolean;
+  cache: string;
+  query: string;
+  stats: {
+    median?: number | null;
+    p25?: number | null;
+    p75?: number | null;
+    sold_count?: number | null;
+    velocity?: number | null;
+    [k: string]: unknown;
+  };
+  sampleComps: {
+    item_id: string;
+    title: string;
+    price: number;
+    sold_at: string | null;
+    condition?: string | null;
+    url?: string | null;
+    image?: string | null;
+  }[];
+  negative: boolean;
+}
+
+export async function lensQuery(token: string, query: string, condition?: string): Promise<LensResult> {
+  return fetchWithAuth("/api/v1/marketplace/lens", token, {
+    method: "POST",
+    body: JSON.stringify({ query, condition: condition || undefined }),
+  });
+}

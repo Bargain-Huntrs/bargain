@@ -1078,3 +1078,59 @@ async def toggle_feed_like(
         "SELECT COUNT(*) FROM feed_likes WHERE target_type = :tt AND target_id = :tid"
     ), {"tt": payload.target_type, "tid": payload.target_id}).scalar() or 0
     return {"ok": True, "liked": liked, "count": count}
+
+
+# ─── the web lens — scan anything, know its worth ──────────────────────────
+# Owner discovery 2026-12-31: /lens was linked sitewide but never existed on
+# web — the comps brain was locked behind extension-scoped tokens. This is the
+# web front door onto the SAME shared snapshot pool: one upstream pull serves
+# extension, marketplace price-checks and web lens queries alike, so the quota
+# cost of a curious visitor is usually zero.
+
+class LensQueryIn(BaseModel):
+    query: str = Field(..., min_length=3, max_length=300)
+    condition: Optional[str] = Field(None, max_length=20)
+
+
+@router.post("/lens")
+async def web_lens_query(
+    payload: LensQueryIn,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Type what you're looking at — the oracle answers with real sold comps:
+    median, range, count, velocity, and sample rows. Cache-first through the
+    shared pool; the quota governor decides whether a fresh upstream pull is
+    allowed at all."""
+    rate_limit_or_429("lens-query", f"u:{current_user.id}")
+    query = payload.query.strip()
+    cond = (payload.condition or "unknown").strip()
+    if cond not in VALID_CONDITIONS | {"unknown", "mixed"}:
+        cond = "unknown"
+
+    from app.services.comp_service import query_hash
+    from app.db.models import CompSnapshot
+    now = datetime.utcnow()
+    qhash = query_hash(query) if cond in ("", "unknown", "mixed") else query_hash(f"{query} ::condition:{cond}")
+    snapshot = db.query(CompSnapshot).filter(CompSnapshot.query_hash == qhash).first()
+    fresh = snapshot is not None and snapshot.expires_at and snapshot.expires_at > now
+    cache_state = "hit" if fresh else "miss"
+    if not fresh:
+        from app.routers.extension import _fetch_and_store_snapshot
+        try:
+            snapshot = await _fetch_and_store_snapshot(db, query, condition=cond, consumer="web-lens")
+        except HTTPException:
+            raise
+        except Exception as e:
+            logger.warning("web lens fetch failed: %s", e)
+            raise HTTPException(status_code=502, detail="The oracle is unreachable right now — try again shortly")
+
+    stats = dict(snapshot.stats or {})
+    return {
+        "ok": True,
+        "cache": cache_state,
+        "query": query,
+        "stats": stats,
+        "sampleComps": snapshot.sample_comps or [],
+        "negative": bool(snapshot.negative),
+    }

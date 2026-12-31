@@ -10,7 +10,7 @@ import { useEffect, useState } from "react";
 const COMPARISON = [
   { platform: "eBay", cut: "~13.6% + listing fees", note: "plus promoted-listing traps" },
   { platform: "Poshmark", cut: "20%", note: "flat cut on most sales" },
-  { platform: "Mercari", cut: "~13%", note: "plus shipping weight 'adjustments'" },
+  { platform: "Mercari", cut: "10%", note: "same rate — plus buyer-side fees & weight-adjustment disputes" },
   { platform: "Amazon", cut: "~15% + ads", note: "and they compete against you" },
   { platform: "BargainHuntrs", cut: "10% flat", note: "everything included. that's the whole fee.", highlight: true },
 ];
@@ -71,8 +71,8 @@ export default function SellLandingClient() {
               ["4 photos, 60 seconds", "Snap your find. The listing writes itself — title, description, category. You never open a form builder."],
               ["Priced with data, not panic", "Real sold comps at the moment you list. You'll never underprice a grail or overprice into a graveyard again."],
               ["Buyers come to you", "The feed distributes demand — you never run ads, never SEO, never beg an algorithm. Selling is our job."],
-              ["30-day returns, handled", "The returns engine runs itself — most refunds resolve in hours without anything shipping anywhere."],
-              ["A human answers", "Not a ticket queue. Not an AI loop. When something breaks, a person is on it in hours."],
+              ["30-day returns, handled", "The returns engine runs itself — our commitment is refunds in hours, and most never need anything shipped anywhere."],
+              ["A human answers", "Not a ticket queue. Not an AI loop. When something breaks, a person is on it — and you can reply to any email we send."],
               ["Fix-before-strike", "Policy issue? You get told, with time to fix it. Nobody wakes up banned. That's the Amazon sin we never commit."],
             ].map(([t, s]) => (
               <div key={t} className="rounded-2xl border border-[#232323] bg-[#111] p-5">

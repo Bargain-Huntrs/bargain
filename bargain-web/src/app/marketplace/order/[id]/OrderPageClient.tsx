@@ -5,9 +5,19 @@ import Link from "next/link";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import {
-  getMarketplaceOrder, confirmMarketplaceDelivery, requestMarketplaceReturn,
+  getMarketplaceOrder, confirmMarketplaceDelivery, requestMarketplaceReturn, uploadReturnEvidence,
   type MarketplaceOrder,
 } from "@/lib/api";
+import { authService } from "@/lib/authService";
+
+const RETURN_REASONS: { code: string; label: string; sellerFault: boolean }[] = [
+  { code: "not_as_described", label: "Not as described", sellerFault: true },
+  { code: "damaged", label: "Arrived damaged", sellerFault: true },
+  { code: "wrong_item", label: "Wrong item sent", sellerFault: true },
+  { code: "defective", label: "Defective / doesn't work", sellerFault: true },
+  { code: "changed_mind", label: "Changed my mind", sellerFault: false },
+  { code: "other", label: "Something else", sellerFault: false },
+];
 
 const STATUS_LABEL: Record<string, string> = {
   created: "Awaiting payment",
@@ -26,6 +36,11 @@ export default function OrderPageClient({ id }: { id: string }) {
   const [working, setWorking] = useState(false);
   const [returnState, setReturnState] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [returnOpen, setReturnOpen] = useState(false);
+  const [reasonCode, setReasonCode] = useState<string>("");
+  const [reasonText, setReasonText] = useState("");
+  const [evidence, setEvidence] = useState<string[]>([]);
+  const [uploading, setUploading] = useState(false);
 
   function load() {
     getMarketplaceOrder(id).then(setOrder).catch((e) => setError(e.message));
@@ -45,11 +60,28 @@ export default function OrderPageClient({ id }: { id: string }) {
     }
   }
 
+  async function attachEvidence(file: File) {
+    const token = authService.getToken();
+    if (!token) { setNotice("Log in to attach photos — or submit without them and we'll follow up by email."); return; }
+    setUploading(true);
+    try {
+      const r = await uploadReturnEvidence(token, file);
+      setEvidence((ev) => [...ev, r.url].slice(0, 6));
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : "upload failed");
+    } finally {
+      setUploading(false);
+    }
+  }
+
   async function startReturn() {
+    if (!returnOpen) { setReturnOpen(true); return; }
+    if (!reasonCode) { setNotice("Pick the reason that fits best — it decides who covers shipping."); return; }
     setWorking(true);
     try {
-      const r = await requestMarketplaceReturn(id);
+      const r = await requestMarketplaceReturn(id, reasonText || undefined, reasonCode, evidence.length ? evidence : undefined);
       setReturnState(r.status);
+      setReturnOpen(false);
       setNotice(r.message);
       load();
     } catch (e) {
@@ -97,10 +129,46 @@ export default function OrderPageClient({ id }: { id: string }) {
                   </button>
                 )}
                 {(order.status === "dispatched" || order.status === "delivered" || order.status === "payout_released") && !returnState && (
-                  <button onClick={startReturn} disabled={working}
-                    className="w-full rounded-xl border border-[#333] hover:border-[#555] text-[#c9c9c9] py-3 text-sm disabled:opacity-50">
-                    Start a return — 30 days, any reason
-                  </button>
+                  <>
+                    {returnOpen && (
+                      <div className="rounded-xl border border-[#2a2a2a] bg-[#0d0d0d] p-4 space-y-3 text-left">
+                        <p className="text-xs font-semibold text-[#c9c9c9] uppercase tracking-wider">What happened?</p>
+                        <div className="grid grid-cols-2 gap-2">
+                          {RETURN_REASONS.map((r) => (
+                            <button key={r.code} onClick={() => setReasonCode(r.code)}
+                              className={`rounded-lg border px-3 py-2 text-xs text-left transition ${reasonCode === r.code ? "border-emerald-500 bg-emerald-950/40 text-emerald-300" : "border-[#2c2c2c] text-[#a9a9a9] hover:border-[#444]"}`}>
+                              {r.label}
+                            </button>
+                          ))}
+                        </div>
+                        {reasonCode && RETURN_REASONS.find((r) => r.code === reasonCode)?.sellerFault && (
+                          <p className="text-[11px] text-emerald-400/90">Seller fault — return shipping is on the seller, never you.</p>
+                        )}
+                        <textarea value={reasonText} onChange={(e) => setReasonText(e.target.value)} rows={2}
+                          placeholder="Tell us more (optional) — what's wrong with it?"
+                          className="w-full rounded-lg border border-[#2c2c2c] bg-[#111] px-3 py-2 text-sm placeholder:text-[#555] focus:outline-none focus:border-emerald-600" />
+                        <div>
+                          <p className="text-[11px] text-[#888] mb-1.5">Photos of the item as it is now — evidence speeds up the review. {evidence.length}/6</p>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            {evidence.map((u) => (
+                              <img key={u} src={u} alt="" className="h-14 w-14 rounded-lg object-cover border border-[#2c2c2c]" />
+                            ))}
+                            {evidence.length < 6 && (
+                              <label className={`h-14 w-14 rounded-lg border border-dashed border-[#3c3c3c] flex items-center justify-center text-[#777] text-lg cursor-pointer hover:border-[#555] ${uploading ? "opacity-40 pointer-events-none" : ""}`}>
+                                +
+                                <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden"
+                                  onChange={(e) => { const f = e.target.files?.[0]; if (f) attachEvidence(f); e.target.value = ""; }} />
+                              </label>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                    <button onClick={startReturn} disabled={working || uploading}
+                      className="w-full rounded-xl border border-[#333] hover:border-[#555] text-[#c9c9c9] py-3 text-sm disabled:opacity-50">
+                      {returnOpen ? (working ? "Submitting…" : "Submit return request") : "Start a return — 30 days, any reason"}
+                    </button>
+                  </>
                 )}
               </div>
             </div>

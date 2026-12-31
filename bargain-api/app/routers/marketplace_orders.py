@@ -9,12 +9,14 @@ keep-it threshold, human-review queue above it. Refund in hours, not weeks.
 Boost payments are here as well — flat fee, fixed window, no auctions.
 """
 import logging
+import os
+import re
 import uuid as uuidlib
 from datetime import datetime, timedelta
 from typing import Optional
 
 import stripe
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 from uuid import UUID
@@ -26,6 +28,7 @@ from app.db.models import (
     MarketplaceBoostPayment, SellerPayoutAccount, MarketplacePartner,
 )
 from app.routers.auth import get_current_user
+from app.core.rate_limit import rate_limit_or_429
 from app.services import stripe_connect
 
 logger = logging.getLogger(__name__)
@@ -438,6 +441,37 @@ def create_boost(item_id: str, current_user: User = Depends(get_current_user), d
     boost.stripe_checkout_session_id = session.id
     db.commit()
     return {"checkoutUrl": session.url}
+
+
+RETURN_UPLOAD_DIR = os.environ.get("MARKETPLACE_UPLOAD_DIR", os.path.expanduser("~/apps/Bargain/marketplace-photos"))
+MAX_EVIDENCE_BYTES = 8 * 1024 * 1024
+
+
+@router.post("/returns/evidence", status_code=status.HTTP_201_CREATED)
+async def upload_return_evidence(
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+):
+    """Buyer photo evidence for a return request — condition at return time.
+    Same storage + serving path as listing photos (public, immutable) since
+    dispute evidence must be linkable in the review queue. Call up to 6x."""
+    rate_limit_or_429("marketplace-evidence", f"u:{current_user.id}")
+    ctype = (file.content_type or "").lower()
+    ext = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}.get(ctype)
+    if ext is None:
+        raise HTTPException(status_code=422, detail="Evidence photos must be JPEG, PNG or WebP")
+    data = await file.read()
+    if len(data) > MAX_EVIDENCE_BYTES:
+        raise HTTPException(status_code=422, detail="Photo too large (8MB max)")
+    if len(data) < 1024:
+        raise HTTPException(status_code=422, detail="Photo too small — likely not a real image")
+    os.makedirs(RETURN_UPLOAD_DIR, exist_ok=True)
+    fname = f"evidence-{uuidlib.uuid4().hex[:16]}{ext}"
+    with open(os.path.join(RETURN_UPLOAD_DIR, fname), "wb") as fh:
+        fh.write(data)
+    from app.core.config import settings as _s
+    base = (getattr(_s, "API_PUBLIC_BASE", None) or "https://api.bargainhuntrs.com").rstrip("/")
+    return {"url": f"{base}/api/v1/marketplace/photos/{fname}"}
 
 
 # ─── returns engine ────────────────────────────────────────────────────────

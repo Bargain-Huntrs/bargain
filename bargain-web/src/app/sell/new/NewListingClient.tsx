@@ -29,6 +29,9 @@ export default function NewListingClient() {
   const [condition, setCondition] = useState("good");
   const [category, setCategory] = useState("");
   const [price, setPrice] = useState("");
+  const [inventoryType, setInventoryType] = useState<"one_of_one" | "commodity">("one_of_one");
+  const [quantity, setQuantity] = useState("1");
+  const [variants, setVariants] = useState<{ label: string; price: string; quantity: string }[]>([]);
   const [photos, setPhotos] = useState<string[]>([]);
   const [comps, setComps] = useState<{ median?: number | null; p25?: number | null; p75?: number | null; count?: number | null } | null>(null);
 
@@ -89,7 +92,15 @@ export default function NewListingClient() {
       const item = await createMarketplaceItem(token, {
         title: title.trim(), description: description.trim() || undefined,
         category: category.trim() || undefined, condition,
-        price: parseFloat(price) || 1, inventory_type: "one_of_one", quantity: 1,
+        price: parseFloat(price) || 1, inventory_type: inventoryType,
+        quantity: inventoryType === "commodity" ? Math.max(1, parseInt(quantity) || 1) : 1,
+        variants: inventoryType === "commodity" && variants.length
+          ? variants.filter((v) => v.label.trim()).map((v) => ({
+              label: v.label.trim(),
+              price: v.price ? parseFloat(v.price) : undefined,
+              quantity: Math.max(0, parseInt(v.quantity) || 0),
+            }))
+          : undefined,
       });
       setItemId(item.id);
       setStep("photos");
@@ -192,6 +203,46 @@ export default function NewListingClient() {
               {importedFrom && (
                 <p className="text-xs text-amber-400/80 -mt-1">⚠ imported photos are the retailer&apos;s — fine for a commodity item you&apos;re reselling new-in-box, but a one-of-one find still needs YOUR real photos. that&apos;s the trust contract.</p>
               )}
+              <div className="rounded-xl border border-[#2a2a2a] bg-[#0f0f0f] p-3 space-y-3">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-semibold text-[#c9c9c9]">one-of-one find, or multiple of the same new item?</p>
+                  <div className="flex rounded-lg overflow-hidden border border-[#2c2c2c] text-xs">
+                    <button type="button" onClick={() => setInventoryType("one_of_one")}
+                      className={`px-3 py-1.5 ${inventoryType === "one_of_one" ? "bg-emerald-500 text-black font-bold" : "text-[#999]"}`}>one-of-one</button>
+                    <button type="button" onClick={() => setInventoryType("commodity")}
+                      className={`px-3 py-1.5 ${inventoryType === "commodity" ? "bg-emerald-500 text-black font-bold" : "text-[#999]"}`}>multi-stock</button>
+                  </div>
+                </div>
+                {inventoryType === "commodity" && (
+                  <>
+                    <div className="flex items-center gap-2">
+                      <label className="text-xs text-[#999] shrink-0">how many in stock</label>
+                      <input className={`${inputCls} !w-24`} inputMode="numeric" value={quantity}
+                        onChange={(e) => setQuantity(e.target.value.replace(/[^0-9]/g, ""))} />
+                    </div>
+                    <div>
+                      <div className="flex items-center justify-between mb-1.5">
+                        <p className="text-xs text-[#999]">variants — sizes, colors, configurations <span className="text-[#666]">(optional)</span></p>
+                        <button type="button" onClick={() => setVariants((vs) => [...vs, { label: "", price: "", quantity: "" }])}
+                          className="text-xs text-emerald-400 hover:text-emerald-300">+ add variant</button>
+                      </div>
+                      {variants.map((v, i) => (
+                        <div key={i} className="flex gap-2 mb-2">
+                          <input className={`${inputCls} flex-1 !py-2 text-xs`} placeholder="e.g. Blue / Large"
+                            value={v.label} onChange={(e) => setVariants((vs) => vs.map((x, xi) => xi === i ? { ...x, label: e.target.value } : x))} maxLength={80} />
+                          <input className={`${inputCls} !w-20 !py-2 text-xs`} placeholder="$ price" inputMode="decimal"
+                            value={v.price} onChange={(e) => setVariants((vs) => vs.map((x, xi) => xi === i ? { ...x, price: e.target.value.replace(/[^0-9.]/g, "") } : x))} />
+                          <input className={`${inputCls} !w-16 !py-2 text-xs`} placeholder="qty" inputMode="numeric"
+                            value={v.quantity} onChange={(e) => setVariants((vs) => vs.map((x, xi) => xi === i ? { ...x, quantity: e.target.value.replace(/[^0-9]/g, "") } : x))} />
+                          <button type="button" onClick={() => setVariants((vs) => vs.filter((_, xi) => xi !== i))}
+                            className="text-[#666] hover:text-red-400 text-xs px-1">×</button>
+                        </div>
+                      ))}
+                      {variants.length > 0 && <p className="text-[11px] text-[#666]">blank price = uses the listing price. quantities across variants should add up to stock.</p>}
+                    </div>
+                  </>
+                )}
+              </div>
               <input className={inputCls} placeholder="title — what is it, plainly" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} />
               <textarea className={`${inputCls} min-h-24`} placeholder="details a buyer would ask about — flaws included, honesty sells" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={2000} />
               <div className="grid grid-cols-2 gap-3">

@@ -2231,11 +2231,27 @@ export async function confirmMarketplaceDelivery(orderId: string): Promise<{ ok:
   return fetchPublic(`/api/v1/marketplace/orders/${orderId}/confirm-delivery`, { method: "POST" });
 }
 
-export async function requestMarketplaceReturn(orderId: string, reason?: string): Promise<{ returnId: string; status: string; resolution?: string; refunded: boolean; message: string }> {
+export async function requestMarketplaceReturn(orderId: string, reason?: string, reasonCode?: string, photoUrls?: string[]): Promise<{ returnId: string; status: string; resolution?: string; refunded: boolean; message: string }> {
   return fetchPublic(`/api/v1/marketplace/returns`, {
     method: "POST",
-    body: JSON.stringify({ order_id: orderId, reason }),
+    body: JSON.stringify({ order_id: orderId, reason, reason_code: reasonCode, photo_urls: photoUrls }),
   });
+}
+
+export async function uploadReturnEvidence(token: string, file: File): Promise<{ url: string }> {
+  const form = new FormData();
+  form.append("file", file);
+  const response = await apiFetch(`${API_URL}/api/v1/marketplace/returns/evidence`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: form,
+  });
+  if (!response.ok) {
+    if (response.status === 401) handleUnauthorized();
+    const err = await response.json().catch(() => ({ detail: "upload failed" }));
+    throw new Error(err.detail || "upload failed");
+  }
+  return response.json();
 }
 
 // seller-side (authed)
@@ -2265,6 +2281,7 @@ export async function applyMarketplacePartner(token: string): Promise<{ ok: bool
 export async function createMarketplaceItem(token: string, body: {
   title: string; description?: string; category?: string; condition: string;
   price: number; inventory_type?: string; quantity?: number;
+  variants?: { label: string; attrs?: Record<string, string>; price?: number; quantity?: number; sku?: string }[];
 }): Promise<MarketplaceItem> {
   const data = await fetchWithAuth("/api/v1/marketplace/items", token, {
     method: "POST",

@@ -493,3 +493,11 @@ Platform order + content type: 1) Facebook — image w/ text overlay · 2) Insta
 - SI listing writer: spine endpoint /items/{id}/si-draft existed but was never wired to UI — now auto-fires after draft creation; publish step is editable review with SI attribution note
 - PROD DRIFT REPAIR: selective-file rsyncs had left prod missing MarketplacePartner model + schema hook + partner-apply rate limit — caused a ~4min full API outage on restart, repaired by deploying repo versions (verified zero reverse-drift first). LESSON: selective rsync deploys drift; verify import-closure of any copied file, or full-sync app/ (photo storage is safely outside the tree at ~/apps/Bargain/marketplace-photos)
 - NEEDS_HUMAN updated: Stripe webhook registration now needs checkout.session.expired too
+
+### Landed: TikTok-native homepage redesign — full send (2026-12-31, commits 6c2ca47 → cd985c7)
+- Homepage IS the feed: manifesto card zero, full-bleed product cards, right action rail (save/share/buy), snap-scroll, neon-on-black, scarcity pulse, oracle comps as glowing chips. SEO copy in sr-only layer, Impact verification intact
+- Cinematic media pipeline: blur-backdrop letterbox + amazon _SL1500_ upgrade + dead-image detection (1x1 tracking gifs LOAD fine — size-sniff required, onerror useless)
+- Feed quality gate: fragment titles (<20 chars), dead media, legacy risk urls, zero prices never render — upstream scraper garbage was the feed's first card ("At least")
+- INFRA FIX beyond this project: edge-cache shim v3 — deploy-nonce cache keys, stale-deploy HTML class of bug permanently dead (was biting every deploy up to an hour)
+- Verified live with headless Brave screenshots: manifesto + Anker SOLIX first card exactly per vision
+- LESSON: tailwind never compiles dynamic template classes — static lookup tables. setState in ref callbacks is commit-phase anti-pattern under react 19. shell `&&` chains before `&` background the whole chain (lost a build to this)

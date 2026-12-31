@@ -68,6 +68,7 @@ def _item_payload(item: MarketplaceItem, viewer_is_seller: bool = False) -> dict
         "category": item.category,
         "condition": item.condition,
         "photos": item.photos or [],
+        "variants": item.variants or [],
         "quantity": item.quantity,
         "price": float(item.price) if item.price is not None else None,
         # the comps oracle is PUBLIC — radical transparency, vision §6
@@ -151,6 +152,39 @@ def record_dispute(user_id, db: Session) -> None:
         row.dispute_count = (row.dispute_count or 0) + 1
 
 
+def _validate_variants(raw, inventory_type: str) -> list:
+    """Variants belong to commodity items only — a one-of-one find IS the
+    variant. Each entry: label required, price positive, quantity sane."""
+    if not raw:
+        return []
+    if inventory_type != "commodity":
+        raise HTTPException(status_code=422, detail="Variants only apply to commodity items — a one-of-one find is one-of-one")
+    if not isinstance(raw, list) or len(raw) > 60:
+        raise HTTPException(status_code=422, detail="Variants must be a list of at most 60 entries")
+    out = []
+    for v in raw:
+        if not isinstance(v, dict) or not str(v.get("label") or "").strip():
+            raise HTTPException(status_code=422, detail="Every variant needs a label")
+        try:
+            price = float(v.get("price")) if v.get("price") is not None else None
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=422, detail="Variant price must be a number")
+        if price is not None and not (0 < price <= 1_000_000):
+            raise HTTPException(status_code=422, detail="Variant price out of range")
+        try:
+            qty = int(v.get("quantity", 0))
+        except (TypeError, ValueError):
+            qty = 0
+        out.append({
+            "label": str(v["label"]).strip()[:120],
+            "attrs": {str(k)[:40]: str(val)[:80] for k, val in (v.get("attrs") or {}).items()} if isinstance(v.get("attrs"), dict) else {},
+            "price": price,
+            "quantity": max(0, min(qty, 100_000)),
+            "sku": str(v.get("sku") or "")[:60] or None,
+        })
+    return out
+
+
 class ItemCreate(BaseModel):
     title: str = Field(..., min_length=4, max_length=500)
     description: Optional[str] = Field(None, max_length=5000)
@@ -159,6 +193,7 @@ class ItemCreate(BaseModel):
     price: float = Field(..., gt=0, le=1_000_000)
     inventory_type: str = "one_of_one"
     quantity: int = Field(1, ge=1, le=10_000)
+    variants: Optional[list] = None
 
     @field_validator("condition")
     @classmethod
@@ -182,6 +217,7 @@ class ItemUpdate(BaseModel):
     condition: Optional[str] = Field(None, max_length=40)
     price: Optional[float] = Field(None, gt=0, le=1_000_000)
     quantity: Optional[int] = Field(None, ge=0, le=10_000)
+    variants: Optional[list] = None
 
 
 def _get_own_item(item_id: str, user: User, db: Session) -> MarketplaceItem:
@@ -216,6 +252,7 @@ async def create_item(
         condition=body.condition,
         price=body.price,
         quantity=body.quantity if body.inventory_type == "commodity" else 1,
+        variants=_validate_variants(body.variants, body.inventory_type),
         status="draft",
     )
     db.add(item)
@@ -362,6 +399,8 @@ async def update_item(
     data = body.model_dump(exclude_unset=True)
     if "condition" in data and data["condition"] not in VALID_CONDITIONS:
         raise HTTPException(status_code=422, detail="Invalid condition")
+    if "variants" in data:
+        data["variants"] = _validate_variants(data["variants"], item.inventory_type)
     for k, v in data.items():
         setattr(item, k, v)
     if item.inventory_type == "one_of_one":

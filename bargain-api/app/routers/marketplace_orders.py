@@ -404,6 +404,101 @@ class DispatchRequest(BaseModel):
     tracking_number: str = Field(..., min_length=4, max_length=120)
 
 
+def _earnings_window(db: Session, seller_id, start: datetime, end: datetime) -> dict:
+    """One window of the TikTok-playbook decomposition — net earnings headline,
+    honest dollar anatomy underneath. Reads only frozen order economics."""
+    counted_states = ("paid", "dispatched", "delivered", "payout_released",
+                      "refund_pending", "refunded", "returned")
+    rows = (db.query(MarketplaceOrder)
+            .filter(MarketplaceOrder.seller_id == seller_id,
+                    MarketplaceOrder.paid_at.isnot(None),
+                    MarketplaceOrder.paid_at >= start,
+                    MarketplaceOrder.paid_at < end,
+                    MarketplaceOrder.status.in_(counted_states))
+            .all())
+    order_ids = [o.id for o in rows]
+    returns = []
+    if order_ids:
+        returns = (db.query(MarketplaceReturn)
+                   .filter(MarketplaceReturn.order_id.in_(order_ids),
+                           MarketplaceReturn.refund_amount.isnot(None))
+                   .all())
+    refunded_order_ids = {r.order_id for r in returns}
+    refund_total = sum(float(r.refund_amount or 0) for r in returns)
+
+    gross = sum(float(o.total_price) for o in rows)
+    live = [o for o in rows if o.id not in refunded_order_ids]
+    commission = sum(float(o.commission_amount) for o in live)
+    net = sum(float(o.seller_payout_amount) for o in live)
+
+    # boost attribution — exact per-payment windows, not the item's mutable flag
+    boosts = (db.query(MarketplaceBoostPayment)
+              .filter(MarketplaceBoostPayment.seller_id == seller_id,
+                      MarketplaceBoostPayment.status == "paid",
+                      MarketplaceBoostPayment.paid_at.isnot(None))
+              .all())
+    spend_in_window = sum(float(b.amount) for b in boosts if b.paid_at and start <= b.paid_at < end)
+
+    def boost_active_at(item_id, when):
+        for b in boosts:
+            if b.item_id == item_id and b.paid_at and b.paid_at <= when < b.paid_at + timedelta(hours=b.boost_hours or 72):
+                return True
+        return False
+
+    boosted_sales = sum(float(o.total_price) for o in rows if boost_active_at(o.item_id, o.paid_at))
+    boosted_orders = sum(1 for o in rows if boost_active_at(o.item_id, o.paid_at))
+    organic_sales = gross - boosted_sales
+
+    n = len(rows)
+    return {
+        "start": start.isoformat(), "end": end.isoformat(),
+        "orderCount": n,
+        "grossSales": round(gross, 2),
+        "refunds": round(refund_total, 2),
+        "netSales": round(gross - refund_total, 2),
+        "commission": round(commission, 2),
+        "netEarnings": round(net, 2),
+        "refundRate": round(len(refunded_order_ids) / n, 4) if n else 0.0,
+        "boost": {
+            "spend": round(spend_in_window, 2),
+            "attributedSales": round(boosted_sales, 2),
+            "attributedOrders": boosted_orders,
+            "organicSales": round(organic_sales, 2),
+            "expenseRatio": round(spend_in_window / boosted_sales, 4) if boosted_sales else None,
+        },
+    }
+
+
+@router.get("/seller/earnings")
+def seller_earnings(days: int = 30,
+                    current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """The TikTok-playbook earnings decomposition, honest to our model:
+    headline is NET EARNINGS — what the seller actually keeps — with the full
+    dollar anatomy underneath: gross -> refunds -> net sales -> commission -> net.
+    Boost carries expense-ratio ROI per vision (flat fee, never an auction).
+    Comparison window is the immediately-preceding same-length period."""
+    days = max(1, min(days, 365))
+    now = datetime.utcnow()
+    start = now - timedelta(days=days)
+    prior_start = start - timedelta(days=days)
+    current = _earnings_window(db, current_user.id, start, now)
+    prior = _earnings_window(db, current_user.id, prior_start, start)
+
+    def delta(cur, pre):
+        if pre == 0:
+            return None if cur == 0 else 100.0
+        return round((cur - pre) / pre * 100, 1)
+
+    current["vsPreceding"] = {
+        "netEarningsPct": delta(current["netEarnings"], prior["netEarnings"]),
+        "netSalesPct": delta(current["netSales"], prior["netSales"]),
+        "grossSalesPct": delta(current["grossSales"], prior["grossSales"]),
+        "ordersPct": delta(current["orderCount"], prior["orderCount"]),
+    }
+    return {"days": days, "current": current, "prior": prior,
+            "note": "Boost attribution is per-payment-window exact; commission is net of refunded orders."}
+
+
 @router.post("/seller/orders/{order_id}/dispatch")
 def dispatch_order(order_id: str, body: DispatchRequest,
                    current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):

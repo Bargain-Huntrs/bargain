@@ -1478,6 +1478,7 @@ class ProductRequest(Base):
     canonical_url = Column(Text)
     price_seen = Column(Numeric(10, 2))     # what the user saw — demand-at-price evidence
     retailer_item_id = Column(String(80))
+    quantity_wanted = Column(Integer, default=1, nullable=False)  # bulk RFQ — units demanded, not just intent (owner directive 2026-12-31)
     created_at = Column(DateTime, default=datetime.utcnow, index=True)
 
     __table_args__ = (

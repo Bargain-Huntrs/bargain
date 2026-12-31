@@ -336,6 +336,7 @@ def ensure_marketplace_schema(db) -> None:
                 "ALTER TABLE marketplace_items ADD COLUMN IF NOT EXISTS variants JSON",
                 "ALTER TABLE marketplace_items ADD COLUMN IF NOT EXISTS video_url VARCHAR(500)",
                 "ALTER TABLE marketplace_items ADD COLUMN IF NOT EXISTS voiceover_url VARCHAR(500)",
+                "ALTER TABLE product_requests ADD COLUMN IF NOT EXISTS quantity_wanted INTEGER NOT NULL DEFAULT 1",
             ]:
                 db.execute(text(stmt))
         db.commit()

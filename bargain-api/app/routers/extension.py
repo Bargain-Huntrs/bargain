@@ -727,6 +727,7 @@ async def _analyze_core(
 
 class ProductRequestBody(BaseModel):
     product: ExtractedProduct
+    quantity: int = Field(1, ge=1, le=10000)  # bulk RFQ — how many units the buyer wants
 
 
 @router.post("/product-request", status_code=status.HTTP_201_CREATED)
@@ -752,7 +753,10 @@ async def create_product_request(
         ProductRequest.normalized_title == norm,
     ).first()
     if existing:
-        return {"ok": True, "duplicate": True, "request_id": str(existing.id)}
+        if body.quantity != existing.quantity_wanted:
+            existing.quantity_wanted = body.quantity  # latest intent wins — the buyer refined their ask
+            db.commit()
+        return {"ok": True, "duplicate": True, "request_id": str(existing.id), "quantity": existing.quantity_wanted}
     row = ProductRequest(
         user_id=current_user.id,
         retailer=body.product.retailer,
@@ -761,6 +765,7 @@ async def create_product_request(
         canonical_url=body.product.canonicalUrl,
         price_seen=body.product.price,
         retailer_item_id=(body.product.retailerItemId or None),
+        quantity_wanted=body.quantity,
     )
     db.add(row)
     db.commit()
@@ -787,6 +792,7 @@ async def product_request_demand(
             func.count(ProductRequest.id).label("n"),
             func.max(ProductRequest.title).label("title"),
             func.avg(ProductRequest.price_seen).label("avg_price_seen"),
+            func.sum(ProductRequest.quantity_wanted).label("units"),
         )
         .group_by(ProductRequest.normalized_title)
         .order_by(func.count(ProductRequest.id).desc())
@@ -796,6 +802,7 @@ async def product_request_demand(
     return {
         "demand": [
             {"title": r.title, "normalized": r.normalized_title, "requests": r.n,
+             "units": int(r.units or r.n),  # bulk RFQ — units demanded across all requesters
              "avg_price_seen": float(r.avg_price_seen) if r.avg_price_seen else None}
             for r in rows
         ]

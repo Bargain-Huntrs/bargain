@@ -339,14 +339,15 @@ def demand_scan_terms(db, min_requests: int = 1, limit: int = 30) -> list[tuple[
     from app.db.models import ProductRequest
     from sqlalchemy import func
     rows = (
-        db.query(ProductRequest.normalized_title, func.count(ProductRequest.id).label("n"))
+        db.query(ProductRequest.normalized_title, func.count(ProductRequest.id).label("n"),
+                 func.sum(ProductRequest.quantity_wanted).label("units"))
         .group_by(ProductRequest.normalized_title)
         .having(func.count(ProductRequest.id) >= min_requests)
-        .order_by(func.count(ProductRequest.id).desc())
+        .order_by(func.sum(ProductRequest.quantity_wanted).desc())  # bulk RFQ units outrank headcount — 3 buyers wanting 20 each out-demands 10 wanting one
         .limit(limit)
         .all()
     )
-    return [(r.normalized_title, r.n) for r in rows]
+    return [(r.normalized_title, int(r.units or r.n)) for r in rows]
 
 
 async def run_pipeline(terms: list[str], cj_token: str, comps_lookup, max_products: int = 1) -> list[Candidate]:

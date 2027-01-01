@@ -28,7 +28,7 @@ type FeedEntry =
  * not breadcrumbs. */
 function cleanCategory(raw: string): string {
   const segs = (raw || "").split(/[>/|]/).map((s) => s.trim().toLowerCase()).filter(Boolean)
-    .filter((s) => !/^shop by\b/.test(s) && s !== "all");
+    .filter((s) => !/^shop\s+(by|all|for)\b/.test(s) && s !== "all");
   if (!segs.length) return "";
   return segs[segs.length - 1].replace(/^all\s+/, "");
 }

@@ -670,6 +670,7 @@ class MarketplaceItem(Base):
     auction_start_bid = Column(Numeric(10, 2))
     auction_duration_hours = Column(Integer)  # seller-set at listing; end computed at publish
     auction_end_at = Column(DateTime, index=True)
+    drop_at = Column(DateTime, index=True)  # scheduled drop — visible as teaser, buyable at zero
     auction_extended_count = Column(Integer, default=0)  # anti-snipe extensions applied
 
     # supplier linkage — house-sourced commodity inventory (CJ dropshipping).

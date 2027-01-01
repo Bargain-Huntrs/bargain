@@ -105,6 +105,8 @@ def place_bid(item_id: str, body: BidRequest,
     item = db.query(MarketplaceItem).filter(MarketplaceItem.id == UUID(item_id)).first()
     if item is None or item.sale_format != "auction" or item.status != "live":
         raise HTTPException(status_code=404, detail="auction not available")
+    if item.drop_at and item.drop_at > datetime.utcnow():
+        raise HTTPException(status_code=425, detail="this auction hasn't dropped yet — be there when it does")
     if str(item.seller_id) == str(current_user.id):
         raise HTTPException(status_code=403, detail="you can't bid on your own listing")
 

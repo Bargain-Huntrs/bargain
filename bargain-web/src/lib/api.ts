@@ -2167,6 +2167,7 @@ export interface MarketplaceItem {
     checkedAt?: string | null;
   };
   saleFormat?: string;
+  dropAt?: string | null;
   auction?: {
     startBid?: number | null;
     currentBid?: number | null;
@@ -2540,7 +2541,7 @@ export async function priceCheckMarketplaceItem(token: string, itemId: string): 
   return data.item?.comps || data.comps || {};
 }
 
-export async function updateMarketplaceItem(token: string, itemId: string, patch: { price?: number; title?: string; description?: string; sale_format?: string; auction_start_bid?: number; auction_duration_hours?: number }): Promise<MarketplaceItem> {
+export async function updateMarketplaceItem(token: string, itemId: string, patch: { price?: number; title?: string; description?: string; sale_format?: string; auction_start_bid?: number; auction_duration_hours?: number; drop_at?: string | null }): Promise<MarketplaceItem> {
   const data = await fetchWithAuth(`/api/v1/marketplace/items/${itemId}`, token, {
     method: "PATCH",
     body: JSON.stringify(patch),

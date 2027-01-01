@@ -38,6 +38,8 @@ export default function NewListingClient() {
   const [saleFormat, setSaleFormat] = useState<"buy_now" | "auction">("buy_now");
   const [startBid, setStartBid] = useState("");
   const [durationHours, setDurationHours] = useState("72");
+  const [dropMode, setDropMode] = useState<"now" | "scheduled">("now");
+  const [dropTime, setDropTime] = useState("");
   const [comps, setComps] = useState<{ median?: number | null; p25?: number | null; p75?: number | null; count?: number | null } | null>(null);
 
   const [siPolished, setSiPolished] = useState(false);
@@ -171,7 +173,12 @@ export default function NewListingClient() {
     if (!token || !itemId) return;
     setBusy(true); setError(null);
     try {
-      await updateMarketplaceItem(token, itemId, { title: title.trim(), description: description.trim() });
+      const pubPatch: Parameters<typeof updateMarketplaceItem>[2] = { title: title.trim(), description: description.trim() };
+      if (dropMode === "scheduled" && dropTime) {
+        // datetime-local is local time; the backend drops on utc — convert honestly
+        pubPatch.drop_at = new Date(dropTime).toISOString();
+      }
+      await updateMarketplaceItem(token, itemId, pubPatch);
       await publishMarketplaceItem(token, itemId);
       router.push("/sell/listings?published=1");
     } catch (e) {
@@ -473,9 +480,48 @@ export default function NewListingClient() {
               Publishing means: you ship within 2 business days of sale, you honor the 30-day any-reason
               return policy, and the platform takes a flat 10%. That&apos;s the whole deal — no rent, no listing fees, ever.
             </div>
-            <button onClick={publish} disabled={busy}
+            {/* the drop — tiktok's countdown format, except the hunt is real.
+                scheduled drops tease in the feed with a countdown and go
+                buyable at zero. first-come, comps on screen. */}
+            <div className="mt-4 rounded-xl border border-[#2a2a2a] bg-[#101010] p-4">
+              <p className="text-xs font-bold text-[#c9c9c9]">when does it drop?</p>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                <button type="button" onClick={() => setDropMode("now")}
+                  className={`rounded-lg border px-3 py-2.5 text-xs font-bold text-left transition-colors ${dropMode === "now" ? "border-emerald-500 bg-emerald-950/30 text-emerald-300" : "border-[#2a2a2a] text-[#999] hover:border-[#4a4a4a]"}`}>
+                  right now
+                  <span className="block text-[10px] font-normal text-[#777] mt-0.5">live in the feed immediately</span>
+                </button>
+                <button type="button" onClick={() => setDropMode("scheduled")}
+                  className={`rounded-lg border px-3 py-2.5 text-xs font-bold text-left transition-colors ${dropMode === "scheduled" ? "border-amber-500 bg-amber-950/30 text-amber-300" : "border-[#2a2a2a] text-[#999] hover:border-[#4a4a4a]"}`}>
+                  schedule the drop
+                  <span className="block text-[10px] font-normal text-[#777] mt-0.5">countdown in feed — buyable at zero</span>
+                </button>
+              </div>
+              {dropMode === "scheduled" && (
+                <div className="mt-3">
+                  <input type="datetime-local" value={dropTime} onChange={(e) => setDropTime(e.target.value)}
+                    min={new Date(Date.now() + 3600000).toISOString().slice(0, 16)}
+                    className="w-full rounded-lg bg-[#141414] border border-[#2a2a2a] px-3 py-2.5 text-sm focus:outline-none focus:border-amber-500 [color-scheme:dark]" />
+                  <div className="flex gap-2 mt-2">
+                    {[
+                      ["tonight 8pm", () => { const d = new Date(); d.setHours(20, 0, 0, 0); if (d.getTime() < Date.now()) d.setDate(d.getDate() + 1); return d; }],
+                      ["tomorrow noon", () => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(12, 0, 0, 0); return d; }],
+                      ["saturday 10am", () => { const d = new Date(); d.setDate(d.getDate() + ((6 - d.getDay() + 7) % 7 || 7)); d.setHours(10, 0, 0, 0); return d; }],
+                    ].map(([label, fn]) => (
+                      <button key={label as string} type="button"
+                        onClick={() => { const d = (fn as () => Date)(); const pad = (n: number) => String(n).padStart(2, "0"); setDropTime(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`); }}
+                        className="rounded-lg border border-[#2a2a2a] px-2.5 py-1.5 text-[11px] text-[#999] hover:border-amber-500/50 hover:text-amber-300 transition-colors">
+                        {label as string}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="text-[10px] text-[#777] mt-2">prime hunting hours win — evening drops catch the after-work scroll.</p>
+                </div>
+              )}
+            </div>
+            <button onClick={publish} disabled={busy || (dropMode === "scheduled" && !dropTime)}
               className="mt-5 w-full rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold py-4 text-lg disabled:opacity-50">
-              {busy ? "publishing…" : "publish to the feed"}
+              {busy ? "publishing…" : dropMode === "scheduled" ? "schedule the drop" : "publish to the feed"}
             </button>
           </div>
         )}

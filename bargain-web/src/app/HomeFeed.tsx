@@ -7,6 +7,7 @@
  * Mobile keeps the pure full-bleed feed. The fox lockup is the brand again. */
 
 import { useEffect, useState, useCallback, useRef } from "react";
+import DropCountdown from "@/components/marketplace/DropCountdown";
 import Link from "next/link";
 import {
   browseMarketplace, getPublicDeals, marketplacePhotoUrl,
@@ -359,7 +360,7 @@ function MarketplaceCard({ item }: { item: MarketplaceItem }) {
         onComment={() => comments.setOpen(true)}
         commentCount={comments.count ?? undefined}
         buyHref={url}
-        buyLabel={item.saleFormat === "auction" ? "bid" : "buy"}
+        buyLabel={item.dropAt && new Date(item.dropAt).getTime() > Date.now() ? "soon" : item.saleFormat === "auction" ? "bid" : "buy"}
       />
       {comments.open && (
         <CommentsSheet targetType="item" targetId={item.id}
@@ -367,6 +368,11 @@ function MarketplaceCard({ item }: { item: MarketplaceItem }) {
       )}
 
       <div className="absolute inset-x-0 bottom-0 z-10 px-5 pb-10 pr-20">
+        {item.dropAt && new Date(item.dropAt).getTime() > Date.now() && (
+          <div className="mb-3">
+            <DropCountdown dropAt={item.dropAt} />
+          </div>
+        )}
         {item.quantity === 1 && (
           <span className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-red-500/15 border border-red-400/30 px-3 py-1 text-xs font-bold text-red-300 animate-pulse">
             ● 1 available — when it&apos;s gone, it&apos;s gone

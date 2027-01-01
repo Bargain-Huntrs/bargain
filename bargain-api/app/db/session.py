@@ -395,6 +395,7 @@ def ensure_auction_schema(db) -> None:
                 "ALTER TABLE marketplace_items ADD COLUMN IF NOT EXISTS auction_duration_hours INTEGER",
                 "ALTER TABLE marketplace_items ADD COLUMN IF NOT EXISTS auction_end_at TIMESTAMP",
                 "ALTER TABLE marketplace_items ADD COLUMN IF NOT EXISTS auction_extended_count INTEGER DEFAULT 0",
+                "ALTER TABLE marketplace_items ADD COLUMN IF NOT EXISTS drop_at TIMESTAMP",
                 "ALTER TABLE marketplace_orders ADD COLUMN IF NOT EXISTS origin VARCHAR(16) DEFAULT 'buy_now'",
                 "ALTER TABLE marketplace_orders ADD COLUMN IF NOT EXISTS payment_deadline TIMESTAMP",
             ]:

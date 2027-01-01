@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import DropCountdown from "@/components/marketplace/DropCountdown";
 import Link from "next/link";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
@@ -99,6 +100,9 @@ export default function MarketplaceBrowseClient() {
                   )}
                 </div>
                 <div className="p-3">
+                  {item.dropAt && new Date(item.dropAt).getTime() > Date.now() && (
+                    <p className="mb-1"><DropCountdown dropAt={item.dropAt} compact /></p>
+                  )}
                   <p className="text-sm font-medium leading-snug line-clamp-2 min-h-[2.5rem]">{item.title}</p>
                   <div className="mt-2 flex items-end justify-between">
                     {item.saleFormat === "auction" && item.auction ? (

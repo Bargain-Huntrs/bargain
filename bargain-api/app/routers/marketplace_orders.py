@@ -114,6 +114,8 @@ def create_checkout(body: CheckoutRequest, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="item not available")
     if (item.sale_format or "buy_now") == "auction":
         raise HTTPException(status_code=422, detail="auction items can't be bought outright — place a bid instead")
+    if item.drop_at and item.drop_at > datetime.utcnow():
+        raise HTTPException(status_code=425, detail="this find hasn't dropped yet — the countdown is the whole point")
 
     # variant selection — validated against the listing's declared variants;
     # a variant with its own price overrides the listing price. per-variant

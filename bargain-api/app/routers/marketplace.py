@@ -13,7 +13,7 @@ import logging
 import os
 import re
 import uuid as uuidlib
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, status
@@ -115,6 +115,7 @@ def _item_payload(item: MarketplaceItem, viewer_is_seller: bool = False) -> dict
         # the comps above sit right next to the bid. transparency, always.
         "saleFormat": item.sale_format or "buy_now",
         "auction": _auction_payload_bits(item),
+        "dropAt": item.drop_at.isoformat() if item.drop_at else None,
         "status": item.status,
         "soldAt": item.sold_at.isoformat() if item.sold_at else None,
         "createdAt": item.created_at.isoformat() if item.created_at else None,
@@ -233,6 +234,7 @@ class ItemCreate(BaseModel):
     sale_format: str = "buy_now"  # buy_now | auction
     auction_start_bid: Optional[float] = Field(None, gt=0, le=1_000_000)
     auction_duration_hours: Optional[int] = Field(None, ge=1, le=24 * 14)
+    drop_at: Optional[datetime] = None
     # supplier linkage — house-sourced commodity inventory (selection pipeline).
     supplier: Optional[str] = Field(None, max_length=40)
     supplier_pid: Optional[str] = Field(None, max_length=80)
@@ -267,6 +269,7 @@ class ItemUpdate(BaseModel):
     sale_format: Optional[str] = None
     auction_start_bid: Optional[float] = Field(None, gt=0, le=1_000_000)
     auction_duration_hours: Optional[int] = Field(None, ge=1, le=24 * 14)
+    drop_at: Optional[datetime] = None
 
 
 def _get_own_item(item_id: str, user: User, db: Session) -> MarketplaceItem:
@@ -292,6 +295,14 @@ async def create_item(
     rate_limit_or_429("marketplace-create", f"u:{current_user.id}")
     partner = require_approved_partner(current_user, db)
     check_listing_cap(partner, db)
+    if body.drop_at is not None:
+        now_utc = datetime.utcnow()
+        naive = body.drop_at.replace(tzinfo=None) if body.drop_at.tzinfo else body.drop_at
+        if naive < now_utc - timedelta(minutes=5):
+            raise HTTPException(status_code=422, detail="drop time is in the past")
+        if naive > now_utc + timedelta(days=14):
+            raise HTTPException(status_code=422, detail="drops can schedule at most 14 days out")
+        body.drop_at = naive
     if body.sale_format not in ("buy_now", "auction"):
         raise HTTPException(status_code=422, detail="sale_format must be buy_now or auction")
     if body.sale_format == "auction":

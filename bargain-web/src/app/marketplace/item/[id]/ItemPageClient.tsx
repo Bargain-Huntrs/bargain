@@ -11,6 +11,7 @@ import {
 } from "@/lib/api";
 import { authService } from "@/lib/authService";
 import AuctionPanel from "@/components/marketplace/AuctionPanel";
+import DropCountdown from "@/components/marketplace/DropCountdown";
 
 export default function ItemPageClient({ id }: { id: string }) {
   const [item, setItem] = useState<MarketplaceItem | null>(null);
@@ -77,6 +78,7 @@ export default function ItemPageClient({ id }: { id: string }) {
   }
 
   const sold = item.status === "sold" || item.quantity === 0;
+  const isDropping = !!(item.dropAt && new Date(item.dropAt).getTime() > Date.now());
   const comps = item.comps;
   const hasComps = comps?.median != null;
 
@@ -124,7 +126,12 @@ export default function ItemPageClient({ id }: { id: string }) {
             <h1 className="text-2xl md:text-3xl font-bold leading-tight">{item.title}</h1>
             <p className="text-sm text-[#8a8a8a] mt-1 capitalize">{item.condition.replace(/_/g, " ")}{item.category ? ` · ${item.category}` : ""}</p>
 
-            {item.saleFormat === "auction" ? (
+            {isDropping && (
+              <div className="mt-5">
+                <DropCountdown dropAt={item.dropAt!} onLanded={() => window.location.reload()} />
+              </div>
+            )}
+            {!isDropping && (item.saleFormat === "auction" ? (
               <div className="mt-5">
                 <AuctionPanel itemId={item.id} comps={item.comps} />
               </div>
@@ -133,7 +140,7 @@ export default function ItemPageClient({ id }: { id: string }) {
                 <span className="text-4xl font-bold">${item.price.toFixed(2)}</span>
                 <span className="text-sm text-[#8a8a8a]">+ shipping at checkout</span>
               </div>
-            )}
+           ))}
 
             {/* the comps oracle — PUBLIC, radical transparency as the trust weapon */}
             {hasComps && (
@@ -203,7 +210,7 @@ export default function ItemPageClient({ id }: { id: string }) {
               </div>
             )}
 
-            {item.saleFormat !== "auction" && (!sold ? (
+            {!isDropping && item.saleFormat !== "auction" && (!sold ? (
               <div className="mt-6">
                 <input
                   type="email"

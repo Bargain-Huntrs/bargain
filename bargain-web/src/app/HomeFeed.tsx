@@ -824,14 +824,14 @@ export default function HomeFeed() {
       </div>
 
       {/* top bar — the fox lockup is the brand again */}
-      <header className="z-30 flex shrink-0 items-center justify-between border-b border-zinc-800/60 bg-black/90 px-5 py-2.5 backdrop-blur">
+      <header className="z-30 flex shrink-0 items-center justify-between border-b border-zinc-800/60 bg-black/90 px-3 py-2 sm:px-5 sm:py-2.5 backdrop-blur">
         <Link href="/" className="flex items-center">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/logos/wordmark-dark%404x.png" alt="BargainHuntrs" width={287} height={71}
-            className="h-9 w-auto drop-shadow-[0_0_12px_rgba(16,185,129,0.45)]" />
+            className="h-6 w-auto sm:h-9 drop-shadow-[0_0_12px_rgba(16,185,129,0.45)]" />
         </Link>
-        <nav className="flex items-center gap-4 text-xs font-bold uppercase tracking-wider">
-          <Link href="/sell" className="rounded-full bg-emerald-500 px-4 py-2 text-black shadow-[0_0_20px_rgba(16,185,129,0.5)] hover:bg-emerald-400 transition-colors">
+        <nav className="flex items-center gap-2.5 text-[11px] font-bold uppercase tracking-wider sm:gap-4 sm:text-xs">
+          <Link href="/sell" className="rounded-full bg-emerald-500 px-3 py-1.5 text-black shadow-[0_0_20px_rgba(16,185,129,0.5)] hover:bg-emerald-400 transition-colors sm:px-4 sm:py-2">
             sellers
           </Link>
           <Link href="/login" className="text-white/70 hover:text-white transition-colors">sign in</Link>
@@ -847,7 +847,7 @@ export default function HomeFeed() {
           className="relative min-w-0 flex-1 snap-y snap-mandatory overflow-y-scroll scroll-smooth">
           {/* filter chips — sticky over the feed, IG-style. no dead ends:
               category chips only exist for things actually in the feed */}
-          <div className="sticky top-0 z-30 flex gap-2 overflow-x-auto px-4 py-2.5 bg-gradient-to-b from-black via-black/85 to-transparent [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="sticky top-0 z-30 flex gap-2 overflow-x-auto px-3 py-2 sm:px-4 sm:py-2.5 bg-gradient-to-b from-black via-black/85 to-transparent [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <form onSubmit={(e) => {
               e.preventDefault();
               const v = (new FormData(e.currentTarget).get("q") || "").toString().trim();

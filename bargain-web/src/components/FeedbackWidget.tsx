@@ -60,9 +60,9 @@ export default function FeedbackWidget() {
       <button
         onClick={() => setOpen(true)}
         aria-label="Give feedback"
-        className="fixed bottom-24 left-0 z-40 rounded-r-lg bg-blue-600 px-2 py-3 text-xs font-semibold text-white shadow-lg transition hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-400 [writing-mode:vertical-rl]"
+        className="fixed bottom-3 right-3 z-40 flex h-8 items-center justify-center rounded-full border border-zinc-700/60 bg-zinc-900/85 px-3 text-[10px] font-semibold uppercase tracking-wider text-white/70 shadow-lg backdrop-blur transition hover:border-emerald-400/50 hover:text-emerald-300"
       >
-        Feedback
+        feedback
       </button>
 
       {open && (

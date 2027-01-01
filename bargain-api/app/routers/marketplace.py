@@ -1622,3 +1622,27 @@ def batch_feed_likes(target_type: str, target_ids: str, db: Session = Depends(ge
         GROUP BY target_id
     """), {**params, "tt": target_type}).mappings().all()
     return {"counts": {r["target_id"]: {"total": r["total"], "recent": r["recent"]} for r in rows}}
+
+
+@router.get("/feed-comments/batch")
+def batch_feed_comments(target_type: str, target_ids: str, db: Session = Depends(get_db)):
+    """One-shot published-comment counts for a set of feed cards — same
+    anti-N+1 contract as the likes batch. Without it every visible card
+    fires its own count query on mount (the 2027-01-01 pool incident's
+    traffic amplifier). target_ids comma-separated, capped at 60."""
+    if target_type not in ("item", "deal"):
+        raise HTTPException(status_code=422, detail="target_type must be item or deal")
+    ids = [x.strip() for x in target_ids.split(",") if x.strip()][:60]
+    if not ids:
+        return {"counts": {}}
+    _ensure_feed_comments_table(db)
+    from sqlalchemy import text as _t
+    params = {f"id{i}": v for i, v in enumerate(ids)}
+    in_clause = ", ".join(f":id{i}" for i in range(len(params)))
+    rows = db.execute(_t(f"""
+        SELECT target_id, COUNT(*) AS total
+        FROM feed_comments
+        WHERE target_type = :tt AND target_id IN ({in_clause}) AND status = 'published'
+        GROUP BY target_id
+    """), {**params, "tt": target_type}).mappings().all()
+    return {"counts": {r["target_id"]: r["total"] for r in rows}}

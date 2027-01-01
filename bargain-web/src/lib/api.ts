@@ -2770,6 +2770,12 @@ export async function batchFeedLikes(targetType: "item" | "deal", targetIds: str
   return data.counts || {};
 }
 
+export async function batchFeedComments(targetType: "item" | "deal", targetIds: string[]): Promise<Record<string, number>> {
+  if (targetIds.length === 0) return {};
+  const data = await fetchPublic(`/api/v1/marketplace/feed-comments/batch?target_type=${targetType}&target_ids=${targetIds.map(encodeURIComponent).join(",")}`);
+  return data.counts || {};
+}
+
 /* public hunter profiles */
 export interface HunterProfile {
   sellerId: string;

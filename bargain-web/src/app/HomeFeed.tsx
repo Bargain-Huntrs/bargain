@@ -11,7 +11,7 @@ import DropCountdown from "@/components/marketplace/DropCountdown";
 import Link from "next/link";
 import {
   browseMarketplace, getPublicDeals, marketplacePhotoUrl,
-  listFeedComments, postFeedComment, getFeedLikes, toggleFeedLike, batchFeedLikes,
+  listFeedComments, postFeedComment, getFeedLikes, toggleFeedLike, batchFeedLikes, batchFeedComments,
   type MarketplaceItem, type ArbitrageDeal, type FeedComment,
 } from "@/lib/api";
 
@@ -163,12 +163,15 @@ function CommentsSheet({ targetType, targetId, onClose, onPosted }: {
 
 /* persisted hearts — the save button is a real vote, not a decoration.
  * unauthed taps funnel to login: the like is worth the account. */
-function useLikes(targetType: "item" | "deal", targetId: string) {
+function useLikes(targetType: "item" | "deal", targetId: string, initialCount?: number) {
+  /* no per-card mount fetch — the parent batches counts for the whole feed
+   * in two requests. per-card fetching was the traffic amplifier behind the
+   * 2027-01-01 pool incident: ~100 concurrent requests per homepage load. */
   const [liked, setLiked] = useState(false);
-  const [count, setCount] = useState<number | null>(null);
+  const [count, setCount] = useState<number | null>(initialCount ?? null);
   useEffect(() => {
-    getFeedLikes(targetType, targetId).then((res) => setCount(res.count)).catch(() => {});
-  }, [targetType, targetId]);
+    if (initialCount !== undefined) setCount(initialCount);
+  }, [initialCount]);
   const toggle = useCallback(async () => {
     const token = typeof window !== "undefined" ? localStorage.getItem("bargain_auth_token") : null;
     if (!token) {
@@ -190,13 +193,16 @@ function useLikes(targetType: "item" | "deal", targetId: string) {
 }
 
 /* hook the comment layer into a card — count + sheet state in one bundle */
-function useComments(targetType: "item" | "deal", targetId: string) {
+function useComments(targetType: "item" | "deal", targetId: string, initialCount?: number) {
+  /* batch-fed like useLikes — refresh() survives for post-comment updates */
   const [open, setOpen] = useState(false);
-  const [count, setCount] = useState<number | null>(null);
+  const [count, setCount] = useState<number | null>(initialCount ?? null);
   const refresh = useCallback(() => {
     listFeedComments(targetType, targetId).then((res) => setCount(res.count)).catch(() => {});
   }, [targetType, targetId]);
-  useEffect(() => { refresh(); }, [refresh]);
+  useEffect(() => {
+    if (initialCount !== undefined) setCount(initialCount);
+  }, [initialCount]);
   return { open, setOpen, count, refresh };
 }
 
@@ -345,9 +351,9 @@ function tieredShuffle<T>(
   return windowed;
 }
 
-function MarketplaceCard({ item }: { item: MarketplaceItem }) {
-  const comments = useComments("item", item.id);
-  const likes = useLikes("item", item.id);
+function MarketplaceCard({ item, likeCount, commentCount }: { item: MarketplaceItem; likeCount?: number; commentCount?: number }) {
+  const comments = useComments("item", item.id, commentCount);
+  const likes = useLikes("item", item.id, likeCount);
   const photo = item.photos?.[0] ? marketplacePhotoUrl(item.photos[0]) : null;
   const videoUrl = item.videoUrl ? marketplacePhotoUrl(item.videoUrl) : null;
   const voiceoverUrl = item.voiceoverUrl ? marketplacePhotoUrl(item.voiceoverUrl) : null;
@@ -427,9 +433,9 @@ function MarketplaceCard({ item }: { item: MarketplaceItem }) {
   );
 }
 
-function DealCard({ deal }: { deal: ArbitrageDeal }) {
-  const comments = useComments("deal", deal.id);
-  const likes = useLikes("deal", deal.id);
+function DealCard({ deal, likeCount, commentCount }: { deal: ArbitrageDeal; likeCount?: number; commentCount?: number }) {
+  const comments = useComments("deal", deal.id, commentCount);
+  const likes = useLikes("deal", deal.id, likeCount);
   const pct = discountPercent(deal);
   return (
     <div className="relative h-full w-full overflow-hidden bg-black">
@@ -652,6 +658,9 @@ type FeedFilter = { kind: "all" } | { kind: "hot_deals" } | { kind: "finds" } | 
 
 export default function HomeFeed() {
   const [entries, setEntries] = useState<FeedEntry[]>([{ kind: "manifesto" }, { kind: "explore" }]);
+  /* batched social proof — two requests per feed load total, not two per card */
+  const [socialLikes, setSocialLikes] = useState<Record<string, { total: number; recent: number }>>({});
+  const [socialComments, setSocialComments] = useState<Record<string, number>>({});
   const [railDeals, setRailDeals] = useState<ArbitrageDeal[]>([]);
   const [filter, setFilter] = useState<FeedFilter>({ kind: "all" });
   const [categories, setCategories] = useState<string[]>([]);
@@ -694,8 +703,20 @@ export default function HomeFeed() {
       };
       setRailDeals([...dls].sort((a, b) => discountPercent(b) - discountPercent(a)));
       batchFeedLikes("deal", dls.map((d) => d.id).filter(Boolean)).then((counts) => {
+        setSocialLikes((prev) => ({ ...prev, ...counts }));
         setRailDeals([...dls].sort((a, b) => hotScore(b, counts[b.id]) - hotScore(a, counts[a.id])));
       }).catch(() => { /* discount ordering stands */});
+      // the anti-blast batch: every card's like/comment count arrives in one
+      // request per kind per type instead of one request per card per kind.
+      const itemIds = its.map((x) => x.id).filter(Boolean);
+      const dealIds = dls.map((x) => x.id).filter(Boolean);
+      if (itemIds.length) {
+        batchFeedLikes("item", itemIds).then((c) => setSocialLikes((prev) => ({ ...prev, ...c }))).catch(() => {});
+        batchFeedComments("item", itemIds).then((c) => setSocialComments((prev) => ({ ...prev, ...c }))).catch(() => {});
+      }
+      if (dealIds.length) {
+        batchFeedComments("deal", dealIds).then((c) => setSocialComments((prev) => ({ ...prev, ...c }))).catch(() => {});
+      }
       // filter chips derive from what's actually in the feed — never a dead category
       for (const it of its) { it.category = cleanCategory(it.category || ""); }
       for (const d of dls) { d.category = cleanCategory(d.category || ""); }
@@ -870,8 +891,8 @@ export default function HomeFeed() {
                   full-bleed edge-to-edge on mobile where the feed is the whole phone */}
               <div className="relative h-full w-full lg:max-w-[520px] lg:overflow-hidden lg:rounded-3xl lg:ring-1 lg:ring-zinc-800/80 lg:shadow-[0_0_60px_rgba(16,185,129,0.08)]">
                 {entry.kind === "manifesto" && <ManifestoCard />}
-                {entry.kind === "item" && <MarketplaceCard item={entry.item} />}
-                {entry.kind === "deal" && <DealCard deal={entry.deal} />}
+                {entry.kind === "item" && <MarketplaceCard item={entry.item} likeCount={socialLikes[entry.item.id]?.total} commentCount={socialComments[entry.item.id]} />}
+                {entry.kind === "deal" && <DealCard deal={entry.deal} likeCount={socialLikes[entry.deal.id]?.total} commentCount={socialComments[entry.deal.id]} />}
                 {entry.kind === "explore" && <ExploreCard />}
               </div>
             </section>

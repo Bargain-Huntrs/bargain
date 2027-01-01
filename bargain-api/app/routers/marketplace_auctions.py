@@ -57,7 +57,7 @@ def _auction_state(item: MarketplaceItem, db: Session, viewer_id=None) -> dict:
         "startBid": float(item.auction_start_bid) if item.auction_start_bid else None,
         "currentBid": current if top else None,
         "bidCount": bid_count,
-        "endAt": item.auction_end_at.isoformat() if item.auction_end_at else None,
+        "endAt": item.auction_end_at.isoformat() + "Z" if item.auction_end_at else None,
         "ended": ended,
         # opening minimum IS the start bid — matches place_bid's floor;
         # after that every raise is current + increment.
@@ -86,7 +86,7 @@ def get_auction(item_id: str, db: Session = Depends(get_db)):
             name = getattr(bidder, "nickname", None) or (bidder.email.split("@")[0] if bidder.email else "hunter")
         out.append({
             "amount": float(b.amount),
-            "at": b.created_at.isoformat(),
+            "at": b.created_at.isoformat() + "Z",
             "bidder": name or "hunter",
             "state": b.state,
         })

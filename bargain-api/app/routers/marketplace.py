@@ -68,7 +68,7 @@ def _auction_payload_bits(item) -> dict:
         "startBid": float(item.auction_start_bid) if item.auction_start_bid else None,
         "currentBid": top_amount,
         "bidCount": bid_count,
-        "endAt": item.auction_end_at.isoformat() if item.auction_end_at else None,
+        "endAt": item.auction_end_at.isoformat() + "Z" if item.auction_end_at else None,
         "ended": bool(item.auction_end_at and item.auction_end_at <= now),
         "durationHours": item.auction_duration_hours,
     }
@@ -109,16 +109,16 @@ def _item_payload(item: MarketplaceItem, viewer_is_seller: bool = False) -> dict
             "p25": float(item.comps_p25) if item.comps_p25 is not None else None,
             "p75": float(item.comps_p75) if item.comps_p75 is not None else None,
             "count": item.comps_count,
-            "checkedAt": item.comps_checked_at.isoformat() if item.comps_checked_at else None,
+            "checkedAt": item.comps_checked_at.isoformat() + "Z" if item.comps_checked_at else None,
         },
         # auction state — the anti-TikTok format: persistent auctions where
         # the comps above sit right next to the bid. transparency, always.
         "saleFormat": item.sale_format or "buy_now",
         "auction": _auction_payload_bits(item),
-        "dropAt": item.drop_at.isoformat() if item.drop_at else None,
+        "dropAt": item.drop_at.isoformat() + "Z" if item.drop_at else None,
         "status": item.status,
-        "soldAt": item.sold_at.isoformat() if item.sold_at else None,
-        "createdAt": item.created_at.isoformat() if item.created_at else None,
+        "soldAt": item.sold_at.isoformat() + "Z" if item.sold_at else None,
+        "createdAt": item.created_at.isoformat() + "Z" if item.created_at else None,
         "boosted": bool(item.boosted_until and item.boosted_until > datetime.utcnow()),
         # the transparency weapon, client-renderable: "23% below market"
         "priceVsMedianPct": round((float(item.price) / float(item.comps_median) - 1.0) * 100.0, 1) if (item.comps_median and item.price) else None,
@@ -782,7 +782,7 @@ async def partner_apply(
             email_service.send_partner_application_ops(current_user.email or "unknown")
         except Exception as exc:
             logger.warning("partner application ops notice failed user=%s: %s", current_user.id, exc)
-    return {"ok": True, "status": row.status, "tier": row.tier, "appliedAt": row.applied_at.isoformat() if row.applied_at else None}
+    return {"ok": True, "status": row.status, "tier": row.tier, "appliedAt": row.applied_at.isoformat() + "Z" if row.applied_at else None}
 
 
 @router.get("/partner/status")
@@ -810,7 +810,7 @@ async def partner_status(
         "liveListings": live,
         "liveCap": cap,
         "statusNote": row.status_note,
-        "correctionDeadline": row.correction_deadline.isoformat() if row.correction_deadline else None,
+        "correctionDeadline": row.correction_deadline.isoformat() + "Z" if row.correction_deadline else None,
         "pickupAddress": {
             "street": row.pickup_street,
             "city": row.pickup_city,
@@ -868,7 +868,7 @@ async def admin_pending_partners(
 ):
     rows = db.query(MarketplacePartner).filter(MarketplacePartner.status == "pending").order_by(MarketplacePartner.applied_at).limit(200).all()
     return {"pending": [
-        {"userId": str(r.user_id), "appliedAt": r.applied_at.isoformat() if r.applied_at else None,
+        {"userId": str(r.user_id), "appliedAt": r.applied_at.isoformat() + "Z" if r.applied_at else None,
          "email": r.user.email if r.user else None}
         for r in rows
     ]}
@@ -892,7 +892,7 @@ async def admin_partner_directory(
             "status": r.status, "tier": r.tier,
             "provenOrders": r.proven_orders, "disputes": r.dispute_count,
             "liveListings": live,
-            "appliedAt": r.applied_at.isoformat() if r.applied_at else None,
+            "appliedAt": r.applied_at.isoformat() + "Z" if r.applied_at else None,
             "statusNote": r.status_note,
         })
     return {"partners": out}
@@ -1078,7 +1078,7 @@ async def search_marketplace(
                 "deal_source": d.deal_source,
                 "is_profitable": bool(d.is_profitable),
                 "status": d.status,
-                "detected_at": d.detected_at.isoformat() if d.detected_at else None,
+                "detected_at": d.detected_at.isoformat() + "Z" if d.detected_at else None,
             })
     except Exception as exc:
         logger.warning("deal-side search failed (items still returned): %s", exc)
@@ -1185,7 +1185,7 @@ async def list_feed_comments(target_type: str, target_id: str, db: Session = Dep
         "count": count,
         "comments": [
             {"id": str(r["id"]), "authorName": r["author_name"], "body": r["body"],
-             "createdAt": r["created_at"].isoformat() if r["created_at"] else None,
+             "createdAt": r["created_at"].isoformat() + "Z" if r["created_at"] else None,
              "mine": False, "userId": str(r["user_id"]) if r["user_id"] else None}
             for r in rows
         ],
@@ -1590,7 +1590,7 @@ async def web_lens_query(
         "ok": True,
         "cache": "stale" if stale else cache_state,
         "stale": stale,
-        "asOf": snapshot.fetched_at.isoformat() if snapshot.fetched_at else None,
+        "asOf": snapshot.fetched_at.isoformat() + "Z" if snapshot.fetched_at else None,
         "query": query,
         "stats": stats,
         "sampleComps": snapshot.sample_comps or [],

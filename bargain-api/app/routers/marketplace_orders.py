@@ -57,11 +57,11 @@ def _order_payload(order: MarketplaceOrder, viewer_role: str) -> dict:
         "carrier": order.carrier,
         "trackingNumber": order.tracking_number,
         "fulfillmentTier": order.fulfillment_tier,
-        "paidAt": order.paid_at.isoformat() if order.paid_at else None,
-        "dispatchDeadline": order.dispatch_deadline.isoformat() if order.dispatch_deadline else None,
-        "dispatchedAt": order.dispatched_at.isoformat() if order.dispatched_at else None,
-        "deliveredAt": order.delivered_at.isoformat() if order.delivered_at else None,
-        "createdAt": order.created_at.isoformat() if order.created_at else None,
+        "paidAt": order.paid_at.isoformat() + "Z" if order.paid_at else None,
+        "dispatchDeadline": order.dispatch_deadline.isoformat() + "Z" if order.dispatch_deadline else None,
+        "dispatchedAt": order.dispatched_at.isoformat() + "Z" if order.dispatched_at else None,
+        "deliveredAt": order.delivered_at.isoformat() + "Z" if order.delivered_at else None,
+        "createdAt": order.created_at.isoformat() + "Z" if order.created_at else None,
     }
     if viewer_role in ("seller", "admin"):
         out["buyerEmail"] = order.buyer_email
@@ -455,7 +455,7 @@ def _earnings_window(db: Session, seller_id, start: datetime, end: datetime) -> 
 
     n = len(rows)
     return {
-        "start": start.isoformat(), "end": end.isoformat(),
+        "start": start.isoformat() + "Z", "end": end.isoformat() + "Z",
         "orderCount": n,
         "grossSales": round(gross, 2),
         "refunds": round(refund_total, 2),
@@ -789,8 +789,8 @@ def get_return(return_id: str, db: Session = Depends(get_db)):
         "status": ret.status,
         "resolution": ret.resolution,
         "returnless": ret.returnless,
-        "requestedAt": ret.requested_at.isoformat() if ret.requested_at else None,
-        "resolvedAt": ret.resolved_at.isoformat() if ret.resolved_at else None,
+        "requestedAt": ret.requested_at.isoformat() + "Z" if ret.requested_at else None,
+        "resolvedAt": ret.resolved_at.isoformat() + "Z" if ret.resolved_at else None,
     }
 
 
@@ -819,7 +819,7 @@ def _return_payload(ret, order, item, buyer_note: bool = True) -> dict:
         "returnless": bool(ret.returnless),
         "refundAmount": float(ret.refund_amount) if ret.refund_amount else None,
         "shippingPaidBy": ret.return_shipping_paid_by,
-        "requestedAt": ret.requested_at.isoformat() if ret.requested_at else None,
+        "requestedAt": ret.requested_at.isoformat() + "Z" if ret.requested_at else None,
         "buyerEmail": order.buyer_email if order else None,
         "sellerId": str(order.seller_id) if order and order.seller_id else None,
         "orderStatus": order.status if order else None,
@@ -848,7 +848,7 @@ def seller_returns(current_user: User = Depends(get_current_user), db: Session =
             "photoUrls": ret.photo_urls or [],
             "refundAmount": float(ret.refund_amount) if ret.refund_amount else None,
             "shippingPaidBy": ret.return_shipping_paid_by,
-            "requestedAt": ret.requested_at.isoformat() if ret.requested_at else None,
+            "requestedAt": ret.requested_at.isoformat() + "Z" if ret.requested_at else None,
             "itemTitle": item.title if item else None,
             "itemPhotos": (item.photos or [])[:1] if item else [],
         })

@@ -89,11 +89,20 @@ async def main():
     for t, units in demand[:5]:
         print(f"  {t[:50]:52} units={units}")
 
+    from app.services.selection_pipeline import deal_signal_terms
+    deals = deal_signal_terms(db, days=7, limit=20)
+    print(f"tier-2 deal-feed signals: {len(deals)}")
+    for t, n in deals[:5]:
+        print(f"  {t[:50]:52} deals={n}")
+
     trends = collect_all().get("product_signals", [])[:15]
     print(f"tier-2 trend terms: {len(trends)}")
 
     demand_set = {t for t, _ in demand}
-    terms = [t for t, _ in demand] + [t["term"] for t in trends if t["term"] not in demand_set]
+    deal_set = {t for t, _ in deals}
+    terms = ([t for t, _ in demand]
+             + [t for t, _ in deals if t not in demand_set]
+             + [t["term"] for t in trends if t["term"] not in demand_set and t["term"] not in deal_set])
     terms = terms[:20]  # hard batch cap — quota discipline, scan share is finite
     print(f"evaluating {len(terms)} terms")
 

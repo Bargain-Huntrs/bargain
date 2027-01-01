@@ -364,6 +364,69 @@ async def evaluate_term(term: str, cj_token: str, comps_lookup, max_products: in
     return out
 
 
+def deal_signal_terms(db, days: int = 7, limit: int = 20) -> list[tuple[str, int]]:
+    """Tier-2 input breadth from data we already own: the affiliate deal feed.
+    Retailers discount what sells — a product type recurring across recent deals
+    is commercial-intent demand evidence, zero scraping required. Extraction:
+    normalize deal titles through the comps pipeline normalizer, take the
+    strongest token ngrams as product phrases, rank by frequency.
+    Returns (term, deal_count) — the pipeline's comps validation remains the
+    real filter; this is breadth, not proof."""
+    from sqlalchemy import text as _t
+    from app.services.comp_service import normalize_title, _strongest_tokens
+    rows = db.execute(
+        _t("SELECT title FROM arbitrage_deals WHERE created_at > NOW() - INTERVAL :d"),
+        {"d": f"{days} days"},
+    ).fetchall()
+    if not rows:
+        return []
+    import re
+    from collections import Counter
+    # product-type phrases: 2-4 consecutive content tokens from the normalized title.
+    # the strongest-tokens helper compresses to a query — too lossy for phrase
+    # identity, so count ngrams of the normalized token stream instead.
+    counts: Counter = Counter()
+    for (title,) in rows:
+        norm = normalize_title(title or "")
+        toks = [t for t in norm.split() if len(t) > 2 and not t.isdigit()]
+        # drop attribute-ish tokens that dominate without meaning product type
+        stop = {"pack", "set", "new", "model", "with", "for", "and", "the", "inch",
+                "inches", "oz", "ml", "pcs", "count", "black", "white", "men", "women"}
+        toks = [t for t in toks if t not in stop]
+        for n in (2, 3):
+            for i in range(len(toks) - n + 1):
+                phrase = " ".join(toks[i:i + n])
+                counts[phrase] += 1
+    # recurring phrases only — one-off deal noise is not signal
+    out = [(phrase, n) for phrase, n in counts.most_common(200) if n >= 2]
+    # prefer 3-token phrases over their 2-token substrings (more specific = better comps)
+    phrases = [p for p, _ in out]
+    final = []
+    for phrase, n in out:
+        toks = phrase.split()
+        if len(toks) == 2 and any(len(p.split()) == 3 and phrase in p for p in phrases):
+            continue  # a more specific 3-gram already covers this
+        final.append((phrase, n))
+    # overlap dedup — ngrams of ONE product family fragment across the window
+    # (coleman classic series / classic series 100-qt / 100-qt rolling cooler is
+    # ONE cooler, not four products). sharing 2+ tokens with an already-kept
+    # term = same family, keep the higher-frequency one (already sorted).
+    # quota is finite: evaluating 4 fragments of one product burns 4 units for 1 truth.
+    kept_tokens = []
+    deduped = []
+    for phrase, n in final:
+        tokset = set(phrase.split())
+        if any(len(tokset & kt) >= 2 for kt in kept_tokens):
+            continue
+        kept_tokens.append(tokset)
+        deduped.append((phrase, n))
+    # attribute-phrase drop: a term with no product-noun hint is apparel/usage
+    # noise ("long sleeve", "indoor outdoor") — CJ relevance gate would miss anyway
+    from app.services.trend_firehose import PRODUCT_HINTS
+    deduped = [(p, n) for p, n in deduped if PRODUCT_HINTS.search(p)]
+    return deduped[:limit]
+
+
 def demand_scan_terms(db, min_requests: int = 1, limit: int = 30) -> list[tuple[str, int]]:
     """User-submitted product requests ranked by demand count — the spec's
     tier-1 selection signal. These outrank trend-firehose terms because a

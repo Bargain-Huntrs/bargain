@@ -284,7 +284,7 @@ def _get_own_item(item_id: str, user: User, db: Session) -> MarketplaceItem:
 # ─── seller side: ingestion ────────────────────────────────────────────────
 
 @router.post("/items", status_code=status.HTTP_201_CREATED)
-async def create_item(
+def create_item(
     body: ItemCreate,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -453,7 +453,7 @@ async def upload_voiceover(
 
 
 @router.get("/photos/{fname}")
-async def serve_photo(fname: str):
+def serve_photo(fname: str):
     """Photos are public — they appear on public listings."""
     if not re.fullmatch(r"[A-Za-z0-9._-]+", fname) or ".." in fname:
         raise HTTPException(status_code=400, detail="Bad filename")
@@ -523,7 +523,7 @@ async def price_check(
 
 
 @router.post("/items/{item_id}/publish")
-async def publish_item(
+def publish_item(
     item_id: str,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -610,7 +610,7 @@ def _notify_demand_requesters(db: Session, item) -> int:
 
 
 @router.post("/items/{item_id}/delist")
-async def delist_item(
+def delist_item(
     item_id: str,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -622,7 +622,7 @@ async def delist_item(
 
 
 @router.patch("/items/{item_id}")
-async def update_item(
+def update_item(
     item_id: str,
     body: ItemUpdate,
     current_user: User = Depends(get_current_user),
@@ -661,7 +661,7 @@ async def update_item(
 
 
 @router.get("/mine")
-async def my_items(
+def my_items(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -748,7 +748,7 @@ CURRENT_AGREEMENT_VERSION = "v1-2026-12-31"
 
 
 @router.post("/partner/accept-agreement")
-async def accept_agreement(
+def accept_agreement(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -765,7 +765,7 @@ async def accept_agreement(
 
 
 @router.post("/partner/apply", status_code=status.HTTP_201_CREATED)
-async def partner_apply(
+def partner_apply(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -786,7 +786,7 @@ async def partner_apply(
 
 
 @router.get("/partner/status")
-async def partner_status(
+def partner_status(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -822,7 +822,7 @@ async def partner_status(
 
 
 @router.put("/partner/pickup-address")
-async def set_pickup_address(
+def set_pickup_address(
     payload: dict,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -862,7 +862,7 @@ async def set_pickup_address(
 
 
 @router.get("/partner/admin/pending")
-async def admin_pending_partners(
+def admin_pending_partners(
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
@@ -875,7 +875,7 @@ async def admin_pending_partners(
 
 
 @router.get("/partner/admin/directory")
-async def admin_partner_directory(
+def admin_partner_directory(
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
@@ -903,7 +903,7 @@ class PartnerDecision(BaseModel):
 
 
 @router.post("/partner/admin/{user_id}/approve")
-async def admin_approve_partner(
+def admin_approve_partner(
     user_id: str,
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
@@ -933,7 +933,7 @@ async def admin_approve_partner(
 
 
 @router.post("/partner/admin/{user_id}/suspend")
-async def admin_suspend_partner(
+def admin_suspend_partner(
     user_id: str,
     body: PartnerDecision,
     admin: User = Depends(require_admin),
@@ -966,7 +966,7 @@ async def admin_suspend_partner(
 
 
 @router.post("/partner/admin/{user_id}/reinstate")
-async def admin_reinstate_partner(
+def admin_reinstate_partner(
     user_id: str,
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
@@ -1026,7 +1026,7 @@ def _feed_score(item: MarketplaceItem, now: datetime, likes: int = 0) -> float:
 # ─── public side: the feed ─────────────────────────────────────────────────
 
 @router.get("/search")
-async def search_marketplace(
+def search_marketplace(
     q: str,
     db: Session = Depends(get_db),
     limit: int = 24,
@@ -1088,7 +1088,7 @@ async def search_marketplace(
 
 
 @router.get("/items")
-async def browse_items(
+def browse_items(
     db: Session = Depends(get_db),
     category: Optional[str] = None,
     limit: int = 40,
@@ -1126,7 +1126,7 @@ async def browse_items(
 
 
 @router.get("/items/{item_id}")
-async def item_detail(item_id: str, db: Session = Depends(get_db)):
+def item_detail(item_id: str, db: Session = Depends(get_db)):
     item = db.query(MarketplaceItem).filter(MarketplaceItem.id == UUID(item_id)).first()
     if item is None or item.status not in LIVE_STATUSES | {"sold"}:
         raise HTTPException(status_code=404, detail="Item not found")
@@ -1165,7 +1165,7 @@ class FeedCommentIn(BaseModel):
 
 
 @router.get("/feed-comments")
-async def list_feed_comments(target_type: str, target_id: str, db: Session = Depends(get_db)):
+def list_feed_comments(target_type: str, target_id: str, db: Session = Depends(get_db)):
     """Public read — comment threads are part of the product surface, like
     TikTok. Newest first, cap 100: feed cards don't need pagination yet."""
     if target_type not in ("item", "deal"):
@@ -1193,7 +1193,7 @@ async def list_feed_comments(target_type: str, target_id: str, db: Session = Dep
 
 
 @router.post("/feed-comments", status_code=status.HTTP_201_CREATED)
-async def create_feed_comment(
+def create_feed_comment(
     payload: FeedCommentIn,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -1216,7 +1216,7 @@ async def create_feed_comment(
 
 
 @router.delete("/feed-comments/{comment_id}")
-async def delete_feed_comment(
+def delete_feed_comment(
     comment_id: str,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -1488,7 +1488,7 @@ def _ensure_feed_likes_table(db: Session) -> None:
 
 
 @router.get("/feed-likes")
-async def get_feed_likes(target_type: str, target_id: str, db: Session = Depends(get_db)):
+def get_feed_likes(target_type: str, target_id: str, db: Session = Depends(get_db)):
     """Public counts — like tallies are social proof, visible to everyone."""
     if target_type not in ("item", "deal"):
         raise HTTPException(status_code=422, detail="target_type must be item or deal")
@@ -1506,7 +1506,7 @@ class FeedTargetRef(BaseModel):
 
 
 @router.post("/feed-likes/toggle")
-async def toggle_feed_like(
+def toggle_feed_like(
     payload: FeedTargetRef,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -1599,7 +1599,7 @@ async def web_lens_query(
 
 
 @router.get("/feed-likes/batch")
-async def batch_feed_likes(target_type: str, target_ids: str, db: Session = Depends(get_db)):
+def batch_feed_likes(target_type: str, target_ids: str, db: Session = Depends(get_db)):
     """One-shot like counts (with recency splits) for a set of feed cards —
     the hot rail can't afford per-card roundtrips. target_ids is a comma-
     separated list, capped at 60. Returns counts + last-24h counts so the

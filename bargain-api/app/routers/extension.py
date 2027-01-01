@@ -156,7 +156,7 @@ class ClaimRequest(BaseModel):
 
 
 @pairing_router.post("/pair", status_code=status.HTTP_201_CREATED)
-async def pair(
+def pair(
     request: Request,
     body: PairRequest,
     credentials: HTTPAuthorizationCredentials | None = Depends(security),
@@ -179,7 +179,7 @@ async def pair(
 
 
 @pairing_router.post("/pair/claim")
-async def pair_claim(request: Request, body: ClaimRequest, db: Session = Depends(get_db)):
+def pair_claim(request: Request, body: ClaimRequest, db: Session = Depends(get_db)):
     """Exchange a pairing token for scoped extension credentials. Single-use,
     5-minute expiry, heavily rate-limited. Tokens go straight to the extension
     — they are never rendered into any web page."""
@@ -246,7 +246,7 @@ class RefreshRequest(BaseModel):
 
 
 @pairing_router.post("/refresh")
-async def extension_refresh(request: Request, body: RefreshRequest, db: Session = Depends(get_db)):
+def extension_refresh(request: Request, body: RefreshRequest, db: Session = Depends(get_db)):
     """Rotate an extension refresh token atomically. Reuse of a rotated token
     (theft signal) revokes every extension session the user holds."""
     rate_limit_or_429("extension-refresh", request_ip(request))
@@ -300,7 +300,7 @@ async def extension_refresh(request: Request, body: RefreshRequest, db: Session 
 
 
 @pairing_router.post("/logout")
-async def extension_logout(body: RefreshRequest, db: Session = Depends(get_db)):
+def extension_logout(body: RefreshRequest, db: Session = Depends(get_db)):
     """Revoke one extension session server-side — the token is the capability."""
     token_hash = _hash_refresh_token(body.token)
     now = datetime.utcnow()
@@ -731,7 +731,7 @@ class ProductRequestBody(BaseModel):
 
 
 @router.post("/product-request", status_code=status.HTTP_201_CREATED)
-async def create_product_request(
+def create_product_request(
     request: Request,
     body: ProductRequestBody,
     current_user: User = Depends(get_extension_user),
@@ -775,7 +775,7 @@ async def create_product_request(
 
 
 @router.get("/product-requests/demand")
-async def product_request_demand(
+def product_request_demand(
     current_user: User = Depends(get_extension_user),
     db: Session = Depends(get_db),
     limit: int = 25,
@@ -821,7 +821,7 @@ async def analyze(
 
 
 @router.get("/analyze/{analysis_id}")
-async def get_analysis(
+def get_analysis(
     analysis_id: UUID,
     current_user: User = Depends(get_extension_user),
     db: Session = Depends(get_db),
@@ -874,7 +874,7 @@ async def correct_query(
 
 
 @router.post("/analyze/{analysis_id}/save")
-async def save_analysis(
+def save_analysis(
     analysis_id: UUID,
     current_user: User = Depends(get_extension_user),
     db: Session = Depends(get_db),
@@ -891,7 +891,7 @@ async def save_analysis(
 
 
 @router.get("/history")
-async def history(
+def history(
     limit: int = 50,
     current_user: User = Depends(get_extension_user),
     db: Session = Depends(get_db),
@@ -922,7 +922,7 @@ async def history(
 
 
 @router.get("/quota")
-async def quota(
+def quota(
     current_user: User = Depends(get_extension_user),
     db: Session = Depends(get_db),
 ):

@@ -146,7 +146,7 @@ async def list_listings(
 
 
 @router.get("/categories")
-async def listing_categories(db: Session = Depends(get_db)):
+def listing_categories(db: Session = Depends(get_db)):
     """Active listing counts grouped by our normalized category."""
     rows = (
         _visible_listings_query(db)
@@ -159,7 +159,7 @@ async def listing_categories(db: Session = Depends(get_db)):
 
 
 @router.get("/states")
-async def listing_states(db: Session = Depends(get_db)):
+def listing_states(db: Session = Depends(get_db)):
     """States with active listings, for filter dropdowns."""
     rows = (
         _visible_listings_query(db)

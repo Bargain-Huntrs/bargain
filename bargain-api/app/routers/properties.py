@@ -69,7 +69,7 @@ class PropertyListResponse(BaseModel):
 
 
 @router.get("", response_model=PropertyListResponse)
-async def list_properties(
+def list_properties(
     state: Optional[str] = Query(None, max_length=2),
     city: Optional[str] = Query(None, max_length=120),
     zip: Optional[str] = Query(None, max_length=10),
@@ -136,7 +136,7 @@ async def list_properties(
 
 
 @router.get("/states", response_model=dict)
-async def list_states(db: Session = Depends(get_db)):
+def list_states(db: Session = Depends(get_db)):
     """States with active listings, for filter dropdowns."""
     rows = (
         db.query(Property.state, func.count(Property.id))
@@ -149,7 +149,7 @@ async def list_states(db: Session = Depends(get_db)):
 
 
 @router.get("/{property_id}", response_model=PropertyResponse)
-async def get_property(property_id: UUID, db: Session = Depends(get_db)):
+def get_property(property_id: UUID, db: Session = Depends(get_db)):
     prop = db.query(Property).filter(Property.id == property_id).first()
     if not prop:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Property not found")

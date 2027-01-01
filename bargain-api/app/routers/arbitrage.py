@@ -136,7 +136,7 @@ class DealResponse(BaseModel):
 
 
 @router.get("/deals/public", response_model=List[DealResponse])
-async def list_public_deals(
+def list_public_deals(
     tier: Optional[str] = Query(None, description="Filter by deal tier"),
     niche: Optional[str] = Query(None, description="Filter by niche"),
     retailer: Optional[str] = Query(None, description="Filter by retailer slug (e.g. walmart, amazon)"),
@@ -243,7 +243,7 @@ async def list_public_deals(
 
 
 @router.get("/deals/public-retailers", response_model=List[dict])
-async def list_public_deal_retailers(db: Session = Depends(get_db)):
+def list_public_deal_retailers(db: Session = Depends(get_db)):
     """Retailers that currently have active profitable deals — public, no auth.
 
     Used by the SEO /stores index and sitemap. Returns slugs + deal counts.
@@ -266,7 +266,7 @@ async def list_public_deal_retailers(db: Session = Depends(get_db)):
 
 
 @router.get("/deals/public/{deal_id}", response_model=DealResponse)
-async def get_public_deal(
+def get_public_deal(
     deal_id: UUID = Path(..., description="Public deal ID"),
     db: Session = Depends(get_db),
 ):
@@ -291,7 +291,7 @@ async def get_public_deal(
 
 
 @router.get("/deals/public/{deal_id}/price-history", response_model=dict)
-async def get_public_deal_price_history(
+def get_public_deal_price_history(
     deal_id: UUID = Path(..., description="Public deal ID"),
     db: Session = Depends(get_db),
 ):
@@ -374,7 +374,7 @@ def _record_dead_report(db: Session, deal_id: UUID, reporter_key: str) -> bool:
 
 
 @router.post("/deals/public/{deal_id}/report-dead", response_model=dict)
-async def report_dead_deal(
+def report_dead_deal(
     request: Request,
     deal_id: UUID = Path(..., description="Public deal ID"),
     db: Session = Depends(get_db),
@@ -1015,7 +1015,7 @@ async def update_deal_images_public(
 
 
 @router.get("/deals/placeholder/{deal_id}")
-async def get_deal_placeholder_image(
+def get_deal_placeholder_image(
     deal_id: str,
     db: Session = Depends(get_db),
 ):
@@ -1075,7 +1075,7 @@ async def get_deal_placeholder_image(
 
 
 @router.post("/deals/backfill-placeholders/public", response_model=dict)
-async def backfill_placeholder_images_public(
+def backfill_placeholder_images_public(
     db: Session = Depends(get_db),
     max_updates: int = Query(500, le=2000),
     _: None = Depends(_verify_cron_secret),
@@ -1552,7 +1552,7 @@ async def post_new_deals_to_x_public(
 
 
 @router.post("/deals/cleanup-non-english/public", response_model=dict)
-async def cleanup_non_english_deals_public(
+def cleanup_non_english_deals_public(
     db: Session = Depends(get_db),
     _: None = Depends(_verify_cron_secret),
 ):
@@ -1586,7 +1586,7 @@ async def cleanup_non_english_deals_public(
 
 
 @router.post("/deals/cleanup-low-quality-affiliate/public", response_model=dict)
-async def cleanup_low_quality_affiliate_deals_public(
+def cleanup_low_quality_affiliate_deals_public(
     db: Session = Depends(get_db),
     _: None = Depends(_verify_cron_secret),
 ):
@@ -1634,7 +1634,7 @@ async def cleanup_low_quality_affiliate_deals_public(
 
 
 @router.post("/deals/cleanup-duplicates/public", response_model=dict)
-async def cleanup_duplicate_deals_public(
+def cleanup_duplicate_deals_public(
     db: Session = Depends(get_db),
     _: None = Depends(_verify_cron_secret),
 ):
@@ -1740,7 +1740,7 @@ async def clear_buffer_queue_public(_: None = Depends(_verify_cron_secret)):
 
 
 @router.get("/affiliate-networks/status", response_model=dict)
-async def affiliate_networks_status():
+def affiliate_networks_status():
     """Check which affiliate networks are configured.
 
     Returns the status of each affiliate network and signup URLs
@@ -1797,7 +1797,7 @@ async def affiliate_networks_status():
 
 
 @router.get("/niches", response_model=List[dict])
-async def list_niches(
+def list_niches(
     current_user: User = Depends(get_current_user),
 ):
     """List all available niche categories for deal scanning/filtering."""
@@ -1967,7 +1967,7 @@ async def scan_for_deals(
 
 
 @router.get("/deals", response_model=List[DealResponse])
-async def list_deals(
+def list_deals(
     tier: Optional[str] = Query(None, description="Filter by deal tier (glitch, clearance, arbitrage)"),
     niche: Optional[str] = Query(None, description="Filter by niche (electronics, tools_home_improvement, etc.)"),
     min_profit: Optional[float] = Query(None, description="Legacy minimum resale net profit"),
@@ -2043,7 +2043,7 @@ async def list_deals(
 
 
 @router.get("/deals/{deal_id}", response_model=DealResponse)
-async def get_deal(
+def get_deal(
     deal_id: UUID,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -2066,7 +2066,7 @@ async def get_deal(
 
 
 @router.get("/deals/{deal_id}/prediction")
-async def get_price_prediction(
+def get_price_prediction(
     deal_id: UUID,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -2130,7 +2130,7 @@ async def get_price_prediction(
 
 
 @router.get("/stats", response_model=dict)
-async def get_stats(
+def get_stats(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -2174,7 +2174,7 @@ async def get_stats(
 
 
 @router.delete("/deals/all", response_model=dict)
-async def delete_all_deals(
+def delete_all_deals(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -2450,7 +2450,7 @@ def _find_best_coupon_for_deal(deal: ArbitrageDeal, db: Session) -> Optional[dic
 # ─── Short Link Redirect (GET, for social media posts) ─────────────────────
 
 @router.get("/d/{deal_id}")
-async def short_link_redirect(
+def short_link_redirect(
     deal_id: UUID = Path(..., description="Deal ID for short link redirect"),
     db: Session = Depends(get_db),
     request: Request = None,
@@ -2567,7 +2567,7 @@ def _client_ip(request: Request) -> str:
 
 
 @router.post("/deals/{deal_id}/click")
-async def track_deal_click(
+def track_deal_click(
     deal_id: UUID = Path(..., description="The deal to track and redirect to"),
     db: Session = Depends(get_db),
     request: Request = None,
@@ -2666,7 +2666,7 @@ _ESTIMATED_COMMISSION_RATES = {
 
 
 @router.get("/affiliate/stats")
-async def affiliate_stats(
+def affiliate_stats(
     current_user: User = Depends(_require_admin),
     db: Session = Depends(get_db),
     days: int = Query(30, ge=1, le=365, description="Lookback window in days"),

@@ -222,7 +222,7 @@ def _record_coupon_feedback(db: Session, coupon_id: UUID, reporter_key: str, wor
 
 
 @router.get("/status", response_model=dict)
-async def coupon_source_status(
+def coupon_source_status(
     current_user: User = Depends(get_current_user),
 ):
     """Check if a real coupon data source is configured.
@@ -265,7 +265,7 @@ def _expire_placeholder_coupons(db: Session) -> None:
 
 
 @router.get("/public", response_model=List[CouponResponse])
-async def list_public_coupons(
+def list_public_coupons(
     retailer: Optional[str] = Query(None, description="Filter by retailer"),
     category: Optional[str] = Query(None, description="Filter by category"),
     verified_only: bool = Query(False, description="Only verified coupons"),
@@ -294,7 +294,7 @@ async def list_public_coupons(
 
 
 @router.post("/public/{coupon_id}/feedback", response_model=dict)
-async def coupon_feedback(
+def coupon_feedback(
     coupon_id: UUID,
     body: dict,
     request: Request,
@@ -354,7 +354,7 @@ async def coupon_feedback(
 
 
 @router.get("/public/retailers", response_model=List[str])
-async def get_public_coupon_retailers(
+def get_public_coupon_retailers(
     db: Session = Depends(get_db),
 ):
     """Get list of retailers that have active coupons — public, no auth."""
@@ -369,7 +369,7 @@ async def get_public_coupon_retailers(
 
 
 @router.get("", response_model=List[CouponResponse])
-async def list_coupons(
+def list_coupons(
     retailer: Optional[str] = Query(None, description="Filter by retailer"),
     category: Optional[str] = Query(None, description="Filter by category"),
     discount_type: Optional[str] = Query(None, description="percentage, fixed, free_shipping"),
@@ -405,7 +405,7 @@ async def list_coupons(
 
 
 @router.get("/search", response_model=List[CouponResponse])
-async def search_coupons(
+def search_coupons(
     q: str = Query(..., min_length=2, description="Search query"),
     retailer: Optional[str] = Query(None),
     limit: int = Query(20, le=100),
@@ -431,7 +431,7 @@ async def search_coupons(
 
 
 @router.get("/retailers", response_model=List[str])
-async def list_retailers(
+def list_retailers(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -447,7 +447,7 @@ async def list_retailers(
 
 
 @router.get("/pending", response_model=List[CouponResponse])
-async def list_pending_coupons(
+def list_pending_coupons(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -465,7 +465,7 @@ async def list_pending_coupons(
 
 
 @router.get("/{coupon_id}", response_model=CouponResponse)
-async def get_coupon(
+def get_coupon(
     coupon_id: UUID,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -582,7 +582,7 @@ async def trigger_scrape(
 
 
 @router.post("/apply", response_model=AppliedCouponResponse)
-async def apply_coupon_to_deal(
+def apply_coupon_to_deal(
     body: ApplyCouponRequest,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -662,7 +662,7 @@ async def apply_coupon_to_deal(
 
 
 @router.get("/deal/{deal_id}/best", response_model=List[CouponResponse])
-async def find_best_coupons_for_deal(
+def find_best_coupons_for_deal(
     deal_id: UUID,
     limit: int = Query(5, le=20),
     current_user: User = Depends(get_current_user),
@@ -694,7 +694,7 @@ async def find_best_coupons_for_deal(
 
 
 @router.get("/deal/{deal_id}/best/public", response_model=List[CouponResponse])
-async def find_best_coupons_for_deal_public(
+def find_best_coupons_for_deal_public(
     deal_id: UUID,
     limit: int = Query(5, le=20),
     db: Session = Depends(get_db),
@@ -722,7 +722,7 @@ async def find_best_coupons_for_deal_public(
 
 
 @router.post("/submit", response_model=CouponResponse, status_code=201)
-async def submit_coupon(
+def submit_coupon(
     body: SubmitCouponRequest,
     request: Request,
     current_user: User = Depends(get_current_user),
@@ -785,7 +785,7 @@ async def submit_coupon(
 
 
 @router.post("/{coupon_id}/approve", response_model=CouponResponse)
-async def approve_coupon(
+def approve_coupon(
     coupon_id: UUID,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -807,7 +807,7 @@ async def approve_coupon(
 
 
 @router.post("/{coupon_id}/reject", response_model=dict)
-async def reject_coupon(
+def reject_coupon(
     coupon_id: UUID,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -828,7 +828,7 @@ async def reject_coupon(
 
 
 @router.delete("/all", response_model=dict)
-async def delete_all_coupons(
+def delete_all_coupons(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -842,7 +842,7 @@ async def delete_all_coupons(
 
 
 @router.delete("/{coupon_id}", response_model=dict)
-async def delete_coupon(
+def delete_coupon(
     coupon_id: UUID,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),

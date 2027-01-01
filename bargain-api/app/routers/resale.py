@@ -50,7 +50,7 @@ def _to_response(item: ResaleListing) -> dict:
 
 
 @router.get("", response_model=List[dict])
-async def list_resale_listings(
+def list_resale_listings(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -64,7 +64,7 @@ async def list_resale_listings(
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
-async def create_resale_listing(
+def create_resale_listing(
     body: ResaleListingCreate,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -125,7 +125,7 @@ async def refresh_resale_listing(
 
 
 @router.patch("/{item_id}")
-async def update_resale_listing(
+def update_resale_listing(
     item_id: UUID,
     body: ResaleListingUpdate,
     current_user: User = Depends(get_current_user),
@@ -156,7 +156,7 @@ async def update_resale_listing(
 
 
 @router.delete("/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_resale_listing(
+def delete_resale_listing(
     item_id: UUID,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),

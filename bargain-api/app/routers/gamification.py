@@ -34,7 +34,7 @@ def _voucher_draws_enabled() -> bool:
 # ─── Community Stats ──────────────────────────────────────────────────────────
 
 @router.get("/stats")
-async def community_stats(
+def community_stats(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -118,7 +118,7 @@ def _winner_to_response(winner: VoucherWinner, user: Optional[User] = None) -> d
 
 
 @router.get("/voucher/winners")
-async def list_voucher_winners(
+def list_voucher_winners(
     limit: int = Query(50, le=100),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -144,7 +144,7 @@ async def list_voucher_winners(
 # ─── Run Monthly Voucher Draw (Admin) ─────────────────────────────────────────
 
 @router.post("/voucher/draw", status_code=status.HTTP_201_CREATED)
-async def run_voucher_draw(
+def run_voucher_draw(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -221,7 +221,7 @@ async def run_voucher_draw(
 # ─── Mark Voucher Winner as Paid (Admin) ──────────────────────────────────────
 
 @router.put("/voucher/{winner_id}/paid")
-async def mark_voucher_paid(
+def mark_voucher_paid(
     winner_id: UUID,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -257,7 +257,7 @@ async def mark_voucher_paid(
 # ─── Current User's Login Streak ──────────────────────────────────────────────
 
 @router.get("/streak")
-async def login_streak(
+def login_streak(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):

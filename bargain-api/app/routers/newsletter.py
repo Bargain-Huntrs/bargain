@@ -146,7 +146,7 @@ def _issue_confirmation(db: Session, email: str) -> tuple[str, bool]:
 # --- Endpoints ---
 
 @router.post("/subscribe", response_model=dict, status_code=status.HTTP_201_CREATED)
-async def subscribe(request: Request, body: SubscribeRequest, db: Session = Depends(get_db)):
+def subscribe(request: Request, body: SubscribeRequest, db: Session = Depends(get_db)):
     """Start a newsletter subscription — double opt-in.
 
     Creates a pending subscription and emails a confirmation link; the
@@ -204,7 +204,7 @@ async def subscribe(request: Request, body: SubscribeRequest, db: Session = Depe
 
 
 @router.get("/confirm", response_model=None)
-async def confirm_subscription(token: str = Query(..., min_length=10), db: Session = Depends(get_db)):
+def confirm_subscription(token: str = Query(..., min_length=10), db: Session = Depends(get_db)):
     """Complete double opt-in — activates the subscription and sends the
     welcome email, then redirects to the newsletter preferences page."""
     _ensure_confirmations_schema(db)
@@ -255,7 +255,7 @@ async def confirm_subscription(token: str = Query(..., min_length=10), db: Sessi
 
 
 @router.post("/unsubscribe", response_model=dict)
-async def unsubscribe(body: UnsubscribeRequest, db: Session = Depends(get_db)):
+def unsubscribe(body: UnsubscribeRequest, db: Session = Depends(get_db)):
     """Remove an email from weekly deal-digest delivery.
 
     The same digest audience is built from the public newsletter list and the
@@ -287,7 +287,7 @@ async def unsubscribe(body: UnsubscribeRequest, db: Session = Depends(get_db)):
 
 
 @router.get("/subscribers", response_model=List[SubscriberResponse])
-async def list_subscribers(
+def list_subscribers(
     active_only: bool = Query(True, description="Filter to active subscribers only"),
     limit: int = Query(100, le=500),
     offset: int = Query(0),
@@ -315,7 +315,7 @@ async def list_subscribers(
 
 
 @router.post("/send-digest", response_model=DigestResponse)
-async def trigger_digest(
+def trigger_digest(
     digest_type: str = Query("daily", description="daily or weekly"),
     x_cron_secret: Optional[str] = Header(None),
     db: Session = Depends(get_db),

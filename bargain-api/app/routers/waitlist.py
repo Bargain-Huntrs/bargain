@@ -24,7 +24,7 @@ class WaitlistResponse(BaseModel):
 
 
 @router.post("", response_model=WaitlistResponse, status_code=status.HTTP_201_CREATED)
-async def join_waitlist(request: Request, body: WaitlistRequest, db: Session = Depends(get_db)):
+def join_waitlist(request: Request, body: WaitlistRequest, db: Session = Depends(get_db)):
     # Unauthenticated write endpoint — throttle signups per IP.
     rate_limit_or_429("waitlist-join", request_ip(request))
     existing = db.query(WaitlistEntry).filter(WaitlistEntry.email == body.email).first()

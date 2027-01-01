@@ -100,7 +100,7 @@ app.include_router(extension.router)
 
 
 @app.exception_handler(Exception)
-async def global_exception_handler(request: Request, exc: Exception):
+def global_exception_handler(request: Request, exc: Exception):
     """Catch unhandled exceptions, log them, and return a JSON 500 with CORS headers."""
     import logging
     import traceback
@@ -151,7 +151,7 @@ async def _self_ping_loop():
 
 
 @app.on_event("startup")
-async def startup_event():
+def startup_event():
     """Start the background scanner on app startup if AUTO_SCAN is enabled."""
     # Security: fail fast if SECRET_KEY is missing or too short (skip in test mode)
     if os.getenv("ENVIRONMENT") != "test" and os.getenv("PYTEST_CURRENT_TEST") is None:
@@ -204,7 +204,7 @@ async def startup_event():
 
 
 @app.on_event("shutdown")
-async def shutdown_event():
+def shutdown_event():
     """Stop the background scanner on app shutdown."""
     task = getattr(app.state, "_keepalive_task", None)
     if task and not task.done():
@@ -215,7 +215,7 @@ async def shutdown_event():
 
 
 @app.get("/")
-async def root():
+def root():
     return {
         "message": "BargainHuntrs API",
         "version": "0.2.0",
@@ -225,5 +225,5 @@ async def root():
 
 
 @app.get("/health")
-async def health_check():
+def health_check():
     return {"status": "healthy"}

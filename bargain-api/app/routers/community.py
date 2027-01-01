@@ -200,7 +200,7 @@ def _deal_to_response(deal: UserSubmittedDeal, user_vote: Optional[int] = None) 
 # ─── Submit a Deal ────────────────────────────────────────────────────────────
 
 @router.post("/deals/submit", status_code=status.HTTP_201_CREATED)
-async def submit_deal(
+def submit_deal(
     body: SubmitDealRequest,
     request: Request,
     current_user: User = Depends(get_current_user),
@@ -265,7 +265,7 @@ async def submit_deal(
 # ─── List Community Deals ─────────────────────────────────────────────────────
 
 @router.get("/deals")
-async def list_community_deals(
+def list_community_deals(
     status_filter: str = Query("approved", alias="status"),
     sort: str = Query("hot", description="hot, new, top"),
     limit: int = Query(50, le=100),
@@ -312,7 +312,7 @@ async def list_community_deals(
 # ─── Public Deal Feed (no auth) ───────────────────────────────────────────────
 
 @router.get("/deals/public")
-async def list_public_community_deals(
+def list_public_community_deals(
     sort: str = Query("hot", description="hot, new, top"),
     limit: int = Query(50, le=100),
     offset: int = Query(0),
@@ -335,7 +335,7 @@ async def list_public_community_deals(
 # ─── Get Single Deal ──────────────────────────────────────────────────────────
 
 @router.get("/deals/{deal_id}")
-async def get_community_deal(
+def get_community_deal(
     deal_id: UUID,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -376,7 +376,7 @@ def _adjust_aura_points(user: User, delta: int) -> None:
 
 
 @router.post("/deals/{deal_id}/vote")
-async def vote_deal(
+def vote_deal(
     deal_id: UUID,
     body: VoteRequest,
     current_user: User = Depends(get_current_user),
@@ -464,7 +464,7 @@ async def vote_deal(
 # ─── Admin Moderation ─────────────────────────────────────────────────────────
 
 @router.put("/deals/{deal_id}/moderate")
-async def moderate_deal(
+def moderate_deal(
     deal_id: UUID,
     body: ModerateDealRequest,
     current_user: User = Depends(get_current_user),
@@ -557,7 +557,7 @@ async def moderate_deal(
 # ─── Leaderboard ──────────────────────────────────────────────────────────────
 
 @router.get("/leaderboard")
-async def leaderboard(
+def leaderboard(
     limit: int = Query(50, le=100),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -595,7 +595,7 @@ async def leaderboard(
 
 
 @router.get("/leaderboard/public")
-async def public_leaderboard(
+def public_leaderboard(
     limit: int = Query(50, le=100),
     db: Session = Depends(get_db),
 ):
@@ -633,7 +633,7 @@ async def public_leaderboard(
 # ─── User's Own Submitted Deals ───────────────────────────────────────────────
 
 @router.get("/my-deals")
-async def my_deals(
+def my_deals(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -650,7 +650,7 @@ async def my_deals(
 # ─── User's Aura Stats ────────────────────────────────────────────────────────
 
 @router.get("/aura")
-async def my_aura(
+def my_aura(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -685,7 +685,7 @@ async def my_aura(
 
 
 @router.post("/seed", status_code=status.HTTP_200_OK)
-async def seed_community_deals(
+def seed_community_deals(
     db: Session = Depends(get_db),
     current_user = Depends(get_current_user),
 ):
@@ -1164,7 +1164,7 @@ def _comment_to_dict(c: DealThreadComment) -> dict:
 
 
 @router.get("/threads")
-async def list_deal_threads(
+def list_deal_threads(
     sort: str = Query("hot", description="hot or new"),
     limit: int = Query(50, le=100),
     offset: int = Query(0),
@@ -1184,7 +1184,7 @@ async def list_deal_threads(
 
 
 @router.post("/threads", status_code=status.HTTP_201_CREATED)
-async def create_deal_thread(
+def create_deal_thread(
     body: ThreadCreateRequest,
     request: Request,
     user: Optional[User] = Depends(get_optional_user),
@@ -1226,7 +1226,7 @@ async def create_deal_thread(
 # or FastAPI would parse the literal "reports" segment as a UUID and 422.
 
 @router.get("/threads/reports")
-async def list_thread_reports(
+def list_thread_reports(
     status_filter: str = Query("open", alias="status"),
     limit: int = Query(100, le=200),
     current_user: User = Depends(get_current_user),
@@ -1252,7 +1252,7 @@ async def list_thread_reports(
 
 
 @router.post("/threads/reports/{report_id}/moderate")
-async def moderate_thread_report(
+def moderate_thread_report(
     report_id: UUID,
     body: ReportModerationRequest,
     current_user: User = Depends(get_current_user),
@@ -1308,7 +1308,7 @@ async def moderate_thread_report(
 
 
 @router.post("/threads/{thread_id}/report")
-async def report_deal_thread(
+def report_deal_thread(
     thread_id: UUID,
     body: ThreadReportRequest,
     request: Request,
@@ -1324,7 +1324,7 @@ async def report_deal_thread(
 
 
 @router.post("/threads/{thread_id}/comments/{comment_id}/report")
-async def report_thread_comment(
+def report_thread_comment(
     thread_id: UUID,
     comment_id: UUID,
     body: ThreadReportRequest,
@@ -1347,7 +1347,7 @@ async def report_thread_comment(
 
 
 @router.get("/threads/{thread_id}")
-async def get_deal_thread(thread_id: UUID, db: Session = Depends(get_db)):
+def get_deal_thread(thread_id: UUID, db: Session = Depends(get_db)):
     """Thread detail + comments. Public for published threads."""
     _ensure_thread_tables(db)
     thread = db.query(DealThread).filter(
@@ -1371,7 +1371,7 @@ async def get_deal_thread(thread_id: UUID, db: Session = Depends(get_db)):
 
 
 @router.post("/threads/{thread_id}/comments", status_code=status.HTTP_201_CREATED)
-async def create_thread_comment(
+def create_thread_comment(
     thread_id: UUID,
     body: CommentCreateRequest,
     request: Request,
@@ -1413,7 +1413,7 @@ async def create_thread_comment(
 
 
 @router.post("/threads/{thread_id}/vote")
-async def vote_deal_thread(
+def vote_deal_thread(
     thread_id: UUID,
     body: ThreadVoteRequest,
     request: Request,
@@ -1453,7 +1453,7 @@ async def vote_deal_thread(
 
 
 @router.delete("/threads/{thread_id}")
-async def delete_deal_thread(
+def delete_deal_thread(
     thread_id: UUID,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),

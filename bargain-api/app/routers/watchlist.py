@@ -37,7 +37,7 @@ def _watchlist_response(item: WatchlistItem) -> dict:
 
 
 @router.get("", response_model=List[dict])
-async def list_watchlist(
+def list_watchlist(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -110,7 +110,7 @@ async def refresh_watchlist_item(
 
 
 @router.delete("/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_watchlist_item(
+def delete_watchlist_item(
     item_id: UUID,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),

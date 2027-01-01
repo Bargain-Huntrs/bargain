@@ -28,7 +28,7 @@ class CancelRequest(BaseModel):
 
 
 @router.post("/create-checkout-session")
-async def create_checkout_session(
+def create_checkout_session(
     body: CreateCheckoutRequest,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -87,7 +87,7 @@ async def stripe_webhook(request: Request, db: Session = Depends(get_db)):
 
 
 @router.get("/current")
-async def current_subscription(
+def current_subscription(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -110,7 +110,7 @@ async def current_subscription(
 
 
 @router.post("/cancel")
-async def cancel_subscription(
+def cancel_subscription(
     body: CancelRequest,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),

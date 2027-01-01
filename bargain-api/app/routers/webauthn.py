@@ -41,7 +41,7 @@ class LoginFinishRequest(BaseModel):
 
 
 @router.post("/register/start")
-async def webauthn_register_start(
+def webauthn_register_start(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -57,7 +57,7 @@ async def webauthn_register_start(
 
 
 @router.post("/register/finish")
-async def webauthn_register_finish(
+def webauthn_register_finish(
     body: RegistrationFinishRequest,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -74,14 +74,14 @@ async def webauthn_register_finish(
 
 
 @router.post("/login/start")
-async def webauthn_login_start(body: LoginStartRequest, db: Session = Depends(get_db)):
+def webauthn_login_start(body: LoginStartRequest, db: Session = Depends(get_db)):
     """Begin passkey authentication for the given email."""
     options_json = webauthn_service.generate_authentication_options(body.email, db)
     return {"success": True, "options": options_json}
 
 
 @router.post("/login/finish")
-async def webauthn_login_finish(request: Request, body: LoginFinishRequest, db: Session = Depends(get_db)):
+def webauthn_login_finish(request: Request, body: LoginFinishRequest, db: Session = Depends(get_db)):
     """Complete passkey authentication and return a JWT."""
     try:
         result = webauthn_service.verify_authentication(body.credential, body.email, db, request)

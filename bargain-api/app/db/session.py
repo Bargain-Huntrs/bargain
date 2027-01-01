@@ -24,6 +24,22 @@ from app.core.config import settings
 # pool sized under the server cap so excess load queues at pool_timeout
 # instead of hard-rejecting the whole database. Long-term: transaction-mode
 # pooler (6543) lifts the ceiling entirely — needs a careful migration pass.
+# 2027-01-01 incident part 2: even correctly-sized pools die to zombie
+# transactions. The social endpoints are `async def` calling SYNC sqlalchemy,
+# so every query blocks the event loop; under a burst the loop jams, request
+# coroutines never finish, get_db's finally/close never runs, and the
+# connections rot in "idle in transaction" holding finished COUNT queries —
+# pg_stat_activity showed all 8 slots zombied for 6+ minutes. Two guards:
+#   1. DATABASE_URL now targets the transaction-mode pooler (6543), which
+#      releases the server connection at transaction end and multiplexes
+#      hundreds of clients over the 15 backend slots (session mode capped
+#      hard at 15 clients total — one bursty homepage could monopolize it).
+#   2. idle_in_transaction_session_timeout as the self-healing kill switch:
+#      any transaction idle for 45s is terminated server-side, so even a
+#      future leak path degrades to slow requests instead of a dead pool.
+_connect_args = {}
+if settings.DATABASE_URL.startswith("postgresql"):
+    _connect_args["options"] = "-c idle_in_transaction_session_timeout=45000 -c statement_timeout=60000"
 engine = create_engine(
     settings.DATABASE_URL,
     echo=settings.SQL_ECHO,
@@ -32,6 +48,7 @@ engine = create_engine(
     pool_pre_ping=True,
     pool_recycle=1800,
     pool_timeout=30,
+    connect_args=_connect_args,
 )
 SessionLocal = sessionmaker(engine, expire_on_commit=False)
 

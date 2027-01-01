@@ -395,7 +395,7 @@ def _ensure_showcase_schema(db: Session) -> None:
 
 
 @router.get("/showcase")
-async def seller_showcase(
+def seller_showcase(
     limit: int = 12,
     db: Session = Depends(get_db),
 ):
@@ -450,7 +450,7 @@ async def seller_showcase(
 # ─── Apply to Become a Verified Seller ─────────────────────────────────────────
 
 @router.post("/apply", status_code=status.HTTP_200_OK)
-async def apply_as_seller(
+def apply_as_seller(
     body: ApplySellerRequest,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -522,7 +522,7 @@ async def apply_as_seller(
 # ─── Get Seller Profile ────────────────────────────────────────────────────────
 
 @router.get("/profile")
-async def get_seller_profile(
+def get_seller_profile(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -564,7 +564,7 @@ async def get_seller_profile(
 # ─── Submit a Coupon Code ──────────────────────────────────────────────────────
 
 @router.post("/submit/coupon", status_code=status.HTTP_201_CREATED)
-async def submit_coupon(
+def submit_coupon(
     body: SubmitCouponRequest,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -656,7 +656,7 @@ async def submit_coupon(
 # ─── Submit a Price Drop ───────────────────────────────────────────────────────
 
 @router.post("/submit/price-drop", status_code=status.HTTP_201_CREATED)
-async def submit_price_drop(
+def submit_price_drop(
     body: SubmitPriceDropRequest,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -750,7 +750,7 @@ async def submit_price_drop(
 # ─── Bulk Submit Deals ─────────────────────────────────────────────────────────
 
 @router.post("/submit/bulk", status_code=status.HTTP_201_CREATED)
-async def bulk_submit_deals(
+def bulk_submit_deals(
     body: BulkSubmitRequest,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -857,7 +857,7 @@ async def bulk_submit_deals(
 # ─── List Seller's Own Submissions ─────────────────────────────────────────────
 
 @router.get("/submissions")
-async def list_seller_submissions(
+def list_seller_submissions(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -874,7 +874,7 @@ async def list_seller_submissions(
 # ─── Deactivate a Submission ───────────────────────────────────────────────────
 
 @router.put("/submissions/{submission_id}/deactivate")
-async def deactivate_submission(
+def deactivate_submission(
     submission_id: UUID,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),

@@ -124,7 +124,7 @@ def grade_for_metrics(m: dict) -> str:
 
 
 @router.get("/seller/standing")
-async def seller_standing(
+def seller_standing(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -155,7 +155,7 @@ class RatingIn(BaseModel):
 
 
 @router.post("/ratings", status_code=status.HTTP_201_CREATED)
-async def rate_seller(
+def rate_seller(
     payload: RatingIn,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -187,7 +187,7 @@ async def rate_seller(
 
 
 @router.get("/sellers/{seller_id}/reputation")
-async def seller_reputation(seller_id: str, db: Session = Depends(get_db)):
+def seller_reputation(seller_id: str, db: Session = Depends(get_db)):
     """Public reputation surface — the profile page's proof block. Aggregate
     only: individual review text stays private in v1 (review brigading and
     retaliation dynamics need moderation tooling before public text)."""
@@ -210,7 +210,7 @@ class StandingOverrideIn(BaseModel):
 
 
 @router.post("/admin/standing-override")
-async def standing_override(
+def standing_override(
     payload: StandingOverrideIn,
     current_user: User = Depends(require_admin),
     db: Session = Depends(get_db),
@@ -242,7 +242,7 @@ async def standing_override(
 
 
 @router.get("/sellers/{seller_id}/profile")
-async def seller_profile(seller_id: str, db: Session = Depends(get_db)):
+def seller_profile(seller_id: str, db: Session = Depends(get_db)):
     """The public hunter profile — IG/TikTok grammar applied to commerce:
     identity, reputation proof, and their live finds. Sellers never build a
     storefront, but the person behind the finds is the trust surface — you

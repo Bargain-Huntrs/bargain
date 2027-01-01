@@ -59,7 +59,7 @@ class ClaimReferralRequest(BaseModel):
 
 
 @router.get("/me")
-async def get_my_referrals(
+def get_my_referrals(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -88,7 +88,7 @@ async def get_my_referrals(
 
 
 @router.post("/claim")
-async def claim_referral(
+def claim_referral(
     body: ClaimReferralRequest,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -148,7 +148,7 @@ async def claim_referral(
 
 
 @router.get("/leaderboard")
-async def referral_leaderboard(
+def referral_leaderboard(
     limit: int = Query(50, le=100),
     db: Session = Depends(get_db),
 ):

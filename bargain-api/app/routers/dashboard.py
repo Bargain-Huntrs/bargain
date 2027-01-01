@@ -43,7 +43,7 @@ class SavedDealResponse(BaseModel):
 
 
 @router.get("/saved", response_model=List[SavedDealResponse])
-async def list_saved_deals(
+def list_saved_deals(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -72,7 +72,7 @@ async def list_saved_deals(
 
 
 @router.post("/saved/{deal_id}", status_code=status.HTTP_201_CREATED)
-async def save_deal(
+def save_deal(
     deal_id: UUID,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -95,7 +95,7 @@ async def save_deal(
 
 
 @router.delete("/saved/{deal_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def unsave_deal(
+def unsave_deal(
     deal_id: UUID,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -111,7 +111,7 @@ async def unsave_deal(
 
 
 @router.get("/saved/ids", response_model=List[UUID])
-async def saved_deal_ids(
+def saved_deal_ids(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -216,7 +216,7 @@ class ProfitSummary(BaseModel):
 # ─── Haul (deal claims) ─────────────────────────────────────────────────────
 
 @router.get("/haul", response_model=List[ClaimResponse])
-async def get_haul(
+def get_haul(
     status_filter: Optional[str] = Query(None, alias="status"),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
@@ -228,7 +228,7 @@ async def get_haul(
 
 
 @router.post("/haul", response_model=ClaimResponse, status_code=status.HTTP_201_CREATED)
-async def create_claim(
+def create_claim(
     body: ClaimCreate,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
@@ -270,7 +270,7 @@ async def create_claim(
 
 
 @router.patch("/haul/{claim_id}", response_model=ClaimResponse)
-async def update_claim(
+def update_claim(
     claim_id: UUID,
     body: ClaimUpdate,
     db: Session = Depends(get_db),
@@ -308,7 +308,7 @@ async def update_claim(
 
 
 @router.delete("/haul/{claim_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_claim(
+def delete_claim(
     claim_id: UUID,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
@@ -327,7 +327,7 @@ async def delete_claim(
 # ─── Lists (shopping / wishlist / bolo) ─────────────────────────────────────
 
 @router.get("/lists", response_model=List[ListItemResponse])
-async def get_list_items(
+def get_list_items(
     list_type: Optional[str] = Query(None),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
@@ -341,7 +341,7 @@ async def get_list_items(
 
 
 @router.post("/lists", response_model=ListItemResponse, status_code=status.HTTP_201_CREATED)
-async def create_list_item(
+def create_list_item(
     body: ListItemCreate,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
@@ -368,7 +368,7 @@ async def create_list_item(
 
 
 @router.patch("/lists/{item_id}", response_model=ListItemResponse)
-async def update_list_item(
+def update_list_item(
     item_id: UUID,
     body: ListItemUpdate,
     db: Session = Depends(get_db),
@@ -389,7 +389,7 @@ async def update_list_item(
 
 
 @router.delete("/lists/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_list_item(
+def delete_list_item(
     item_id: UUID,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
@@ -408,7 +408,7 @@ async def delete_list_item(
 # ─── Profit summary ─────────────────────────────────────────────────────────
 
 @router.get("/profit-summary", response_model=ProfitSummary)
-async def profit_summary(
+def profit_summary(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):

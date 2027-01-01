@@ -90,7 +90,7 @@ class ContactResponse(BaseModel):
 
 
 @router.post("", response_model=ContactResponse, status_code=status.HTTP_201_CREATED)
-async def submit_contact(body: ContactRequest, request: Request, db: Session = Depends(get_db)):
+def submit_contact(body: ContactRequest, request: Request, db: Session = Depends(get_db)):
     """Persist and forward a contact-form submission to the team inbox."""
     if body.website:
         # Honeypot tripped — pretend it worked, send nothing.
@@ -218,7 +218,7 @@ class FeedbackResponse(BaseModel):
 
 
 @router.post("/feedback", response_model=FeedbackResponse, status_code=status.HTTP_201_CREATED)
-async def submit_feedback(body: FeedbackRequest, request: Request, db: Session = Depends(get_db)):
+def submit_feedback(body: FeedbackRequest, request: Request, db: Session = Depends(get_db)):
     """Homepage feedback — persists the submission and emails it to the project inbox."""
     if body.website:
         # honeypot tripped — pretend it worked, send nothing

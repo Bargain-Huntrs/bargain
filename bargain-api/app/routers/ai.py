@@ -240,7 +240,7 @@ def _profit_dict(b) -> dict:
 # ─── Endpoints ──────────────────────────────────────────────────────────────
 
 @router.get("/status")
-async def ai_status():
+def ai_status():
     """Public status check so the frontend can hide AI UI when unconfigured."""
     return {
         "configured": llm_client.is_configured(),

@@ -49,7 +49,7 @@ class TestNotificationResponse(BaseModel):
 
 
 @router.get("/channels", response_model=List[ChannelStatus])
-async def list_channels(
+def list_channels(
     current_user: User = Depends(get_current_user),
 ):
     """List all notification channels and their configuration status."""
@@ -66,7 +66,7 @@ async def list_channels(
 
 
 @router.get("/history", response_model=List[NotificationResponse])
-async def notification_history(
+def notification_history(
     channel: Optional[str] = Query(None, description="Filter by channel"),
     status: Optional[str] = Query(None, description="Filter by status (sent, failed)"),
     limit: int = Query(50, le=200),
@@ -197,7 +197,7 @@ def _prefs_response(current_user: User) -> NotificationPreferencesResponse:
 
 
 @router.get("/preferences", response_model=NotificationPreferencesResponse)
-async def get_notification_preferences(
+def get_notification_preferences(
     current_user: User = Depends(get_current_user),
 ):
     """Return the current user's notification preferences."""
@@ -205,7 +205,7 @@ async def get_notification_preferences(
 
 
 @router.put("/preferences", response_model=NotificationPreferencesResponse)
-async def update_notification_preferences(
+def update_notification_preferences(
     body: NotificationPreferencesUpdate,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -336,7 +336,7 @@ class NicheSubscriptionResponse(BaseModel):
 
 
 @router.get("/niches", response_model=NicheSubscriptionResponse)
-async def get_niche_subscriptions(
+def get_niche_subscriptions(
     current_user: User = Depends(get_current_user),
 ):
     """Return all available niches and the current user's subscriptions."""
@@ -357,7 +357,7 @@ async def get_niche_subscriptions(
 
 
 @router.post("/niches/{niche}/subscribe")
-async def subscribe_to_niche(
+def subscribe_to_niche(
     niche: str,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -381,7 +381,7 @@ async def subscribe_to_niche(
 
 
 @router.delete("/niches/{niche}/unsubscribe")
-async def unsubscribe_from_niche(
+def unsubscribe_from_niche(
     niche: str,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -442,7 +442,7 @@ def _sync_legacy_push_mirror(db: Session, user: User) -> None:
 
 
 @router.post("/push/register")
-async def register_fcm_token(
+def register_fcm_token(
     req: FCMTokenRequest,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -490,7 +490,7 @@ async def register_fcm_token(
 
 
 @router.delete("/push/unregister")
-async def unregister_fcm_token(
+def unregister_fcm_token(
     token: Optional[str] = Query(None, description="Specific device token to revoke; omit to disable all devices"),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),

@@ -53,7 +53,7 @@ def _alert_to_response(alert: Alert) -> AlertResponse:
 # --- Alert CRUD Endpoints ---
 
 @router.get("", response_model=List[AlertResponse])
-async def list_alerts(
+def list_alerts(
     unread_only: bool = Query(False, description="Filter to unread alerts only"),
     alert_type: Optional[str] = Query(None, description="Filter by alert type"),
     limit: int = Query(50, le=200),
@@ -77,7 +77,7 @@ async def list_alerts(
 
 
 @router.get("/unread/count", response_model=dict)
-async def get_unread_count(
+def get_unread_count(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -90,7 +90,7 @@ async def get_unread_count(
 
 
 @router.get("/{alert_id}", response_model=AlertResponse)
-async def get_alert(
+def get_alert(
     alert_id: UUID,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -106,7 +106,7 @@ async def get_alert(
 
 
 @router.patch("/{alert_id}/read", response_model=AlertResponse)
-async def mark_alert_read(
+def mark_alert_read(
     alert_id: UUID,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -127,7 +127,7 @@ async def mark_alert_read(
 
 
 @router.delete("/{alert_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_alert(
+def delete_alert(
     alert_id: UUID,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -145,7 +145,7 @@ async def delete_alert(
 
 
 @router.post("/test", response_model=AlertResponse)
-async def send_test_alert_endpoint(
+def send_test_alert_endpoint(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -169,7 +169,7 @@ def _require_admin(user: User) -> None:
 
 
 @scheduler_router.post("/start", response_model=dict)
-async def start_scheduler(
+def start_scheduler(
     current_user: User = Depends(get_current_user),
 ):
     """Start the background scan scheduler (admin only)."""
@@ -183,7 +183,7 @@ async def start_scheduler(
 
 
 @scheduler_router.post("/stop", response_model=dict)
-async def stop_scheduler(
+def stop_scheduler(
     current_user: User = Depends(get_current_user),
 ):
     """Stop the background scan scheduler (admin only)."""
@@ -197,7 +197,7 @@ async def stop_scheduler(
 
 
 @scheduler_router.get("/status", response_model=dict)
-async def scheduler_status(
+def scheduler_status(
     current_user: User = Depends(get_current_user),
 ):
     """Get the current scheduler status."""

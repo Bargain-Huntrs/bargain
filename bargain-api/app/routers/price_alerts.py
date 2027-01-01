@@ -73,7 +73,7 @@ def _watch_response(w: DealWatch, d: ArbitrageDeal) -> WatchItem:
 
 
 @router.get("/watching", response_model=List[WatchItem])
-async def list_watches(
+def list_watches(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -88,7 +88,7 @@ async def list_watches(
 
 
 @router.get("/watching/ids", response_model=List[UUID])
-async def list_watch_ids(
+def list_watch_ids(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -97,7 +97,7 @@ async def list_watch_ids(
 
 
 @router.post("/watch", status_code=status.HTTP_201_CREATED)
-async def watch_deal(
+def watch_deal(
     body: WatchCreate,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -142,7 +142,7 @@ async def watch_deal(
 
 
 @router.delete("/watch/{deal_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def unwatch_deal(
+def unwatch_deal(
     deal_id: UUID,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -180,7 +180,7 @@ def _canonical_store_retailer_or_422(raw: str) -> str:
 
 
 @router.get("/store-watches", response_model=List[StoreWatchItem])
-async def list_store_watches(
+def list_store_watches(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -200,7 +200,7 @@ async def list_store_watches(
 
 
 @router.get("/store-watches/ids", response_model=List[str])
-async def list_store_watch_ids(
+def list_store_watch_ids(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -209,7 +209,7 @@ async def list_store_watch_ids(
 
 
 @router.post("/store-watch", status_code=status.HTTP_201_CREATED)
-async def watch_store(
+def watch_store(
     body: StoreWatchCreate,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -238,7 +238,7 @@ async def watch_store(
 
 
 @router.delete("/store-watch/{retailer}", status_code=status.HTTP_204_NO_CONTENT)
-async def unwatch_store(
+def unwatch_store(
     retailer: str,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -265,14 +265,14 @@ async def unwatch_store(
 
 
 @router.get("/settings")
-async def get_settings(
+def get_settings(
     current_user: User = Depends(get_current_user),
 ):
     return {"enabled": getattr(current_user, "price_drop_alerts_enabled", True) is not False}
 
 
 @router.put("/settings")
-async def put_settings(
+def put_settings(
     body: WatchSettings,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),

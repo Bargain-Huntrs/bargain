@@ -336,7 +336,7 @@ def get_current_user(
 
 
 @router.post("/register")
-async def register(
+def register(
     request: Request,
     body: RegisterRequest,
     background_tasks: BackgroundTasks,
@@ -509,7 +509,7 @@ class VerifyEmailRequest(BaseModel):
 
 
 @router.post("/verify-email")
-async def verify_email(body: VerifyEmailRequest, db: Session = Depends(get_db)):
+def verify_email(body: VerifyEmailRequest, db: Session = Depends(get_db)):
     try:
         payload = jwt.decode(body.token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
         if payload.get("type") != "email_verify":
@@ -540,7 +540,7 @@ async def verify_email(body: VerifyEmailRequest, db: Session = Depends(get_db)):
 
 
 @router.post("/resend-verification")
-async def resend_verification(current_user: User = Depends(get_current_user)):
+def resend_verification(current_user: User = Depends(get_current_user)):
     if current_user.email_verified:
         return {"success": True, "message": "Email already verified"}
     send_verification_email(current_user.email, _make_email_verify_token(current_user.id), current_user.first_name)
@@ -616,7 +616,7 @@ async def phone_confirm(request: Request, body: PhoneConfirmRequest):
 
 
 @router.post("/verify-phone")
-async def verify_phone(
+def verify_phone(
     body: VerifyPhoneRequest,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -646,7 +646,7 @@ async def verify_phone(
 
 
 @router.post("/login")
-async def login(request: Request, body: LoginRequest, db: Session = Depends(get_db)):
+def login(request: Request, body: LoginRequest, db: Session = Depends(get_db)):
     rate_limit_or_429("auth-login", request_ip(request))
     user = db.query(User).filter(User.email == body.email).first()
     if user is None or not user.is_active or not verify_password(body.password, user.hashed_password):
@@ -672,12 +672,12 @@ async def login(request: Request, body: LoginRequest, db: Session = Depends(get_
 
 
 @router.get("/profile")
-async def profile(current_user: User = Depends(get_current_user)):
+def profile(current_user: User = Depends(get_current_user)):
     return {"success": True, **_user_payload(current_user)}
 
 
 @router.get("/me")
-async def me(current_user: User = Depends(get_current_user)):
+def me(current_user: User = Depends(get_current_user)):
     """Alias for /profile that the frontend calls as /api/v1/auth/me."""
     return {"success": True, **_user_payload(current_user)}
 
@@ -713,7 +713,7 @@ class UpdateMeRequest(BaseModel):
 
 
 @router.put("/me")
-async def update_me(
+def update_me(
     body: UpdateMeRequest,
     credentials: HTTPAuthorizationCredentials | None = Depends(security),
     current_user: User = Depends(get_current_user),
@@ -737,7 +737,7 @@ async def update_me(
 
 
 @router.get("/me/niches")
-async def get_my_niches(
+def get_my_niches(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -759,7 +759,7 @@ async def get_my_niches(
 
 
 @router.put("/me/niches")
-async def update_my_niches(
+def update_my_niches(
     body: UpdateNichePreferences,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -792,7 +792,7 @@ class UpdatePhone(BaseModel):
 
 
 @router.put("/me/phone")
-async def update_phone(
+def update_phone(
     body: UpdatePhone,
     credentials: HTTPAuthorizationCredentials | None = Depends(security),
     current_user: User = Depends(get_current_user),
@@ -870,7 +870,7 @@ def _issue_password_reset_token(db: Session, user: User) -> str:
 
 
 @router.post("/forgot-password")
-async def forgot_password(
+def forgot_password(
     body: ForgotPasswordRequest,
     request: Request,
     db: Session = Depends(get_db),
@@ -913,7 +913,7 @@ async def forgot_password(
 
 
 @router.post("/reset-password")
-async def reset_password(body: ResetPasswordRequest, db: Session = Depends(get_db)):
+def reset_password(body: ResetPasswordRequest, db: Session = Depends(get_db)):
     """Reset password using a valid reset token."""
     try:
         payload = jwt.decode(body.token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
@@ -964,7 +964,7 @@ async def reset_password(body: ResetPasswordRequest, db: Session = Depends(get_d
 
 
 @router.post("/refresh")
-async def refresh(body: TokenRequest, request: Request, db: Session = Depends(get_db)):
+def refresh(body: TokenRequest, request: Request, db: Session = Depends(get_db)):
     try:
         payload = jwt.decode(body.token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
         if payload.get("type") != "refresh":
@@ -1018,7 +1018,7 @@ async def refresh(body: TokenRequest, request: Request, db: Session = Depends(ge
 
 
 @router.post("/logout")
-async def logout(body: TokenRequest, db: Session = Depends(get_db)):
+def logout(body: TokenRequest, db: Session = Depends(get_db)):
     """Revoke one refresh-token session. The token itself is the capability."""
     token_hash = _hash_refresh_token(body.token)
     now = datetime.utcnow()
@@ -1035,7 +1035,7 @@ async def logout(body: TokenRequest, db: Session = Depends(get_db)):
 
 
 @router.delete("/me")
-async def delete_me(
+def delete_me(
     credentials: HTTPAuthorizationCredentials | None = Depends(security),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),

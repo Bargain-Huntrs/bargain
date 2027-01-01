@@ -97,7 +97,7 @@ class StartThreadIn(BaseModel):
 
 
 @router.post("/threads", status_code=status.HTTP_201_CREATED)
-async def start_thread(
+def start_thread(
     payload: StartThreadIn,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -137,7 +137,7 @@ async def start_thread(
 
 
 @router.get("/threads")
-async def list_threads(
+def list_threads(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -190,7 +190,7 @@ def _thread_or_404(thread_id: str, me: str, db: Session):
 
 
 @router.get("/threads/{thread_id}")
-async def read_thread(
+def read_thread(
     thread_id: str,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -227,7 +227,7 @@ class SendIn(BaseModel):
 
 
 @router.post("/threads/{thread_id}", status_code=status.HTTP_201_CREATED)
-async def send_message(
+def send_message(
     thread_id: str,
     payload: SendIn,
     current_user: User = Depends(get_current_user),

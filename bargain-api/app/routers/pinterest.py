@@ -48,7 +48,7 @@ def _oauth_state() -> str:
 
 
 @router.get("/auth")
-async def pinterest_auth(key: str = Query("", description="Ops setup key (SCRAPE_CRON_SECRET)")):
+def pinterest_auth(key: str = Query("", description="Ops setup key (SCRAPE_CRON_SECRET)")):
     """Redirect user to Pinterest OAuth consent screen.
 
     Owner-only bootstrap: requires ?key=<SCRAPE_CRON_SECRET>. Without it

@@ -84,7 +84,7 @@ def _existing_deal_id(raw_deal_id: Optional[str], db: Session) -> Optional[UUID]
 
 
 @router.post("/click", response_model=ClickResponse)
-async def track_click(
+def track_click(
     body: ClickRequest,
     request: Request,
     current_user: User = Depends(get_current_user),
@@ -169,7 +169,7 @@ async def track_click(
 
 
 @router.post("/click/public", response_model=ClickResponse)
-async def track_click_public(
+def track_click_public(
     body: ClickRequest,
     request: Request,
     db: Session = Depends(get_db),
@@ -239,7 +239,7 @@ async def track_click_public(
 
 
 @router.get("/stats")
-async def click_stats(
+def click_stats(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):

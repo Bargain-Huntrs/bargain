@@ -658,7 +658,10 @@ The BargainHuntrs Team"""
 def send_ops_notice(subject: str, lines: list[str]) -> bool:
     """Internal ops notification — plain, fast, never branded marketing voice."""
     import os
-    to = os.environ.get("ADMIN_OPS_EMAIL", "").strip()
+    # cron/spawned contexts don't inherit the app process env — fall back to
+    # pydantic settings, which reads .env directly. (caught 2027-01-01: the
+    # selection-scan ops hook would have been silently dead in cron forever.)
+    to = (os.environ.get("ADMIN_OPS_EMAIL") or getattr(settings, "ADMIN_OPS_EMAIL", "")).strip()
     if not to:
         return False
     text = "\n".join(lines) + "\n\n— the machine"

@@ -33,6 +33,9 @@ comps = ((d.get('item') or {}).get('comps') or {})
 print(f\"  oracle: median={comps.get('median')} p25={comps.get('p25')} p75={comps.get('p75')} count={comps.get('count')}\")
 print('  HAPPY PATH PROVEN' if comps.get('median') else '  STILL EMPTY — check quota upstream')"
 
+echo "=== 3b. accept partner agreement (idempotent — required since the funnel fix) ==="
+curl -s -X POST "$API/marketplace/partner/accept-agreement" -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{}' -o /dev/null -w "agreement: %{http_code}\n"
+
 echo "=== 4. publish ==="
 curl -s -X POST "$API/marketplace/items/$IID/publish" -H "Authorization: Bearer $TOKEN" \
   -o /tmp/qr-pub.json -w "publish: %{http_code}\n"

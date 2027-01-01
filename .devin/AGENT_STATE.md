@@ -547,3 +547,10 @@ Platform order + content type: 1) Facebook — image w/ text overlay · 2) Insta
 - feed shuffle live (74df306, worker 763e0547): quality-tiered session shuffle + category diversity + freshness decay — verified in deployed bundle. NOTE: a hard reset mid-session wiped uncommitted work; production-verified files were recovered from the box. agents: pull before editing, commit+push immediately.
 - auction engine E2E-verified in prod: full lifecycle create→bid→anti-snipe→close→order→stripe checkout; 3 latent breaks fixed (partner agreement ORM cols, minNextBid inconsistency, snipe window). probe data cleaned.
 - auction loop completion live (worker 29ec586f): buyer auctions surface on /orders (20s polling), seller dashboard auction state, browse-tile live bids, serial non-payer lockout (2+ defaults = bidding locked). close-pass emails verified firing in prod logs.
+
+## 2027-01-01 later — iOS build session updates
+- ASC API access PROVEN from this machine: key PPQQ3TLU4A + issuer 69a6de7c-e268-47e3-e053-5b8c7c11a4d1 (team 987B9KG4M7). NOTE: hand-rolled ES256 JWTs need raw R||S signature encoding, not DER (cryptography lib signs DER — use decode_dss_signature + concat 32-byte big-endian r,s).
+- App record exists in ASC: id 6838226982 "BargainHuntrs". Builds already live: bn1 (11-23), bn2 (12-04), bn4 (12-27), bn5 (12-28) all VALID.
+- KILLED the in-flight bn5 local build (would duplicate-reject); bumped app.json ios.buildNumber to 6, committed. bn6 local build now compiling → dist/bargain-bn6.ipa. bn5 in ASC = OLD pre-explore-feed UI, so bn6 is the one carrying the rebuilt explore feed.
+- Upload path ready: ASC API token minting verified; per failure atlas the post-upload review-submission flow is attach(204) → create reviewSubmission → add item → PATCH submitted:true. Apple processing latency warning applies — poll window >=100min.
+- STILL owner-blocked: TikTok QR scan for official-account swap (see NEEDS_HUMAN).

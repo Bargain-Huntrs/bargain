@@ -36,7 +36,7 @@ export default function CalendarClient() {
   const [selected, setSelected] = useState<SaleEvent | null>(null);
 
   return (
-    <div className="flex flex-col min-h-full bg-white dark:bg-zinc-950">
+    <div className="dark flex flex-col min-h-full bg-zinc-950">
       <Header />
 
       <main className="flex-1">

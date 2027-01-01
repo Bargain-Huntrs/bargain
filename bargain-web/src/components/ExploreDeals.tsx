@@ -12,7 +12,7 @@ import {
   getPublicDeals, batchFeedLikes, type ArbitrageDeal,
 } from "@/lib/api";
 
-export type ExploreMode = "best" | "trending" | "today" | "clearance" | "retailer";
+export type ExploreMode = "best" | "trending" | "today" | "clearance" | "retailer" | "over50" | "under10" | "drops";
 
 /* retailer feeds hand us breadcrumb paths — leaf is the category, path is
  * noise, nav artifacts are never the category. same normalization as the feed
@@ -103,6 +103,14 @@ export default function ExploreDeals({
     } else if (mode === "clearance") {
       rows = rows.filter((d) => discountPercent(d) >= 40)
         .sort((a, b) => discountPercent(b) - discountPercent(a));
+    } else if (mode === "over50") {
+      rows = rows.filter((d) => discountPercent(d) >= 50)
+        .sort((a, b) => discountPercent(b) - discountPercent(a));
+    } else if (mode === "under10") {
+      rows = rows.filter((d) => d.buy_price > 0 && d.buy_price < 10)
+        .sort((a, b) => discountPercent(b) - discountPercent(a));
+    } else if (mode === "drops") {
+      rows = rows.slice().sort((a, b) => discountPercent(b) - discountPercent(a) || dollarSavings(b) - dollarSavings(a));
     } else if (mode === "trending") {
       rows = rows.slice().sort((a, b) =>
         (likes[b.id]?.recent || 0) - (likes[a.id]?.recent || 0) ||

@@ -33,7 +33,7 @@ export default async function DealsIndexPage() {
       <Header />
       <main className="flex-1 px-3 sm:px-4 pb-16 pt-4">
         <div className="mx-auto max-w-7xl">
-          <h1 className="px-1 text-xl font-bold tracking-tight sm:text-2xl">the deal feed</h1>
+          <h1 className="px-1 text-xl font-bold tracking-tight sm:text-2xl">shop now</h1>
           <p className="mb-2 mt-1 max-w-2xl px-1 text-[13px] leading-relaxed text-zinc-400">
             Every tracked markdown across every retailer we scan, ranked by what hunters
             are actually watching. Filter by category, scroll forever — new finds land all day.

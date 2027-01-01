@@ -323,6 +323,7 @@ async def create_item(
         sale_format=body.sale_format,
         auction_start_bid=body.auction_start_bid if body.sale_format == "auction" else None,
         auction_duration_hours=body.auction_duration_hours if body.sale_format == "auction" else None,
+        drop_at=body.drop_at,
         supplier=(body.supplier or "").strip() or None,
         supplier_pid=(body.supplier_pid or "").strip() or None,
         supplier_vid=(body.supplier_vid or "").strip() or None,

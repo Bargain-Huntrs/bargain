@@ -43,6 +43,9 @@ const withPWA = withPWAInit({
   // Don't precache the start URL — precached HTML goes stale after deploys.
   cacheStartUrl: false,
   extendDefaultRuntimeCaching: true,
+  // _headers is Cloudflare config, not a servable asset — keep it out of the
+  // precache manifest (workbox was 404ing on it at install, spamming consoles)
+  publicExcludes: ["!noprecache/**/*", "!_headers", "!_redirects"],
   workboxOptions: {
     // FCM must share the root service worker: Firebase push delivery expects
     // the messaging listener in the root-scope registration, while next-pwa

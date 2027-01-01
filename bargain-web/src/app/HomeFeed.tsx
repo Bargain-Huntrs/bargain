@@ -667,7 +667,8 @@ export default function HomeFeed() {
   const [autoplay, setAutoplay] = useState(true);
 
   useEffect(() => {
-    setAutoplay(localStorage.getItem("bargain_feed_autoplay") !== "off");
+    // owner directive 2027-01-01: autoplay is OFF unless the user opts in.
+    setAutoplay(localStorage.getItem("bargain_feed_autoplay") === "on");
   }, []);
 
   function toggleAutoplay() {
@@ -765,7 +766,7 @@ export default function HomeFeed() {
     if (!container) return;
     let userHoldUntil = 0;
     const HOLD_MS = 10000;
-    const INTERVAL_MS = 6000;
+    const INTERVAL_MS = 9000;
 
     const hold = () => { userHoldUntil = Date.now() + HOLD_MS; };
     container.addEventListener("wheel", hold, { passive: true });

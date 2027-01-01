@@ -516,7 +516,7 @@ function ExploreCard() {
     ["/marketplace", "the marketplace — buy from hunters"],
     ["/sell", "sell your finds — keep 90%"],
     ["/deals", "today's curated deals"],
-    ["/lens", "the lens — scan anything, know its worth"],
+    ["/lens", "scan anything, know its worth"],
   ];
   return (
     <div className="relative flex h-full w-full flex-col items-center justify-center bg-black px-8">
@@ -538,11 +538,11 @@ function ExploreCard() {
 /* ---------- desktop chrome: the monetization rails ---------- */
 
 const NAV_LINKS: [string, string, string][] = [
-  ["/", "⌂", "the feed"],
+  ["/", "⌂", "shop now"],
   ["/marketplace", "◈", "marketplace"],
   ["/sell", "$", "sell — keep 90%"],
   ["/deals", "◉", "deals"],
-  ["/lens", "⌕", "the lens"],
+  ["/lens", "⌕", "scan"],
   ["/watching", "♡", "price alerts"],
   ["/stores", "▦", "stores"],
   ["/categories", "☰", "categories"],
@@ -636,7 +636,7 @@ function RightRail({ deals }: { deals: ArbitrageDeal[] }) {
       {/* house ads — owned inventory, always filled */}
       <Link href="/lens"
         className="mt-5 block rounded-2xl border border-emerald-400/30 bg-gradient-to-br from-emerald-500/15 to-transparent p-4 hover:border-emerald-400/60 transition-colors">
-        <p className="text-[10px] font-bold uppercase tracking-widest text-emerald-400/70">the lens</p>
+        <p className="text-[10px] font-bold uppercase tracking-widest text-emerald-400/70">scan</p>
         <p className="mt-1 text-sm font-black text-white">scan anything.<br />know its worth.</p>
         <p className="mt-1 text-xs text-zinc-400">real sold comps in seconds — before you pay a dime</p>
       </Link>
@@ -664,7 +664,7 @@ export default function HomeFeed() {
   const [railDeals, setRailDeals] = useState<ArbitrageDeal[]>([]);
   const [filter, setFilter] = useState<FeedFilter>({ kind: "all" });
   const [categories, setCategories] = useState<string[]>([]);
-  const [autoplay, setAutoplay] = useState(true);
+  const [autoplay, setAutoplay] = useState(false);
 
   useEffect(() => {
     // owner directive 2027-01-01: autoplay is OFF unless the user opts in.
@@ -882,9 +882,9 @@ export default function HomeFeed() {
           </div>
           {/* autoplay master switch — floats over the feed, bottom-left */}
           <button onClick={toggleAutoplay} aria-label={autoplay ? "pause autoplay" : "resume autoplay"}
-            className="sticky bottom-4 left-4 z-30 ml-4 -mt-14 flex h-11 w-11 items-center justify-center rounded-full bg-zinc-900/85 border border-zinc-700/60 text-lg text-white/85 backdrop-blur hover:border-emerald-400/50 hover:text-emerald-300 transition-colors"
+            className="sticky bottom-4 left-4 z-30 ml-4 -mt-14 flex h-9 items-center gap-1.5 rounded-full px-3 text-[11px] font-semibold bg-zinc-900/85 border border-zinc-700/60 text-lg text-white/85 backdrop-blur hover:border-emerald-400/50 hover:text-emerald-300 transition-colors"
             title={autoplay ? "autoplay on — click to pause" : "autoplay off — click to resume"}>
-            {autoplay ? "⏸" : "▶"}
+            {autoplay ? "⏸" : "▶"} auto-scroll {autoplay ? "on" : "off"}
           </button>
           {visibleEntries.map((entry, i) => (
             <section key={i} className="flex h-full w-full snap-start snap-always justify-center lg:px-6 lg:py-3">
@@ -911,7 +911,7 @@ export default function HomeFeed() {
           Discover deals, discounts, clearance items and one-of-one finds from independent hunters.
           Every marketplace listing is priced against real sold comps shown openly, covered by 30-day
           any-reason returns, and shipped within two business days. Sellers keep 90% with no rent and
-          no listing fees. Track prices, scan items with the lens, and flip with the arbitrage brain.
+          no listing fees. Track prices, scan items with your camera, and flip with the arbitrage brain.
         </p>
       </div>
     </div>

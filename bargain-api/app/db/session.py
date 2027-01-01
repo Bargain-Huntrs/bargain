@@ -16,11 +16,19 @@ from app.core.config import settings
 # the watchdog kept firing on. recycle retires connections before the server
 # drops them. pool sized for the scheduler fleet: ~15 loops each holding a
 # session per iteration plus web traffic.
+# 2027-01-01 incident: Supabase session-mode pooler hard-caps at 15 clients
+# (EMAXCONNSESSION). The old math (10+20=30 from this process alone) meant one
+# bursty homepage — dozens of concurrent per-card like/comment fetches — could
+# monopolize the server and starve everything, and hung requests never even
+# make it back to fastapi's CORS middleware. Correct posture is backpressure:
+# pool sized under the server cap so excess load queues at pool_timeout
+# instead of hard-rejecting the whole database. Long-term: transaction-mode
+# pooler (6543) lifts the ceiling entirely — needs a careful migration pass.
 engine = create_engine(
     settings.DATABASE_URL,
     echo=settings.SQL_ECHO,
-    pool_size=10,
-    max_overflow=20,
+    pool_size=4,
+    max_overflow=4,
     pool_pre_ping=True,
     pool_recycle=1800,
     pool_timeout=30,

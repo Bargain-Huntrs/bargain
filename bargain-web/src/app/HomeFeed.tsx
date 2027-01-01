@@ -540,7 +540,7 @@ function ExploreCard() {
 const NAV_LINKS: [string, string, string][] = [
   ["/", "⌂", "shop now"],
   ["/marketplace", "◈", "marketplace"],
-  ["/sell", "$", "sell — keep 90%"],
+  ["/sell", "$", "sellers"],
   ["/deals", "◉", "deals"],
   ["/lens", "⌕", "scan"],
   ["/watching", "♡", "price alerts"],
@@ -832,7 +832,7 @@ export default function HomeFeed() {
         </Link>
         <nav className="flex items-center gap-4 text-xs font-bold uppercase tracking-wider">
           <Link href="/sell" className="rounded-full bg-emerald-500 px-4 py-2 text-black shadow-[0_0_20px_rgba(16,185,129,0.5)] hover:bg-emerald-400 transition-colors">
-            sell — keep 90%
+            sellers
           </Link>
           <Link href="/login" className="text-white/70 hover:text-white transition-colors">sign in</Link>
         </nav>

@@ -3,14 +3,12 @@
 Extension: **BargainHuntrs Lens — eBay Sold Comps for Flipping** v0.1.0
 Staged: 2026-12-20. Everything paste-ready in this folder. Estimated console time: 15–20 min.
 
-## Pre-submit gates (2 items — read first)
+## Pre-submit gates (1 item — read first)
 
-1. **Privacy policy extension section** — the live policy at
-   https://www.bargainhuntrs.com/privacy does not mention the extension yet.
-   `privacy-policy-notes.md` has a ready-to-ship draft paragraph. Either approve
-   it (any agent can then ship the web edit + deploy) or edit it yourself.
-   The console requires a privacy policy URL and reviewers check it covers the
-   extension's data practices — do not submit before this lands.
+1. ~~Privacy policy extension section~~ — **DONE 2026-12-31**: the live policy at
+   https://www.bargainhuntrs.com/privacy covers the Lens extension AND the
+   marketplace data practices (verified in prod HTML: extension, Lens, shipping
+   address, marketplace sections all present).
 2. **Owner media review** — look at the screenshots + promo tile in this folder
    before uploading (per your generated-media rule). Anything "trash" gets iterated.
 
@@ -36,9 +34,13 @@ Staged: 2026-12-20. Everything paste-ready in this folder. Estimated console tim
 4. **Store listing tab** — paste from `store-listing.md`:
    - Name / Summary / Description / Category = **Shopping** / Language = English
 5. **Graphic assets** (same tab):
-   - Upload at least one screenshot 1280×800: `screenshot-overlay-walmart-1280x800.png`
-     (primary — the overlay live on a real Walmart product page). Additional:
-     `screenshot-onboarding-1280x800.png`, `screenshot-popup-1280x800.png`.
+   - Upload at least one screenshot 1280×800. PRIMARY:
+     `screenshot-2-moneyshot-comps-bestbuy-1280x800.png` — captured 2027-01-01 on a
+     live Best Buy AirPods page with REAL sold comps: score 41 WEAK/SKIP verdict,
+     median sell $55.84, full cost anatomy, and the request-this-product stepper
+     visible. The honest red verdict IS the pitch — every other tool shills green.
+     Additional: `screenshot-overlay-walmart-1280x800.png`,
+     `screenshot-onboarding-1280x800.png`.
    - Small promo tile 440×280 (optional but recommended): `promo-tile-440x280.png`
    - Store icon: it pulls from the package's 128×128 icon automatically.
 6. **Privacy practices tab:**

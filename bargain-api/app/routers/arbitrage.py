@@ -211,6 +211,10 @@ def list_public_deals(
         r"handling fee|service fee|gift ?wr?ap|placeholder|sample item)",
         re.IGNORECASE,
     )
+    _DIGITAL_COURSE_RETAILERS = {
+        "international_open_academy", "international open academy",
+        "udemy", "coursera", "skillshare", "teachable", "masterclass",
+    }
     _AGGREGATOR_HOSTS = (
         "slickdeals.net", "bensbargains.com", "dansdeals.com",
         "techbargains.com", "dealnews.com", "fatwallet",
@@ -224,6 +228,12 @@ def list_public_deals(
         # without product imagery is a broken promise. rows recover into the
         # feed as the og:image backfill fills them.
         and (d.image_url or "").strip() != ""
+        # placeholder SVGs are not product imagery — they render as baked-text
+        # tiles that collide with the card overlay (owner screenshot 2027-01-01)
+        and "/deals/placeholder/" not in (d.image_url or "")
+        # digital courseware is not a deal on a thing — model-photo course
+        # listings poisoned the hot rail (owner screenshot 2027-01-01)
+        and (d.retailer or "").lower() not in _DIGITAL_COURSE_RETAILERS
     ]
 
     # Deduplicate by title (keep first occurrence — highest net_profit since sorted)
@@ -582,31 +592,12 @@ async def scrape_all_deals_public(
     except Exception as e:
         results["images_updated_error"] = str(e)
 
-    # Backfill placeholder images for deals still missing images after the
-    # proxy-gated Amazon backfill above. This generates branded SVG
-    # placeholders (served from /deals/placeholder/{id}) so the frontend
-    # always has a visual to show — no external proxy needed.
-    try:
-        base_url = "https://api.bargainhuntrs.com/api/v1/arbitrage"
-        missing = (
-            db.query(ArbitrageDeal)
-            .filter(
-                ArbitrageDeal.status == "active",
-                ArbitrageDeal.image_url.is_(None)
-                | (ArbitrageDeal.image_url == "")
-                | (ArbitrageDeal.image_url == "None")
-                | (ArbitrageDeal.image_url == "null"),
-            )
-            .all()
-        )
-        for deal in missing:
-            deal.image_url = f"{base_url}/deals/placeholder/{deal.id}"
-        if missing:
-            db.commit()
-        results["placeholders_set"] = len(missing)
-    except Exception as e:
-        db.rollback()
-        results["placeholders_error"] = str(e)
+    # placeholder backfill REMOVED 2027-01-01 — the branded-SVG placeholders it
+    # wrote into image_url (a) passed the feed's image gate with baked-text
+    # tiles that collide with card overlays, and (b) nullified the real-image
+    # backfill, since healed rows no longer looked imageless. rows must stay
+    # NULL until a real product photo lands; the feed gate excludes the rest.
+    results["placeholders_set"] = 0
 
     # Walmart direct scrape (only does anything if SCRAPER_PROXY_URL is set —
     # see walmart_scraper.py docstring for why it's a hard requirement there)

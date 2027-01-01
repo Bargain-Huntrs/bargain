@@ -665,6 +665,11 @@ async def fetch_all_impact_deals() -> list[dict]:
         if _is_regional_campaign(product.campaign_name or "", retailer_key):
             filtered_count += 1
             continue
+        # digital courseware is not a physical-product deal — model-photo course
+        # listings poisoned the feed/hot rail (owner directive 2027-01-01)
+        if retailer_key in _DIGITAL_COURSE_RETAILERS:
+            filtered_count += 1
+            continue
 
         discount = 0
         if product.original_price and product.price and product.original_price > product.price:
@@ -701,6 +706,14 @@ _REGIONAL_CAMPAIGN_RE = re.compile(
     r"(?:^|[^A-Za-z])(FR|DE|IT|ES|JP|BR|IN|India)(?:[^A-Za-z]|$)"
 )
 _REGIONAL_RETAILER_SUFFIXES = ("_fr", "_de", "_in", "_it", "_es", "_jp", "_br")
+
+# Courseware/digital-education campaigns — their "deals" are steeply discounted
+# online courses with model photography, not products anyone can use. They read
+# as spam in a product feed no matter how deep the discount.
+_DIGITAL_COURSE_RETAILERS = {
+    "international_open_academy", "international open academy",
+    "udemy", "coursera", "skillshare", "teachable", "masterclass",
+}
 
 
 def _is_regional_campaign(campaign_name: str, retailer_key: str) -> bool:

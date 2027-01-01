@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
 import AffiliateDisclosure from "@/components/AffiliateDisclosure";
 import ExploreDeals from "@/components/ExploreDeals";
 import { getPublicDeals, type ArbitrageDeal } from "@/lib/api";
+import FeedChrome from "@/components/FeedChrome";
 
 export const revalidate = 900;
 
@@ -36,7 +35,7 @@ export default async function TrendingDealsPage() {
 
   return (
     <div className="dark flex flex-col min-h-full bg-zinc-950 text-zinc-100">
-      <Header />
+      <FeedChrome />
       <main className="flex-1 px-3 sm:px-4 pb-16 pt-4">
         <div className="mx-auto max-w-7xl">
           <h1 className="px-1 text-xl font-bold tracking-tight sm:text-2xl">what hunters are watching</h1>
@@ -47,7 +46,7 @@ export default async function TrendingDealsPage() {
           <AffiliateDisclosure />
         </div>
       </main>
-      <Footer />
+      
     </div>
   );
 }

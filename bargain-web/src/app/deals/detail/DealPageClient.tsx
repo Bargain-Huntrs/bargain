@@ -2,8 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
+import FeedChrome from "@/components/FeedChrome";
 import PriceHistoryChart from "@/components/PriceHistoryChart";
 import AiVerdict from "@/components/AiVerdict";
 import DealPriceAlertCapture from "@/components/DealPriceAlertCapture";
@@ -89,22 +88,22 @@ export default function DealPageClient({
   const clickUrl = `/d/${deal.id}?utm_source=bargainhuntrs&utm_medium=deal_page&utm_campaign=deal_detail`;
 
   return (
-    <div className="flex flex-col min-h-full bg-white dark:bg-zinc-950">
-      <Header />
+    <div className="dark flex min-h-full flex-col bg-black text-white">
+      <FeedChrome />
 
-      <main className="flex-1 px-6 py-10">
+      <main className="flex-1 px-4 py-8 sm:px-6">
         <div className="mx-auto max-w-3xl">
           <Link
             href="/deals"
-            className="text-sm text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300"
+            className="text-xs font-bold uppercase tracking-wider text-zinc-500 transition-colors hover:text-emerald-300"
           >
-            ← Back to deals
+            ← shop now
           </Link>
 
-          <div className="mt-6 overflow-hidden rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900">
+          <div className="mt-5 overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 p-5 sm:p-6">
             <div className="flex flex-col gap-6 sm:flex-row">
               {deal.image_url ? (
-                <div className="relative aspect-square w-full max-w-[260px] flex-shrink-0 overflow-hidden rounded-xl bg-zinc-50 dark:bg-zinc-800">
+                <div className="relative aspect-square w-full max-w-[260px] flex-shrink-0 overflow-hidden rounded-xl bg-zinc-900">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={deal.image_url}
@@ -113,41 +112,41 @@ export default function DealPageClient({
                   />
                 </div>
               ) : (
-                <div className="flex aspect-square w-full max-w-[260px] items-center justify-center rounded-xl bg-zinc-50 text-6xl dark:bg-zinc-800">
+                <div className="flex aspect-square w-full max-w-[260px] items-center justify-center rounded-xl bg-zinc-900 text-6xl">
                   🏷️
                 </div>
               )}
 
               <div className="flex flex-1 flex-col">
-                <div className="flex flex-wrap items-center gap-2 mb-3">
-                  <span className="rounded-md bg-zinc-900 px-2 py-1 text-xs font-bold text-white dark:bg-zinc-50 dark:text-zinc-900">
+                <div className="mb-3 flex flex-wrap items-center gap-2">
+                  <span className="rounded-full border border-zinc-700 bg-zinc-900 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-zinc-300">
                     {retailer}
                   </span>
                   {discount > 0 && (
-                    <span className="rounded-md bg-red-500 px-2 py-1 text-xs font-bold text-white">
-                      {discount}% OFF
+                    <span className="rounded-full bg-emerald-500 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-black shadow-[0_0_16px_rgba(16,185,129,0.5)]">
+                      −{discount}%
                     </span>
                   )}
                 </div>
 
-                <h1 className="text-xl font-bold text-zinc-900 dark:text-zinc-50 sm:text-2xl">
+                <h1 className="text-xl font-bold leading-tight text-white sm:text-2xl">
                   {deal.title}
                 </h1>
 
                 <div className="mt-4 flex items-baseline gap-3">
-                  <span className="text-3xl font-bold text-zinc-900 dark:text-zinc-50">
+                  <span className="text-5xl font-black tracking-tighter text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.8)]">
                     ${deal.buy_price.toFixed(2)}
                   </span>
                   {deal.historical_avg && deal.historical_avg > deal.buy_price && (
-                    <span className="text-lg text-zinc-400 line-through">
+                    <span className="text-lg text-zinc-500 line-through">
                       ${deal.historical_avg.toFixed(2)}
                     </span>
                   )}
                 </div>
 
                 {savings > 0 && (
-                  <p className="mt-1 text-sm font-medium text-emerald-600 dark:text-emerald-400">
-                    Tracked savings ${savings.toFixed(2)}
+                  <p className="mt-1.5 text-sm font-bold text-emerald-400">
+                    tracked savings ${savings.toFixed(2)}
                   </p>
                 )}
 
@@ -170,7 +169,7 @@ export default function DealPageClient({
                 <button
                   onClick={handleReportDead}
                   disabled={deadReported}
-                  className="mt-3 block text-xs text-zinc-400 underline-offset-2 hover:text-red-500 hover:underline disabled:opacity-60"
+                  className="mt-3 block text-left text-xs text-zinc-500 underline-offset-2 hover:text-red-400 hover:underline disabled:opacity-60"
                 >
                   {deadReported ? "Thanks — reported" : "Dead deal? Report it"}
                 </button>
@@ -183,8 +182,6 @@ export default function DealPageClient({
       </main>
 
       <NewsletterPopup />
-
-      <Footer />
     </div>
   );
 }

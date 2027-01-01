@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import CalendarClient from "./CalendarClient";
+import FeedChrome from "@/components/FeedChrome";
 
 export const dynamic = "force-static";
 

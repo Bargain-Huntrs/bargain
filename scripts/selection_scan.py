@@ -150,6 +150,33 @@ async def main():
     print(f"\nreport: {REPORT_PATH}")
     print("NOTHING auto-lists — owner approval gate. Review then decide.")
 
+    # approval-loop wiring: actionable verdicts reach the owner by email —
+    # a report sitting unread on the box is the same as no verdict at all.
+    # fires only when there is something to decide (BUY/THIN/REVIEW) — silent otherwise.
+    actionable = [c for c in candidates if c.verdict in ("BUY", "THIN", "REVIEW")]
+    if actionable:
+        try:
+            from app.services.email_service import send_ops_notice
+            lines = [f"selection scan {report['ran_at'][:16]} — {len(actionable)} actionable of {len(candidates)}", ""]
+            for c in actionable[:8]:
+                lines.append(
+                    f"[{c.verdict}] {c.term[:45]}"
+                )
+                lines.append(
+                    f"  cost=${c.cj_cost or 0:.2f} freight=${c.est_shipping or 0:.2f} "
+                    f"median=${(c.comps_median or 0):.2f} (n={c.comps_count}) "
+                    f"price=${(c.suggested_price or 0):.2f} net=${(c.net_per_sale or 0):.2f} "
+                    f"creator-headroom={int((c.creator_headroom or 0) * 100)}%"
+                )
+                if c.flags:
+                    lines.append(f"  flags: {', '.join(c.flags[:3])}")
+            lines += ["", "full report: box /tmp/selection-report.json",
+                      "nothing auto-lists — review and decide."]
+            send_ops_notice(f"Selection scan: {len(actionable)} actionable candidate(s)", lines)
+            print(f"ops email fired — {len(actionable)} actionable")
+        except Exception as e:
+            print(f"ops email failed (non-fatal): {e}")
+
 
 if __name__ == "__main__":
     asyncio.run(main())

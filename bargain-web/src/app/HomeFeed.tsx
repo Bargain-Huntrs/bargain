@@ -477,8 +477,8 @@ function ManifestoCard() {
       <img src="/logos/wordmark-dark%404x.png" alt="BargainHuntrs" width={287} height={71}
         className="h-14 w-auto drop-shadow-[0_0_24px_rgba(16,185,129,0.45)]" />
       <h1 className="mt-6 text-5xl font-black leading-[1.05] tracking-tighter text-white sm:text-6xl">
-        The future<br />of shopping<br />
-        <span className="text-emerald-400 drop-shadow-[0_0_24px_rgba(16,185,129,0.7)]">is a feed.</span>
+        Find deals<br />and more.<br />
+        <span className="text-emerald-400 drop-shadow-[0_0_24px_rgba(16,185,129,0.7)]">Start shopping now.</span>
       </h1>
       <p className="mt-6 max-w-sm text-base leading-relaxed text-white/60">
         Real finds from real hunters. Priced by the oracle against real sold comps —

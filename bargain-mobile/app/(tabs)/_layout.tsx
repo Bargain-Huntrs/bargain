@@ -24,7 +24,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Deals',
+          title: 'Shop Now',
           tabBarIcon: ({ color, size }) => <Ionicons name="pricetags" color={color} size={size} />,
         }}
       />

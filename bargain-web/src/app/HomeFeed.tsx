@@ -21,6 +21,18 @@ type FeedEntry =
   | { kind: "deal"; deal: ArbitrageDeal }
   | { kind: "explore" };
 
+/* retailer feeds hand us breadcrumb paths — "home>furniture>kitchen & dining
+ * furniture>dining chairs>shop by material>upholstered dining chairs". the leaf
+ * is the category; the path is noise, and nav artifacts ("shop by X", "all Y")
+ * are never the category. owner directive 2027-01-01: chips read like words,
+ * not breadcrumbs. */
+function cleanCategory(raw: string): string {
+  const segs = (raw || "").split(/[>/|]/).map((s) => s.trim().toLowerCase()).filter(Boolean)
+    .filter((s) => !/^shop by\b/.test(s) && s !== "all");
+  if (!segs.length) return "";
+  return segs[segs.length - 1].replace(/^all\s+/, "");
+}
+
 function discountPercent(deal: ArbitrageDeal): number {
   if (!deal.historical_avg || deal.historical_avg <= deal.buy_price) return 0;
   return Math.round(((deal.historical_avg - deal.buy_price) / deal.historical_avg) * 100);
@@ -671,7 +683,6 @@ export default function HomeFeed() {
       const dls = (deals.status === "fulfilled" ? deals.value : []).filter((d) =>
         (d.title || "").trim().length >= 20 &&
         !!d.image_url &&
-        !d.image_url.includes("images-na.ssl-images") &&
         d.buy_price > 0
       );
       // hot rail = momentum × quality. like velocity (last 24h, log-scaled so
@@ -686,9 +697,11 @@ export default function HomeFeed() {
         setRailDeals([...dls].sort((a, b) => hotScore(b, counts[b.id]) - hotScore(a, counts[a.id])));
       }).catch(() => { /* discount ordering stands */});
       // filter chips derive from what's actually in the feed — never a dead category
+      for (const it of its) { it.category = cleanCategory(it.category || ""); }
+      for (const d of dls) { d.category = cleanCategory(d.category || ""); }
       const catCounts = new Map<string, number>();
-      for (const it of its) { const c = (it.category || "").trim().toLowerCase(); if (c) catCounts.set(c, (catCounts.get(c) ?? 0) + 1); }
-      for (const d of dls) { const c = (d.category || "").trim().toLowerCase(); if (c) catCounts.set(c, (catCounts.get(c) ?? 0) + 2); }
+      for (const it of its) { const c = it.category; if (c) catCounts.set(c, (catCounts.get(c) ?? 0) + 1); }
+      for (const d of dls) { const c = d.category; if (c) catCounts.set(c, (catCounts.get(c) ?? 0) + 2); }
       setCategories([...catCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([c]) => c));
       // the session seed — every visit shuffles differently. deals are
       // quality-tiered (discount depth + freshness decay) then shuffled

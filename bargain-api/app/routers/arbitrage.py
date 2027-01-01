@@ -220,6 +220,10 @@ async def list_public_deals(
         if not _JUNK_TITLE_RE.search(d.title or "")
         and not any(h in (d.buy_url or "").lower() for h in _AGGREGATOR_HOSTS)
         and not is_broken_amazon_product_url(d.buy_url or "")
+        # owner directive 2027-01-01: no imageless posts, ever — a feed card
+        # without product imagery is a broken promise. rows recover into the
+        # feed as the og:image backfill fills them.
+        and (d.image_url or "").strip() != ""
     ]
 
     # Deduplicate by title (keep first occurrence — highest net_profit since sorted)

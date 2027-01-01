@@ -853,8 +853,8 @@ export default function HomeFeed() {
               const v = (new FormData(e.currentTarget).get("q") || "").toString().trim();
               if (v.length >= 2) window.location.href = `/search?q=${encodeURIComponent(v)}`;
             }} className="shrink-0">
-              <input name="q" placeholder="⌕ search"
-                className="w-28 focus:w-44 transition-all rounded-full px-4 py-1.5 text-xs font-bold bg-zinc-900/80 text-white border border-zinc-700/60 placeholder:text-zinc-400 focus:outline-none focus:border-emerald-400/60" />
+              <input name="q" placeholder="⌕"
+                className="w-10 focus:w-40 sm:w-28 sm:focus:w-44 transition-all rounded-full px-3 py-1.5 text-xs font-bold bg-zinc-900/80 text-white border border-zinc-700/60 placeholder:text-zinc-400 focus:outline-none focus:border-emerald-400/60" />
             </form>
             {([
               { key: "all", label: "for you", active: filter.kind === "all", apply: { kind: "all" } as FeedFilter },

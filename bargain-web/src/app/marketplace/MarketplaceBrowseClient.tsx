@@ -101,7 +101,17 @@ export default function MarketplaceBrowseClient() {
                 <div className="p-3">
                   <p className="text-sm font-medium leading-snug line-clamp-2 min-h-[2.5rem]">{item.title}</p>
                   <div className="mt-2 flex items-end justify-between">
-                    <span className="text-lg font-bold">${item.price.toFixed(2)}</span>
+                    {item.saleFormat === "auction" && item.auction ? (
+                      <span className="flex items-center gap-1.5">
+                        <span className={`inline-block w-1.5 h-1.5 rounded-full ${item.auction.ended ? "bg-[#555]" : "bg-amber-400 animate-pulse"}`} />
+                        <span className="text-lg font-bold">${(item.auction.currentBid ?? item.auction.startBid ?? item.price).toFixed(2)}</span>
+                        <span className="text-[10px] text-amber-300/80 font-semibold uppercase tracking-wide">
+                          {item.auction.ended ? "ended" : (item.auction.bidCount ?? 0) > 0 ? `${item.auction.bidCount} bid${item.auction.bidCount === 1 ? "" : "s"}` : "auction"}
+                        </span>
+                      </span>
+                    ) : (
+                      <span className="text-lg font-bold">${item.price.toFixed(2)}</span>
+                    )}
                     <span className="text-[10px] text-[#777] uppercase tracking-wide">{conditionLabel(item.condition)}</span>
                   </div>
                   {item.comps?.median != null && (

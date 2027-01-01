@@ -2309,6 +2309,25 @@ export async function placeBid(itemId: string, amount: number, token: string): P
   });
 }
 
+export interface MyBid {
+  itemId: string;
+  title: string;
+  photos: string[];
+  yourBid: number;
+  yourState: string;
+  saleFormat: string;
+  currentBid: number | null;
+  bidCount: number;
+  endAt: string | null;
+  ended: boolean;
+  leaderIsYou?: boolean;
+}
+
+export async function getMyBids(token: string): Promise<MyBid[]> {
+  const data = await fetchWithAuth("/api/v1/marketplace/bids/mine", token);
+  return data.bids || [];
+}
+
 export async function payForOrder(orderId: string): Promise<{ orderId: string; checkoutUrl: string }> {
   return fetchPublic(`/api/v1/marketplace/orders/${orderId}/pay`, { method: "POST" });
 }

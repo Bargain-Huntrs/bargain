@@ -108,6 +108,15 @@ def place_bid(item_id: str, body: BidRequest,
     if str(item.seller_id) == str(current_user.id):
         raise HTTPException(status_code=403, detail="you can't bid on your own listing")
 
+    # serial non-payer lockout — a win is a promise. one defaulted payment is
+    # a mistake; two is a pattern, and patterns don't get to keep bidding.
+    defaults = (db.query(MarketplaceBid)
+                .filter(MarketplaceBid.bidder_id == current_user.id,
+                        MarketplaceBid.state == "defaulted")
+                .count())
+    if defaults >= 2:
+        raise HTTPException(status_code=403, detail="bidding is locked — unpaid auction wins. talk to support if this looks wrong.")
+
     now = datetime.utcnow()
     if item.auction_end_at is None:
         raise HTTPException(status_code=409, detail="auction clock hasn't started")

@@ -417,6 +417,20 @@ export default function SellerDashboardClient() {
                     {item.boosted && <span className="text-emerald-400"> · boosted</span>}
                     {item.comps?.median != null && <span> · comps ${item.comps.median.toFixed(2)}</span>}
                   </p>
+                  {item.saleFormat === "auction" && item.auction && (
+                    <p className="text-xs mt-1 flex items-center gap-1.5">
+                      <span className={`inline-block w-1.5 h-1.5 rounded-full ${item.auction.ended ? "bg-[#555]" : "bg-amber-400 animate-pulse"}`} />
+                      <span className="text-amber-300/90 font-semibold">
+                        auction · {item.auction.bidCount ?? 0} bid{(item.auction.bidCount ?? 0) === 1 ? "" : "s"} · high ${(item.auction.currentBid ?? item.auction.startBid ?? 0).toFixed(2)}
+                      </span>
+                      {!item.auction.ended && item.auction.endAt && (
+                        <span className="text-[#777]">
+                          · closes {new Date(item.auction.endAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
+                        </span>
+                      )}
+                      {item.auction.ended && <span className="text-[#777]">· ended</span>}
+                    </p>
+                  )}
                   {item.statusNote && <p className="text-xs text-amber-400 mt-1">{item.statusNote}</p>}
                   <div className="flex gap-2 mt-2 flex-wrap">
                     {item.status === "live" && (

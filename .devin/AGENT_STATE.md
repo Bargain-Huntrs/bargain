@@ -555,3 +555,11 @@ Platform order + content type: 1) Facebook — image w/ text overlay · 2) Insta
 - Upload path ready: ASC API token minting verified; per failure atlas the post-upload review-submission flow is attach(204) → create reviewSubmission → add item → PATCH submitted:true. Apple processing latency warning applies — poll window >=100min.
 - STILL owner-blocked: TikTok QR scan for official-account swap (see NEEDS_HUMAN).
 ack flag 4b1a777a9c7e — gaps found+fixed this pass: placeholder-image poison (2038 rows), course-junk ingestion+resurrection, legacy chrome on all /deals pages + detail page, IOA purge complete, retailer-diversity gap logged for round table
+
+## 2027-01-01 evening — mobile 1.1.0 ship train + marketplace conversion
+- /marketplace rebuilt in explore grammar (masonry columns-2, pills, FeedChrome) + item/order pages de-chromed. DEPLOYED live worker 284041b6, verified columns-2 in served HTML. NOTE: marketplace has ZERO items — page renders empty state regardless; stocking is the real gap.
+- Slickdeals RSS pipeline was FULLY BUILT but never wired — now in scheduler `_scrape_and_post_to_x` (commit in scheduler.py), rsynced to box, pm2 restarted, ingestion verified (first rows landed; frontpage is amazon-heavy so diversity accumulates slowly).
+- iOS build saga: bn5 dup caught (already VALID in ASC from 12-28) → bn6; then version trap caught (1.0.2 is READY_FOR_SALE — can't attach new builds) → bumped 1.1.0. Attempt 2 died in PREPARE_CREDENTIALS: killed builds leave stale eas keychain in `security list-keychains` after file deletion — fixed by resetting search list, added to global failure atlas. Attempt 3 now compiling WITH FASTLANE_XCODEBUILD_SETTINGS_TIMEOUT=60.
+- Android vc2/1.1.0: first build died at R8 (corrupted intermediates from the gradle kill) — clean+rebuild in flight.
+- ASC proven facts: app id 6838226982, versions 1.0.0/1.0.1/1.0.2 all READY_FOR_SALE. Ship chain staged: altool upload → ~/dev-tmp/asc-review/prime-release.mjs --app-id 6838226982 --version 1.1.0 --build-version 6 --wait. Play side: scripts/play-submit.mjs.
+- App Store listing screenshots still show OLD UI — recapture after 1.1.0 ships.

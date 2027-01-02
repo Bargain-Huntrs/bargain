@@ -416,6 +416,22 @@ class ScanScheduler:
             except Exception as e:
                 logger.error(f"Walmart scrape failed: {e}")
 
+            # Scrape Slickdeals frontpage RSS — the diversity pipeline: one
+            # feed surfaces community-vetted deals across many retailers
+            # (target, bestbuy, homedepot, ebay, …) instead of only the two
+            # direct scrapers above. Rows store the direct retailer product
+            # URL (never the slickdeals page) so the feed gate passes them
+            # and affiliate tagging still applies where configured.
+            try:
+                from app.services.slickdeals_scraper import scrape_slickdeals, save_slickdeals_to_database
+
+                sd_deals = await scrape_slickdeals(min_discount=40)
+                sd_saved = save_slickdeals_to_database(sd_deals, db)
+                if sd_deals:
+                    logger.info(f"Slickdeals: {len(sd_deals)} found, {sd_saved} saved")
+            except Exception as e:
+                logger.error(f"Slickdeals scrape failed: {e}")
+
             # Scrape Impact.com product catalogs
             if impact_configured():
                 try:

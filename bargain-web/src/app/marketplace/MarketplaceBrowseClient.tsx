@@ -1,10 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import DropCountdown from "@/components/marketplace/DropCountdown";
+/* Marketplace in the explore grammar — owner directive 2027-01-01: same
+ * masonry media format as the deal feed (tiktok.com/explore): horizontal
+ * category pills on top, masonry media grid below, price + seller overlaid
+ * on the media, no corporate card grid. */
+
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
+import DropCountdown from "@/components/marketplace/DropCountdown";
+import FeedChrome from "@/components/FeedChrome";
 import { browseMarketplace, marketplacePhotoUrl, type MarketplaceItem } from "@/lib/api";
 
 function scarcityLabel(item: MarketplaceItem): string | null {
@@ -13,17 +17,26 @@ function scarcityLabel(item: MarketplaceItem): string | null {
   return null;
 }
 
-function conditionLabel(c: string): string {
-  const map: Record<string, string> = {
-    new: "New", like_new: "Like new", good: "Good", fair: "Fair", for_parts: "For parts",
-  };
-  return map[c] || c;
+/* deterministic aspect variance — same rhythm as the deal feed */
+const ASPECTS = ["aspect-[3/4]", "aspect-[3/4]", "aspect-[4/5]", "aspect-[3/4]", "aspect-square", "aspect-[4/5]"];
+function aspectFor(id: string): string {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
+  return ASPECTS[h % ASPECTS.length];
+}
+
+function cleanCategory(raw: string): string {
+  const segs = (raw || "").split(/[>/|]/).map((s) => s.trim().toLowerCase()).filter(Boolean)
+    .filter((s) => !/^shop\s+(by|all|for)\b/.test(s) && s !== "all");
+  if (!segs.length) return "";
+  return segs[segs.length - 1].replace(/^all\s+/, "");
 }
 
 export default function MarketplaceBrowseClient() {
   const [items, setItems] = useState<MarketplaceItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [activePill, setActivePill] = useState("all");
 
   useEffect(() => {
     browseMarketplace()
@@ -32,104 +45,148 @@ export default function MarketplaceBrowseClient() {
       .finally(() => setLoading(false));
   }, []);
 
-  return (
-    <div className="min-h-screen bg-[#0a0a0a] text-[#ededed]">
-      <Header />
-      <main className="max-w-6xl mx-auto px-4 py-10">
-        <div className="mb-8">
-          <h1 className="text-3xl md:text-4xl font-bold tracking-tight">The Marketplace</h1>
-          <p className="text-sm md:text-base text-[#9c9c9c] mt-2 max-w-2xl">
-            Real finds from real hunters. Every price validated against actual sold comps —
-            and we show you the data. 30-day returns on everything, no exceptions.
-          </p>
-        </div>
+  /* no imageless posts, ever — same doctrine as the deal feed. a tile
+   * without media is a broken promise. */
+  const withMedia = useMemo(() => items.filter((i) => i.photos?.length), [items]);
 
+  const pills = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const i of withMedia) {
+      const c = cleanCategory(i.category || "");
+      if (c) counts.set(c, (counts.get(c) || 0) + 1);
+    }
+    return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 18).map(([c]) => c);
+  }, [withMedia]);
+
+  const visible = useMemo(() => {
+    if (activePill === "all") return withMedia;
+    return withMedia.filter((i) => cleanCategory(i.category || "") === activePill);
+  }, [withMedia, activePill]);
+
+  return (
+    <div className="min-h-screen bg-zinc-950 text-zinc-100">
+      <FeedChrome />
+      <main className="mx-auto max-w-7xl px-4 pb-16">
         {loading && (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-            {Array.from({ length: 8 }).map((_, i) => (
-              <div key={i} className="rounded-2xl bg-[#141414] border border-[#232323] aspect-[3/4] animate-pulse" />
+          <div className="columns-2 sm:columns-3 lg:columns-4 xl:columns-5 gap-2 pt-2 [&>*]:mb-2">
+            {Array.from({ length: 10 }).map((_, i) => (
+              <div key={i} className={`break-inside-avoid w-full ${ASPECTS[i % ASPECTS.length]} rounded-lg bg-zinc-900 animate-pulse`} />
             ))}
           </div>
         )}
 
         {error && (
-          <div className="rounded-xl border border-red-900/50 bg-red-950/30 px-4 py-3 text-sm text-red-300">
-            The feed failed to load — {error}
+          <div className="mt-6 rounded-xl border border-red-900/50 bg-red-950/30 px-4 py-3 text-sm text-red-300">
+            the feed failed to load — {error}
           </div>
         )}
 
-        {!loading && !error && items.length === 0 && (
+        {!loading && !error && !items.length && (
           <div className="text-center py-20">
-            <p className="text-lg text-[#9c9c9c]">The feed is being stocked by founding hunters right now.</p>
+            <p className="text-lg text-zinc-400">the feed is being stocked by founding hunters right now.</p>
             <Link href="/sell" className="inline-block mt-4 text-emerald-400 hover:text-emerald-300 font-medium">
-              Got finds? Sell them here →
+              got finds? sell them here →
             </Link>
           </div>
         )}
 
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-          {items.map((item) => {
-            const scarcity = scarcityLabel(item);
-            const photo = item.photos?.[0];
-            return (
-              <Link
-                key={item.id}
-                href={`/marketplace/item/${item.id}`}
-                className="group rounded-2xl bg-[#141414] border border-[#232323] overflow-hidden hover:border-emerald-500/50 transition-colors"
-              >
-                <div className="relative aspect-square bg-[#1a1a1a]">
-                  {photo ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={marketplacePhotoUrl(photo)}
-                      alt={item.title}
-                      className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center text-[#3a3a3a] text-4xl">◇</div>
-                  )}
-                  {item.boosted && (
-                    <span className="absolute top-2 left-2 text-[10px] uppercase tracking-wider bg-[#000000aa] text-[#c9c9c9] px-2 py-0.5 rounded-full border border-[#333]">
-                      Sponsored
-                    </span>
-                  )}
-                  {scarcity && (
-                    <span className="absolute top-2 right-2 text-[10px] uppercase tracking-wider bg-emerald-500 text-black font-semibold px-2 py-0.5 rounded-full">
-                      {scarcity}
-                    </span>
-                  )}
-                </div>
-                <div className="p-3">
-                  {item.dropAt && new Date(item.dropAt).getTime() > Date.now() && (
-                    <p className="mb-1"><DropCountdown dropAt={item.dropAt} compact /></p>
-                  )}
-                  <p className="text-sm font-medium leading-snug line-clamp-2 min-h-[2.5rem]">{item.title}</p>
-                  <div className="mt-2 flex items-end justify-between">
-                    {item.saleFormat === "auction" && item.auction ? (
-                      <span className="flex items-center gap-1.5">
-                        <span className={`inline-block w-1.5 h-1.5 rounded-full ${item.auction.ended ? "bg-[#555]" : "bg-amber-400 animate-pulse"}`} />
-                        <span className="text-lg font-bold">${(item.auction.currentBid ?? item.auction.startBid ?? item.price).toFixed(2)}</span>
-                        <span className="text-[10px] text-amber-300/80 font-semibold uppercase tracking-wide">
-                          {item.auction.ended ? "ended" : (item.auction.bidCount ?? 0) > 0 ? `${item.auction.bidCount} bid${item.auction.bidCount === 1 ? "" : "s"}` : "auction"}
-                        </span>
-                      </span>
-                    ) : (
-                      <span className="text-lg font-bold">${item.price.toFixed(2)}</span>
-                    )}
-                    <span className="text-[10px] text-[#777] uppercase tracking-wide">{conditionLabel(item.condition)}</span>
-                  </div>
-                  {item.comps?.median != null && (
-                    <p className="text-[11px] text-[#8a8a8a] mt-1">
-                      comps median ${item.comps.median.toFixed(2)} · {item.comps.count ?? 0} sold
+        {!loading && !error && items.length > 0 && (
+          <>
+            {/* category pill bar — horizontally scrollable, thumb-friendly */}
+            <div className="sticky top-0 z-20 -mx-4 px-4 py-3 bg-zinc-950/90 backdrop-blur-md">
+              <div className="flex gap-2 overflow-x-auto no-scrollbar" style={{ scrollbarWidth: "none" }}>
+                {["all", ...pills].map((pill) => (
+                  <button
+                    key={pill}
+                    onClick={() => setActivePill(pill)}
+                    className={`shrink-0 rounded-full px-4 py-1.5 text-[13px] font-medium transition-colors ${
+                      activePill === pill
+                        ? "bg-white text-zinc-950"
+                        : "bg-zinc-800/80 text-zinc-300 hover:bg-zinc-700"
+                    }`}
+                  >
+                    {pill}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* masonry grid — css columns, break-inside-avoid per tile */}
+            <div className="columns-2 sm:columns-3 lg:columns-4 xl:columns-5 gap-2 pt-2 [&>*]:mb-2">
+              {visible.map((item) => {
+                const scarcity = scarcityLabel(item);
+                const photo = item.photos[0];
+                const isAuction = item.saleFormat === "auction" && item.auction;
+                const price = isAuction
+                  ? (item.auction!.currentBid ?? item.auction!.startBid ?? item.price)
+                  : item.price;
+                const underComps = item.comps?.median != null && item.comps.median > price;
+                return (
+                  <Link
+                    key={item.id}
+                    href={`/marketplace/item/${item.id}`}
+                    className="block break-inside-avoid group"
+                  >
+                    <div className={`relative w-full ${aspectFor(item.id)} overflow-hidden rounded-lg bg-zinc-900`}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={marketplacePhotoUrl(photo)}
+                        alt={item.title}
+                        loading="lazy"
+                        referrerPolicy="no-referrer"
+                        className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-black/30" />
+                      {scarcity && (
+                        <div className="absolute right-2 top-2 rounded-md bg-emerald-500 px-1.5 py-0.5 text-[11px] font-bold text-black shadow-lg">
+                          {scarcity}
+                        </div>
+                      )}
+                      {item.boosted && (
+                        <div className="absolute left-2 top-2 rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-zinc-300 border border-zinc-700">
+                          sponsored
+                        </div>
+                      )}
+                      <div className="absolute inset-x-0 bottom-0 p-2.5">
+                        {item.dropAt && new Date(item.dropAt).getTime() > Date.now() && (
+                          <p className="mb-1"><DropCountdown dropAt={item.dropAt} compact /></p>
+                        )}
+                        <div className="flex items-baseline gap-1.5">
+                          <span className="text-[15px] font-bold text-white">${price.toFixed(2)}</span>
+                          {isAuction && (
+                            <span className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-amber-300">
+                              <span className={`inline-block w-1.5 h-1.5 rounded-full ${item.auction!.ended ? "bg-zinc-500" : "bg-amber-400 animate-pulse"}`} />
+                              {item.auction!.ended ? "ended" : (item.auction!.bidCount ?? 0) > 0 ? `${item.auction!.bidCount} bid${item.auction!.bidCount === 1 ? "" : "s"}` : "auction"}
+                            </span>
+                          )}
+                          {underComps && (
+                            <span className="text-[11px] text-zinc-400 line-through">${item.comps.median!.toFixed(2)}</span>
+                          )}
+                        </div>
+                        <div className="mt-1 flex items-center gap-2 text-[11px] text-zinc-300">
+                          {item.sellerName && (
+                            <span className="text-zinc-300">@{item.sellerName.replace(/\s+/g, "").toLowerCase()}</span>
+                          )}
+                          {underComps && (
+                            <span className="text-zinc-500">comps ${item.comps.median!.toFixed(2)}</span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                    <p className="mt-1.5 line-clamp-2 px-0.5 text-[12px] leading-snug text-zinc-300">
+                      {item.title}
                     </p>
-                  )}
-                </div>
-              </Link>
-            );
-          })}
-        </div>
+                  </Link>
+                );
+              })}
+            </div>
+
+            {!visible.length && (
+              <p className="py-20 text-center text-sm text-zinc-500">nothing in this category yet — check back in a bit</p>
+            )}
+          </>
+        )}
       </main>
-      <Footer />
     </div>
   );
 }

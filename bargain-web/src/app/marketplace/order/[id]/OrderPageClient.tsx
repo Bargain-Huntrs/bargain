@@ -2,8 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
+import FeedChrome from "@/components/FeedChrome";
 import {
   getMarketplaceOrder, confirmMarketplaceDelivery, requestMarketplaceReturn, uploadReturnEvidence, rateSeller, payForOrder,
   type MarketplaceOrder,
@@ -124,7 +123,7 @@ export default function OrderPageClient({ id }: { id: string }) {
 
   return (
     <div className="min-h-screen bg-[#0a0a0a] text-[#ededed]">
-      <Header />
+      <FeedChrome />
       <main className="max-w-2xl mx-auto px-4 py-12">
         {error && <p className="text-red-400">{error}</p>}
         {!order && !error && <div className="h-40 rounded-2xl bg-[#141414] animate-pulse" />}
@@ -248,7 +247,6 @@ export default function OrderPageClient({ id }: { id: string }) {
           </>
         )}
       </main>
-      <Footer />
     </div>
   );
 }

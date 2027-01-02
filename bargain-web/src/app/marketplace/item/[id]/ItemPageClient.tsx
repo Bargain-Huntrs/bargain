@@ -2,8 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
+import FeedChrome from "@/components/FeedChrome";
 import {
   getMarketplaceItem, createMarketplaceCheckout, marketplacePhotoUrl,
   startDmThread,
@@ -52,12 +51,11 @@ export default function ItemPageClient({ id }: { id: string }) {
   if (missing) {
     return (
       <div className="min-h-screen bg-[#0a0a0a] text-[#ededed]">
-        <Header />
+        <FeedChrome />
         <main className="max-w-3xl mx-auto px-4 py-24 text-center">
           <p className="text-xl text-[#9c9c9c]">This find is gone — one-of-one means exactly that.</p>
           <Link href="/marketplace" className="inline-block mt-4 text-emerald-400 hover:text-emerald-300">Back to the feed →</Link>
         </main>
-        <Footer />
       </div>
     );
   }
@@ -65,14 +63,13 @@ export default function ItemPageClient({ id }: { id: string }) {
   if (!item) {
     return (
       <div className="min-h-screen bg-[#0a0a0a] text-[#ededed]">
-        <Header />
+        <FeedChrome />
         <main className="max-w-5xl mx-auto px-4 py-10">
           <div className="grid md:grid-cols-2 gap-8">
             <div className="aspect-square rounded-2xl bg-[#141414] animate-pulse" />
             <div className="space-y-4"><div className="h-8 bg-[#141414] rounded animate-pulse" /><div className="h-24 bg-[#141414] rounded animate-pulse" /></div>
           </div>
         </main>
-        <Footer />
       </div>
     );
   }
@@ -84,7 +81,7 @@ export default function ItemPageClient({ id }: { id: string }) {
 
   return (
     <div className="min-h-screen bg-[#0a0a0a] text-[#ededed]">
-      <Header />
+      <FeedChrome />
       <main className="max-w-5xl mx-auto px-4 py-10">
         <nav className="text-xs text-[#777] mb-6">
           <Link href="/marketplace" className="hover:text-emerald-400">Marketplace</Link>
@@ -254,7 +251,6 @@ export default function ItemPageClient({ id }: { id: string }) {
           </div>
         </div>
       </main>
-      <Footer />
     </div>
   );
 }

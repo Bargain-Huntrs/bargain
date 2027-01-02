@@ -19,7 +19,7 @@ import { fetchDeals, fetchRetailers, type Deal } from '../../services/api';
 import { cacheRead, cacheWrite, staleLabel } from '../../services/cache';
 import { hapticTap } from '../../services/haptics';
 import { useAuth } from '../../contexts/AuthContext';
-import { DealTile, aspectFor } from '../../components/DealTile';
+import { DealTile, heightFor } from '../../components/DealTile';
 import { Btn, Empty, Screen } from '../../components/ui';
 import { retailerLabel } from '../../lib/format';
 import { colors } from '../../theme/colors';
@@ -170,7 +170,7 @@ export default function Feed() {
     const right: Deal[] = [];
     const heights = [0, 0];
     for (const d of visible) {
-      const h = colWidth / aspectFor(d.id);
+      const h = heightFor(d, colWidth);
       if (heights[0] <= heights[1]) {
         left.push(d);
         heights[0] += h;

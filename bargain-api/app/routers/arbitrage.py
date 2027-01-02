@@ -2303,6 +2303,36 @@ def _deal_to_response(deal: ArbitrageDeal, db: Session = None, best_coupon: Opti
     )
 
 
+_STOPWORDS = {"with", "from", "that", "this", "your", "when", "orders", "order", "purchase", "off", "and", "the", "for", "extra", "save", "code", "coupon", "promo", "discount", "free", "shipping", "deal", "deals", "sale", "plus", "more"}
+
+
+def _coupon_matches_deal(coupon_title: str, deal_title: str, min_purchase) -> bool:
+    """A coupon may only attach to a deal it plausibly applies to.
+
+    Basket-level coupons (sitewide language, product-free titles) attach
+    retailer-wide. Product-specific coupons — most of what Impact/RSS feeds
+    carry — require real word overlap with the deal title. Without this
+    guard a dirt-bike coupon was rendering on a robot vacuum (verified live
+    2027-01-02: 14/16 sampled matches had zero overlap).
+    """
+    title = (coupon_title or "").lower()
+    # NOTE: min_purchase is NOT evidence of basket-wide applicability —
+    # product-specific coupons carry thresholds too. only explicit sitewide
+    # language or a product-free title may attach retailer-wide.
+    if any(sig in title for sig in ("sitewide", "storewide", "off your", "orders $", "orders over", "entire order", "any order")):
+        return True
+    import re
+    cw = {w for w in re.split(r"[^a-z0-9]+", title) if len(w) > 4 and w not in _STOPWORDS}
+    if not cw:
+        # title carries no product signal at all — nothing to contradict it
+        return True
+    dw = {w for w in re.split(r"[^a-z0-9]+", (deal_title or "").lower()) if len(w) > 4 and w not in _STOPWORDS}
+    # one shared generic word ("laptop") is noise — require two, or one
+    # distinctive long token (brand/model-ish)
+    overlap = cw & dw
+    return len(overlap) >= 2 or any(len(w) >= 7 for w in overlap)
+
+
 def _best_coupons_batch(deals: list, db: Session) -> dict:
     """Match best coupons for a page of deals with a single DB query.
 
@@ -2345,6 +2375,7 @@ def _best_coupons_batch(deals: list, db: Session) -> dict:
                 cat = d.category.lower()
                 candidates = [c for c in candidates if c.category is None or c.category == cat]
 
+            candidates = [c for c in candidates if _coupon_matches_deal(c.title, d.title, c.min_purchase)]
             best, best_savings = None, Decimal("0")
             for coupon in candidates[:5]:
                 scraped = ScrapedCoupon(
@@ -2404,7 +2435,11 @@ def _find_best_coupon_for_deal(deal: ArbitrageDeal, db: Session) -> Optional[dic
                 (CouponCode.category.is_(None)) | (CouponCode.category == deal.category.lower())
             )
 
-        coupons = query.order_by(CouponCode.discount_value.desc()).limit(5).all()
+        coupons = [
+            c
+            for c in query.order_by(CouponCode.discount_value.desc()).limit(20).all()
+            if _coupon_matches_deal(c.title, deal.title, c.min_purchase)
+        ][:5]
 
         best = None
         best_savings = Decimal("0")

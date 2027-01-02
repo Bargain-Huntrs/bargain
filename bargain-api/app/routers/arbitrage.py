@@ -2303,7 +2303,32 @@ def _deal_to_response(deal: ArbitrageDeal, db: Session = None, best_coupon: Opti
     )
 
 
-_STOPWORDS = {"with", "from", "that", "this", "your", "when", "orders", "order", "purchase", "off", "and", "the", "for", "extra", "save", "code", "coupon", "promo", "discount", "free", "shipping", "deal", "deals", "sale", "plus", "more"}
+_JUNK_CODES = {"but", "onto", "adds", "when", "that", "with", "from", "this", "only", "just", "and", "the", "for", "off", "all", "now", "get", "use", "via", "per", "over", "under", "plus"}
+
+
+def _plausible_code(code) -> bool:
+    """Reject scrape artifacts posing as coupon codes.
+
+    The ingestion parser lifts capitalized English words out of deal-post
+    titles — verified live: 'BUT', 'ONTO', 'ADDS' stored as codes. real codes
+    are uppercase alphanumeric; junk words are pure-alpha english fragments.
+    """
+    if not code or not isinstance(code, str):
+        return False
+    c = code.strip()
+    if not (4 <= len(c) <= 20):
+        return False
+    if not c.isalnum():
+        return False
+    if c.isalpha() and c.lower() in _JUNK_CODES:
+        return False
+    if c.isalpha() and len(c) < 6:
+        # short pure-alpha 'codes' are almost always title fragments
+        return False
+    return True
+
+
+_STOPWORDS = {"with", "from", "that", "this", "your", "when", "orders", "order", "purchase", "off", "and", "the", "for", "extra", "save", "code", "coupon", "promo", "discount", "free", "shipping", "deal", "deals", "sale", "plus", "more", "powered", "electric", "battery", "wireless", "portable", "stainless", "digital", "amazon"}
 
 
 def _coupon_matches_deal(coupon_title: str, deal_title: str, min_purchase) -> bool:
@@ -2327,10 +2352,10 @@ def _coupon_matches_deal(coupon_title: str, deal_title: str, min_purchase) -> bo
         # title carries no product signal at all — nothing to contradict it
         return True
     dw = {w for w in re.split(r"[^a-z0-9]+", (deal_title or "").lower()) if len(w) > 4 and w not in _STOPWORDS}
-    # one shared generic word ("laptop") is noise — require two, or one
-    # distinctive long token (brand/model-ish)
+    # require TWO overlapping significant words — one is noise even when long
+    # ("powered"/"electric" bridge unrelated products; verified live)
     overlap = cw & dw
-    return len(overlap) >= 2 or any(len(w) >= 7 for w in overlap)
+    return len(overlap) >= 2
 
 
 def _best_coupons_batch(deals: list, db: Session) -> dict:
@@ -2375,7 +2400,11 @@ def _best_coupons_batch(deals: list, db: Session) -> dict:
                 cat = d.category.lower()
                 candidates = [c for c in candidates if c.category is None or c.category == cat]
 
-            candidates = [c for c in candidates if _coupon_matches_deal(c.title, d.title, c.min_purchase)]
+            candidates = [
+                c
+                for c in candidates
+                if _plausible_code(c.code) and _coupon_matches_deal(c.title, d.title, c.min_purchase)
+            ]
             best, best_savings = None, Decimal("0")
             for coupon in candidates[:5]:
                 scraped = ScrapedCoupon(
@@ -2438,7 +2467,7 @@ def _find_best_coupon_for_deal(deal: ArbitrageDeal, db: Session) -> Optional[dic
         coupons = [
             c
             for c in query.order_by(CouponCode.discount_value.desc()).limit(20).all()
-            if _coupon_matches_deal(c.title, deal.title, c.min_purchase)
+            if _plausible_code(c.code) and _coupon_matches_deal(c.title, deal.title, c.min_purchase)
         ][:5]
 
         best = None

@@ -37,6 +37,13 @@
         "track": "internal",
         "releaseStatus": "draft",
         "serviceAccountKeyPath": "./credentials/android/play-store-service-account.json"
+      },
+      "ios": {
+        "ascAppId": "6838226982",
+        "ascApiKeyPath": "./credentials/ios/asc-api-key.p8",
+        "ascApiKeyId": "PPQQ3TLU4A",
+        "ascApiKeyIssuerId": "69a6de7c-e268-47e3-e053-5b8c7c11a4d1",
+        "appleTeamId": "987B9KG4M7"
       }
     }
   }

@@ -1,7 +1,6 @@
 import Link from "next/link";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
 import { stringifyJsonLd } from "@/lib/jsonld";
+import FeedChrome from "@/components/FeedChrome";
 
 export interface BlogArticleConfig {
   title: string;
@@ -30,7 +29,7 @@ export default function BlogArticleLayout({
         />
       )}
 
-      <Header />
+      <FeedChrome />
 
       <main className="flex-1">
         <article className="px-6 py-10">
@@ -113,8 +112,6 @@ export default function BlogArticleLayout({
           </div>
         </article>
       </main>
-
-      <Footer />
     </div>
   );
 }

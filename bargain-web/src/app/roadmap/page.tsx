@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
 import RoadmapClient from "./RoadmapClient";
+import FeedChrome from "@/components/FeedChrome";
 
 export const metadata: Metadata = {
   title: "Feature Roadmap",
@@ -18,9 +17,8 @@ export const metadata: Metadata = {
 export default function RoadmapPage() {
   return (
     <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950">
-      <Header />
+      <FeedChrome />
       <RoadmapClient />
-      <Footer />
     </div>
   );
 }

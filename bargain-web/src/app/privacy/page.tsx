@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
+import FeedChrome from "@/components/FeedChrome";
 
 export const metadata: Metadata = {
   title: "Privacy Policy – BargainHuntrs",
@@ -14,7 +13,7 @@ const LAST_UPDATED = "December 20, 2026";
 export default function PrivacyPage() {
   return (
     <div className="flex flex-col min-h-full bg-white dark:bg-zinc-950">
-      <Header />
+      <FeedChrome />
 
       <main className="flex-1 px-6 py-16">
         <div className="mx-auto max-w-3xl">
@@ -369,8 +368,6 @@ export default function PrivacyPage() {
           </div>
         </div>
       </main>
-
-      <Footer />
     </div>
   );
 }

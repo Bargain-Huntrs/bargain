@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
 import { getPublicDealRetailers, type PublicRetailer } from "@/lib/api";
 import { retailerSlug, retailerDisplayName } from "@/lib/retailers";
 import { MERCHANT_SLUGS, getMerchant } from "@/lib/merchants";
+import FeedChrome from "@/components/FeedChrome";
 
 export const revalidate = 3600;
 
@@ -32,7 +31,7 @@ export default async function StoresIndexPage() {
 
   return (
     <div className="flex flex-col min-h-full bg-white dark:bg-zinc-950">
-      <Header />
+      <FeedChrome />
 
       <main className="flex-1 px-6 py-10">
         <div className="mx-auto max-w-5xl">
@@ -112,8 +111,6 @@ export default async function StoresIndexPage() {
           </p>
         </div>
       </main>
-
-      <Footer />
     </div>
   );
 }

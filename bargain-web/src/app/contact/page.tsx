@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
 import ContactForm from "./ContactForm";
+import FeedChrome from "@/components/FeedChrome";
 
 export const metadata: Metadata = {
   title: "Contact Us – BargainHuntrs",
@@ -38,7 +37,7 @@ const channels = [
 export default function ContactPage() {
   return (
     <div className="flex flex-col min-h-full bg-white dark:bg-zinc-950">
-      <Header />
+      <FeedChrome />
 
       <main className="flex-1">
         {/* ── Hero ─────────────────────────────────────────────────────── */}
@@ -114,8 +113,6 @@ export default function ContactPage() {
           </div>
         </section>
       </main>
-
-      <Footer />
     </div>
   );
 }

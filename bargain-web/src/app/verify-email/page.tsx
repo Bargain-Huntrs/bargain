@@ -4,8 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { authService } from "@/lib/authService";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
+import FeedChrome from "@/components/FeedChrome";
 
 function VerifyContent() {
   const params = useSearchParams();
@@ -68,7 +67,7 @@ function VerifyContent() {
 export default function VerifyEmailPage() {
   return (
     <div className="flex flex-col min-h-full bg-white dark:bg-zinc-950">
-      <Header />
+      <FeedChrome />
       <main className="flex flex-1 flex-col items-center justify-center px-4 py-16">
         <div className="w-full max-w-md">
           <Suspense fallback={<div className="text-center text-zinc-500">Loading…</div>}>
@@ -76,7 +75,6 @@ export default function VerifyEmailPage() {
           </Suspense>
         </div>
       </main>
-      <Footer />
     </div>
   );
 }

@@ -31,7 +31,7 @@ export default function Footer() {
               />
             </Link>
             <p className="mt-3 text-sm text-zinc-500 dark:text-zinc-400 max-w-xs leading-relaxed">
-              Deal research platform. We check major retail and affiliate deal feeds on a recurring schedule, flag extreme markdowns, and give you numbers to verify before you spend a dollar.
+              The marketplace where every price is validated against real sold comps — and we show you the data. Real finds from real hunters, plus tracked retail deals, in one feed.
             </p>
             <div className="mt-5 flex items-center gap-3">
               {/* Twitter/X */}

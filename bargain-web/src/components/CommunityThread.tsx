@@ -3,8 +3,6 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
 import AffiliateDisclosure from "@/components/AffiliateDisclosure";
 import ReportThreadControl from "@/components/ReportThreadControl";
 import { useAuth } from "@/context/AuthContext";
@@ -20,6 +18,7 @@ import {
   addUtmParameters,
   type DealThread,
 } from "@/lib/api";
+import FeedChrome from "@/components/FeedChrome";
 
 // User-submitted deal links click out through the public affiliate tracker —
 // the API injects the correct network tag and logs the click. Falls back to
@@ -159,7 +158,7 @@ export default function CommunityThread() {
 
   return (
     <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950">
-      <Header />
+      <FeedChrome />
       <main className="mx-auto max-w-3xl px-6 py-12">
         <Link href="/community" className="text-sm text-blue-600 hover:underline">
           ← Back to Community
@@ -357,7 +356,6 @@ export default function CommunityThread() {
           </>
         )}
       </main>
-      <Footer />
     </div>
   );
 }

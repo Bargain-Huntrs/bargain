@@ -13,8 +13,7 @@
  */
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
+import FeedChrome from "@/components/FeedChrome";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "https://api.bargainhuntrs.com";
 const TOKEN_KEY = "bargain_auth_token";
@@ -85,7 +84,7 @@ export default function ExtensionConnectPage() {
 
   return (
     <div className="flex flex-col min-h-full bg-white dark:bg-zinc-950">
-      <Header />
+      <FeedChrome />
       <main className="flex flex-1 flex-col items-center justify-center px-4 py-16">
         <div className="w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-8 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 text-center">
           <div className="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-amber-500 to-amber-700 text-xl font-black text-zinc-950">
@@ -150,7 +149,6 @@ export default function ExtensionConnectPage() {
           </p>
         </div>
       </main>
-      <Footer />
     </div>
   );
 }

@@ -3,9 +3,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
 import { searchMarketplace, marketplacePhotoUrl, type SearchResults } from "@/lib/api";
+import FeedChrome from "@/components/FeedChrome";
 
 function discountPct(buy: number | null | undefined, avg: number | null | undefined): number | null {
   if (!buy || !avg || avg <= 0) return null;
@@ -42,7 +41,7 @@ export default function SearchClient() {
 
   return (
     <div className="min-h-screen bg-[#0a0a0a] text-[#ededed]">
-      <Header />
+      <FeedChrome />
       <main className="max-w-3xl mx-auto px-4 py-8">
         <form onSubmit={submit} className="flex gap-2 mb-8">
           <input
@@ -127,7 +126,6 @@ export default function SearchClient() {
           </>
         )}
       </main>
-      <Footer />
     </div>
   );
 }

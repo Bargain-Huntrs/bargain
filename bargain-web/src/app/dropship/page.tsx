@@ -3,8 +3,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
 import { useAuth } from "@/context/AuthContext";
 import PoolPaymentSetup from "@/components/PoolPaymentSetup";
 import {
@@ -28,6 +26,7 @@ import {
   type DropshipChannel,
 } from "@/lib/api";
 import { isPaidTier } from "@/lib/plans";
+import FeedChrome from "@/components/FeedChrome";
 
 const money = (n: number | null | undefined) =>
   n === null || n === undefined ? "—" : `$${n.toFixed(2)}`;
@@ -537,7 +536,7 @@ export default function DropshipPage() {
 
   return (
     <div className="flex min-h-full flex-col bg-white dark:bg-zinc-950">
-      <Header />
+      <FeedChrome />
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
         {/* Hero */}
         <div className="rounded-2xl border border-zinc-200 bg-gradient-to-br from-emerald-50 via-white to-white p-6 dark:border-zinc-800 dark:from-emerald-950/30 dark:via-zinc-900 dark:to-zinc-950">
@@ -737,7 +736,6 @@ export default function DropshipPage() {
           )}
         </section>
       </main>
-      <Footer />
       {paySetupOpen && idToken && (
         <PoolPaymentSetup
           token={idToken}

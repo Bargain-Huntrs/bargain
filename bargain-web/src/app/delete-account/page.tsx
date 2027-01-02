@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
 import DeleteAccountClient from "./DeleteAccountClient";
+import FeedChrome from "@/components/FeedChrome";
 
 export const metadata: Metadata = {
   title: "Delete Your Account – BargainHuntrs",
@@ -13,7 +12,7 @@ export const metadata: Metadata = {
 export default function DeleteAccountPage() {
   return (
     <div className="flex flex-col min-h-full bg-white dark:bg-zinc-950">
-      <Header />
+      <FeedChrome />
 
       <main className="flex-1 px-6 py-16">
         <div className="mx-auto max-w-2xl">
@@ -29,8 +28,6 @@ export default function DeleteAccountPage() {
           </div>
         </div>
       </main>
-
-      <Footer />
     </div>
   );
 }

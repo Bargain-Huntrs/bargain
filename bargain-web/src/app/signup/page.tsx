@@ -4,13 +4,12 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { authService } from "@/lib/authService";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
 import PasskeyButton from "@/components/PasskeyButton";
 import PhoneVerify from "@/components/PhoneVerify";
 import PasswordInput from "@/components/auth/PasswordInput";
 import { trackSignUp } from "@/lib/ads";
 import { watchDeal, watchStore } from "@/lib/api";
+import FeedChrome from "@/components/FeedChrome";
 
 type SignupIntentContext = {
   intent: string | null;
@@ -141,7 +140,7 @@ export default function SignupPage() {
 
   return (
     <div className="flex flex-col min-h-full bg-white dark:bg-zinc-950">
-      <Header />
+      <FeedChrome />
 
       <main className="flex flex-1 flex-col items-center justify-center px-4 py-16">
         <div className="w-full max-w-md">
@@ -430,8 +429,6 @@ export default function SignupPage() {
           </p>
         </div>
       </main>
-
-      <Footer />
     </div>
   );
 }

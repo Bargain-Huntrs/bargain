@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
 import AffiliateDisclosure from "@/components/AffiliateDisclosure";
 import StoreAlertCapture from "@/components/StoreAlertCapture";
 import { notFound } from "next/navigation";
@@ -12,6 +10,7 @@ import {
 } from "@/lib/api";
 import { retailerSlug, retailerDisplayName } from "@/lib/retailers";
 import { getMerchant } from "@/lib/merchants";
+import FeedChrome from "@/components/FeedChrome";
 
 export const revalidate = 1800;
 
@@ -127,7 +126,7 @@ export default async function StoreDealsPage({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
         />
       )}
-      <Header />
+      <FeedChrome />
 
       <main className="flex-1 px-6 py-10">
         <div className="mx-auto max-w-5xl">
@@ -293,8 +292,6 @@ export default async function StoreDealsPage({
           )}
         </div>
       </main>
-
-      <Footer />
     </div>
   );
 }

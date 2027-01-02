@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
 import { PricingPlans } from "./PricingPlans";
 import { plans } from "./plans";
+import FeedChrome from "@/components/FeedChrome";
 
 export const metadata: Metadata = {
   title: "Pricing – BargainHuntrs",
@@ -77,7 +76,7 @@ function Cell({ value, highlighted }: { value: boolean | string; highlighted?: b
 export default function PricingPage() {
   return (
     <div className="flex flex-col min-h-full bg-white dark:bg-zinc-950">
-      <Header />
+      <FeedChrome />
 
       <main className="flex-1">
 
@@ -216,8 +215,6 @@ export default function PricingPage() {
         </section>
 
       </main>
-
-      <Footer />
     </div>
   );
 }

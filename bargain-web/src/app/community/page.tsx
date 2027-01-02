@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
 import CommunityFeed from "@/components/CommunityFeed";
+import FeedChrome from "@/components/FeedChrome";
 
 export const metadata: Metadata = {
   title: "Community Deals",
@@ -18,9 +17,8 @@ export const metadata: Metadata = {
 export default function CommunityPage() {
   return (
     <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950">
-      <Header />
+      <FeedChrome />
       <CommunityFeed />
-      <Footer />
     </div>
   );
 }

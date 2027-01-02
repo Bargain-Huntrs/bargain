@@ -6,10 +6,9 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
 import { authService } from "@/lib/authService";
 import { getHunterProfile, startDmThread, marketplacePhotoUrl, type HunterProfile } from "@/lib/api";
+import FeedChrome from "@/components/FeedChrome";
 
 export default function HunterProfileClient() {
   const params = useParams();
@@ -39,7 +38,7 @@ export default function HunterProfileClient() {
 
   return (
     <div className="min-h-screen bg-[#0a0a0a] text-[#ededed] flex flex-col">
-      <Header />
+      <FeedChrome />
       <main className="flex-1 w-full max-w-2xl mx-auto px-4 py-10">
         {missing && (
           <div className="text-center py-20">
@@ -107,7 +106,6 @@ export default function HunterProfileClient() {
           </>
         )}
       </main>
-      <Footer />
     </div>
   );
 }

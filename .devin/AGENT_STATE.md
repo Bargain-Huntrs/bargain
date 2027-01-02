@@ -554,3 +554,4 @@ Platform order + content type: 1) Facebook — image w/ text overlay · 2) Insta
 - KILLED the in-flight bn5 local build (would duplicate-reject); bumped app.json ios.buildNumber to 6, committed. bn6 local build now compiling → dist/bargain-bn6.ipa. bn5 in ASC = OLD pre-explore-feed UI, so bn6 is the one carrying the rebuilt explore feed.
 - Upload path ready: ASC API token minting verified; per failure atlas the post-upload review-submission flow is attach(204) → create reviewSubmission → add item → PATCH submitted:true. Apple processing latency warning applies — poll window >=100min.
 - STILL owner-blocked: TikTok QR scan for official-account swap (see NEEDS_HUMAN).
+ack flag 4b1a777a9c7e — gaps found+fixed this pass: placeholder-image poison (2038 rows), course-junk ingestion+resurrection, legacy chrome on all /deals pages + detail page, IOA purge complete, retailer-diversity gap logged for round table
